@@ -1,0 +1,54 @@
+-- Reading what was written gives the same item.
+
+from Prim.Native.Nat use ℕ, ◌≤◌
+from Rattle.tf2_enum.specs use AreApart, same_part, same_type
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_sku.specs.Reading use Gives, i32_max, read, u32_max
+from Rattle.tf2_sku.specs.Writing use written
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleGenerated.Prelude use Ok, Result
+from RattleIntegers.Integer use negsuc, pos, ℤ, ◌≤ℤ◌
+from native.List use length
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub FitsU32 : Option ℕ → Type 0
+FitsU32 (some n) = n ≤ u32_max
+FitsU32 none = Unit {0}
+
+-- The same items in the same order, with the empty slots after them.
+abbrev pub packed : {A : Type 0} → List (Option A) → List (Option A)
+packed [] = []
+packed (none ∷ rest) = packed rest ++ [ none ]
+packed (some it ∷ rest) = some it ∷ packed rest
+
+-- The numbers fit their types, as they do in every `SKU`. No two spells are of a type and no two strange parts are the
+-- same, as in every set that was made by adding to it.
+pub record IsItem (it : SKU) : Type 0 where
+  pub defindex_low : negsuc i32_max ≤ℤ it.defindex
+  pub defindex_high : it.defindex ≤ℤ pos i32_max
+  pub particle : FitsU32 it.particle
+  pub skin : FitsU32 it.skin
+  pub target_defindex : FitsU32 it.target_defindex
+  pub output_defindex : FitsU32 it.output_defindex
+  pub craft_number : FitsU32 it.craft_number
+  pub crate_number : FitsU32 it.crate_number
+  pub two_spells : length it.spells.inner ≡ 2
+  pub three_strange_parts : length it.strange_parts.inner ≡ 3
+  pub spells : AreApart same_type it.spells.inner
+  pub strange_parts : AreApart same_part it.strange_parts.inner
+
+-- `==` doesn't tell these apart, since it takes the slots as a set.
+abbrev pub tidied : SKU → SKU
+tidied it = record it {
+  spells = record { inner = packed it.spells.inner };
+  strange_parts = record { inner = packed it.strange_parts.inner };
+}
+
+-- What each way to read a code gives: what `read` says, and so an item's own code gives that item back.
+abbrev pub Reads : {Error : Type 0} → (text : List ℕ) → Result SKU Error → Type 0
+Reads text result =
+    Gives (read text) result
+    × ((it : SKU) → IsItem it → text ≡ written it → result ≡ Ok (tidied it))

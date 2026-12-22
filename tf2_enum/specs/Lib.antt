@@ -1,0 +1,141 @@
+-- What the contracts of the sets, the spells and the numbers mean.
+
+pub mod Numbers
+pub from Rattle.tf2_enum.specs.Numbers use
+    numbered,
+    quality, quality_all, quality_found,
+    wear, wear_all, wear_found,
+    killstreak_tier, killstreak_tier_all, killstreak_tier_found,
+    paint, paint_all, paint_found,
+    sheen, sheen_all, sheen_found,
+    killstreaker, killstreaker_all, killstreaker_found,
+    strange_part, strange_part_all, strange_part_found,
+    paint_spell, paint_spell_all, paint_spell_found,
+    footprints_spell, footprints_spell_all, footprints_spell_found
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use spell-FootprintsSpell as FootprintsSpell
+from Rattle.tf2_enum.types use spell-PaintSpell as PaintSpell
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- ---- Sets. One is a list of slots, some of them empty.
+
+mod _ {A : Type 0} where
+  -- Whether a slot holds an item that clashes with `item`.
+  abbrev pub has_clash : (clash : A → A → Bool) → List (Option A) → (item : A) → Bool
+  has_clash clash [] item = false
+  has_clash clash (none ∷ rest) item = has_clash clash rest item
+  has_clash clash (some it ∷ rest) item = clash it item || has_clash clash rest item
+
+  -- The slots with `item` in the first empty one, if there is one.
+  abbrev pub filled : List (Option A) → (item : A) → Option (List (Option A))
+  filled [] item = none
+  filled (none ∷ rest) item = some (some item ∷ rest)
+  filled (some it ∷ rest) item = elim (filled rest item) [ some after ↦ some (some it ∷ after) | none ↦ none ]
+
+  -- What inserting `item` leaves, or `none` if it can't be inserted.
+  abbrev pub inserted : (clash : A → A → Bool) → List (Option A) → (item : A) → Option (List (Option A))
+  inserted clash slots item = cond (has_clash clash slots item) none (filled slots item)
+
+  -- No slot holds an item that clashes with one in a slot before it.
+  abbrev pub NoClash : (clash : A → A → Bool) (held : A) → List (Option A) → Type 0
+  NoClash clash held [] = Unit {0}
+  NoClash clash held (none ∷ rest) = NoClash clash held rest
+  NoClash clash held (some it ∷ rest) = (clash held it ≡ false) × NoClash clash held rest
+
+  abbrev pub AreApart : (clash : A → A → Bool) → List (Option A) → Type 0
+  AreApart clash [] = Unit {0}
+  AreApart clash (none ∷ rest) = AreApart clash rest
+  AreApart clash (some it ∷ rest) = NoClash clash it rest × AreApart clash rest
+
+  -- The slots without the items that clash with `held`.
+  abbrev pub without : (clash : A → A → Bool) (held : A) → List (Option A) → List (Option A)
+  without clash held [] = []
+  without clash held (none ∷ rest) = none ∷ without clash held rest
+  without clash held (some it ∷ rest) = cond (clash held it) none (some it) ∷ without clash held rest
+
+  -- Of items that clash, only the first stays, or only the last.
+  abbrev pub firsts : (clash : A → A → Bool) → List (Option A) → List (Option A)
+  firsts clash [] = []
+  firsts clash (none ∷ rest) = none ∷ firsts clash rest
+  firsts clash (some it ∷ rest) = some it ∷ without clash it (firsts clash rest)
+
+  abbrev pub unless_held : (clash : A → A → Bool) → Option A → (later : List (Option A)) → Option A
+  unless_held clash none later = none
+  unless_held clash (some it) later = cond (has_clash clash later it) none (some it)
+
+  abbrev pub lasts : (clash : A → A → Bool) → List (Option A) → List (Option A)
+  lasts clash [] = []
+  lasts clash (slot ∷ rest) = unless_held clash slot rest ∷ lasts clash rest
+
+  -- `kept` is what `firsts` or `lasts` gives for `slots`. Then nothing in it clashes, and it is `slots` if nothing in that did.
+  abbrev pub Tidies : (clash : A → A → Bool) → (slots kept left : List (Option A)) → Type 0
+  Tidies clash slots kept left = (left ≡ kept) × AreApart clash left × (AreApart clash slots → left ≡ slots)
+
+abbrev pub same_part : StrangePart → StrangePart → Bool
+same_part a b = eqb (strange_part a) (strange_part b)
+
+-- ---- Spells
+
+-- The attribute that a spell is a value of. An item has one spell of each at most.
+abbrev pub spell_defindex : Spell → ℕ
+spell_defindex Spell.DieJob = 1004
+spell_defindex Spell.ChromaticCorruption = 1004
+spell_defindex Spell.PutrescentPigmentation = 1004
+spell_defindex Spell.SpectralSpectrum = 1004
+spell_defindex Spell.SinisterStaining = 1004
+spell_defindex Spell.TeamSpiritFootprints = 1005
+spell_defindex Spell.HeadlessHorseshoes = 1005
+spell_defindex Spell.CorpseGrayFootprints = 1005
+spell_defindex Spell.ViolentVioletFootprints = 1005
+spell_defindex Spell.BruisedPurpleFootprints = 1005
+spell_defindex Spell.GangreenFootprints = 1005
+spell_defindex Spell.RottenOrangeFootprints = 1005
+spell_defindex Spell.VoicesFromBelow = 1006
+spell_defindex Spell.PumpkinBombs = 1007
+spell_defindex Spell.HalloweenFire = 1008
+spell_defindex Spell.Exorcism = 1009
+
+abbrev pub same_type : Spell → Spell → Bool
+same_type a b = eqb (spell_defindex a) (spell_defindex b)
+
+-- Which of its attribute's values a spell is. The others are the only spell of theirs.
+abbrev pub spell_id : Spell → Option ℕ
+spell_id Spell.DieJob = some 0
+spell_id Spell.ChromaticCorruption = some 1
+spell_id Spell.PutrescentPigmentation = some 2
+spell_id Spell.SpectralSpectrum = some 3
+spell_id Spell.SinisterStaining = some 4
+spell_id Spell.TeamSpiritFootprints = some 1
+spell_id Spell.HeadlessHorseshoes = some 2
+spell_id Spell.CorpseGrayFootprints = some 3100495
+spell_id Spell.ViolentVioletFootprints = some 5322826
+spell_id Spell.BruisedPurpleFootprints = some 8208497
+spell_id Spell.GangreenFootprints = some 8421376
+spell_id Spell.RottenOrangeFootprints = some 13595446
+spell_id Spell.VoicesFromBelow = none
+spell_id Spell.PumpkinBombs = none
+spell_id Spell.HalloweenFire = none
+spell_id Spell.Exorcism = none
+
+abbrev pub painted : PaintSpell → Spell
+painted PaintSpell.DieJob = Spell.DieJob
+painted PaintSpell.ChromaticCorruption = Spell.ChromaticCorruption
+painted PaintSpell.PutrescentPigmentation = Spell.PutrescentPigmentation
+painted PaintSpell.SpectralSpectrum = Spell.SpectralSpectrum
+painted PaintSpell.SinisterStaining = Spell.SinisterStaining
+
+abbrev pub stepped : FootprintsSpell → Spell
+stepped FootprintsSpell.TeamSpiritFootprints = Spell.TeamSpiritFootprints
+stepped FootprintsSpell.HeadlessHorseshoes = Spell.HeadlessHorseshoes
+stepped FootprintsSpell.CorpseGrayFootprints = Spell.CorpseGrayFootprints
+stepped FootprintsSpell.ViolentVioletFootprints = Spell.ViolentVioletFootprints
+stepped FootprintsSpell.BruisedPurpleFootprints = Spell.BruisedPurpleFootprints
+stepped FootprintsSpell.GangreenFootprints = Spell.GangreenFootprints
+stepped FootprintsSpell.RottenOrangeFootprints = Spell.RottenOrangeFootprints

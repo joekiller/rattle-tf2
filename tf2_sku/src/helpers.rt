@@ -1,0 +1,68 @@
+//! Helper methods.
+
+#![dialect(Rust)]
+
+use crate::error::ParseError;
+use crate::numbers::Numbered;
+use tf2_enum::Spell;
+
+/// Parses an enum from the number that stands for it.
+#[total]
+pub fn parse_enum_u32<T: Numbered>(key: &'static str, s: &str) -> Result<T, ParseError>
+    ensures { specs.Gives (specs.variant T-Numbered.number_of T-Numbered.variants s.now) result }
+{
+    let number = parse_u32(key, s)?;
+    
+    match T::from_number(number) {
+        Some(variant) => Ok(variant),
+        None => Err(ParseError::InvalidValue {
+            key,
+            number,
+        }),
+    }
+}
+
+/// Parses a `&str` into a `u32`.
+#[total]
+pub fn parse_u32(key: &'static str, value: &str) -> Result<u32, ParseError>
+    ensures { specs.Gives (specs.natural specs.u32_max value.now) result }
+{
+    match value.parse::<u32>() {
+        Ok(number) => Ok(number),
+        Err(error) => Err(ParseError::ParseInt {
+            key,
+            error,
+        }),
+    }
+}
+
+/// Parses a `&str` into an `i32`.
+#[total]
+pub fn parse_i32(key: &'static str, value: &str) -> Result<i32, ParseError>
+    ensures { specs.Gives (specs.integer specs.i32_max value.now) result }
+{
+    match value.parse::<i32>() {
+        Ok(number) => Ok(number),
+        Err(error) => Err(ParseError::ParseInt {
+            key,
+            error,
+        }),
+    }
+}
+
+/// What an item code calls a spell's type. `specs/Lib.antt` has the table.
+#[inline]
+#[total]
+pub fn spell_label(spell: &Spell) -> &'static str
+    ensures { result.now ≡ specs.spell_label spell.now }
+{
+    match spell.attribute_defindex() {
+        Spell::DEFINDEX_VOICES_FROM_BELOW => "voices",
+        Spell::DEFINDEX_EXORCISM => "exorcism",
+        Spell::DEFINDEX_PUMPKIN_BOMBS => "pumpkinbombs",
+        Spell::DEFINDEX_HALLOWEEN_FIRE => "halloweenfire",
+        Spell::DEFINDEX_PAINT => "paintspell",
+        Spell::DEFINDEX_FOOTPRINTS => "footprints",
+        _ => "",
+    }
+}

@@ -1,7 +1,10 @@
 //! SKU.
 
+#![dialect(Rust)]
+
 use crate::error::ParseError;
-use crate::helpers::{parse_enum_u32, parse_u32, spell_label};
+use crate::helpers::{parse_enum_u32, parse_i32, parse_u32, spell_label};
+use crate::numbers::Numbered;
 use std::convert::TryFrom;
 use std::fmt;
 use std::hash::Hash;
@@ -17,6 +20,7 @@ use tf2_enum::{
     Sheen,
     Spell,
     SpellSet,
+    StrangePart,
     StrangePartSet,
     Wear,
 };
@@ -41,8 +45,12 @@ const KEY_PAINT_SPELL: &str = "paint spell";
 
 /// Trait for converting to a SKU string.
 pub trait SKUString {
+    /// The SKU string, as bytes.
+    ghost sku_string: { Self → List ℕ };
+    
     /// Converts to a SKU string.
-    fn to_sku_string(&self) -> String;
+    fn to_sku_string(&self) -> String
+        ensures { result ≡ sku_string self.now };
 }
 
 /// A SKU containing detailed fields to identify an item.
@@ -109,9 +117,12 @@ pub struct SKU {
 }
 
 impl Default for SKU {
+    ghost is_default = { λ it. it ≡ specs.default_item };
+
     /// Creates a SKU with default values. All `Option` fields will be `None`, and all `bool` fields
     /// will be `false`, with the exception of craftable, which is `true`. `quality` will be
     /// [`Quality::Normal`]. 
+    #[total]
     fn default() -> Self {
         Self {
             defindex: 0,
@@ -132,8 +143,8 @@ impl Default for SKU {
             paint: None,
             sheen: None,
             killstreaker: None,
-            spells: SpellSet::default(),
-            strange_parts: StrangePartSet::default(),
+            spells: SpellSet::new(),
+            strange_parts: StrangePartSet::new(),
         }
     }
 }
@@ -151,10 +162,10 @@ impl SKU {
     /// let sku = SKU::new(264, Quality::Strange);
     /// assert_eq!(sku.to_string(), "264;11");
     /// ```
-    pub fn new(
-        defindex: i32,
-        quality: Quality,
-    ) -> Self {
+    #[total]
+    pub fn new(defindex: i32, quality: Quality) -> Self
+        ensures { result ≡ specs.plain defindex quality }
+    {
         Self {
             defindex,
             quality,
@@ -186,26 +197,27 @@ impl SKU {
     /// // Invalid quality, produces a different output.
     /// assert_ne!(SKU::parse_attributes("200;453;australium;kt-3"), sku);
     /// ```
-    pub fn parse_attributes(string: &str) -> Self {
-        let mut parsed = Self::default();
+    #[total]
+    pub fn parse_attributes(string: &str) -> Self
+        ensures value { result ≡ specs.read_leniently string.now }
+        ensures agrees { (it : _) → specs.read string.now ≡ Some it → result ≡ it }
+    {
         let mut sku_split = string.split(';');
         let defindex_str = sku_split.next()
             .unwrap_or_default();
         let quality_str = sku_split.next()
             .unwrap_or_default();
+        let mut parsed = Self::new(-1, Quality::Normal);
         
-        if let Ok(defindex) = defindex_str.parse::<i32>() {
+        if let Ok(defindex) = parse_i32(KEY_DEFINDEX, defindex_str) {
             parsed.defindex = defindex;
             
             if let Ok(quality) = parse_enum_u32::<Quality>(KEY_QUALITY, quality_str) {
                 parsed.quality = quality;
             } else {
-                parsed.quality = Quality::Normal;
                 parse_sku_element(&mut parsed, quality_str).ok();
             }
         } else {
-            parsed.defindex = -1;
-            parsed.quality = Quality::Normal;
             parse_sku_element(&mut parsed, defindex_str).ok();
             parse_sku_element(&mut parsed, quality_str).ok();
         }
@@ -219,14 +231,20 @@ impl SKU {
 }
 
 impl SKUString for SKU {
+    ghost sku_string = { specs.written };
+    
     /// This is the same as `to_string`.
+    #[total]
     fn to_sku_string(&self) -> String {
         self.to_string()
     }
 }
 
 impl SKUString for &SKU {
+    ghost sku_string = { λ it. specs.written it.now };
+    
     /// This is the same as `to_string`.
+    #[total]
     fn to_sku_string(&self) -> String {
         (*self).to_sku_string()
     }
@@ -246,91 +264,105 @@ impl SKUString for &SKU {
 /// assert_eq!(sku.to_string(), "264;11;kt-3");
 /// ```
 impl fmt::Display for SKU {
+    /// The one text that it writes, whichever way it is asked for.
+    ghost shows = { λ it. Some (specs.exactly (specs.written it)) };
+
+    /// Writes the elements in the order of `specs.elements`, each after a semicolon.
+    #[total]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{};{}", self.defindex, self.quality as u32)?;
-        
-        if let Some(particle) = self.particle {
-            write!(f, ";u{particle}")?;
+        write!(f, "{};{}", self.defindex, self.quality.number())?;
+        write_number(f, "u", self.particle)?;
+        write_flag(f, "uncraftable", !self.craftable)?;
+        write_flag(f, "australium", self.australium)?;
+        write_flag(f, "strange", self.strange)?;
+        write_variant(f, "w", self.wear)?;
+        write_number(f, "pk", self.skin)?;
+        write_variant(f, "kt-", self.killstreak_tier)?;
+        write_flag(f, "festive", self.festivized)?;
+        write_number(f, "c", self.crate_number)?;
+        write_number(f, "n", self.craft_number)?;
+        write_number(f, "td-", self.target_defindex)?;
+        write_number(f, "od-", self.output_defindex)?;
+        write_variant(f, "oq-", self.output_quality)?;
+        write_variant(f, "p", self.paint)?;
+        write_variant(f, "ks-", self.sheen)?;
+        write_variant(f, "ke-", self.killstreaker)?;
+        write_strange_parts(f, self.strange_parts.as_slice())?;
+        write_spells(f, self.spells.as_slice())
+    }
+}
+
+/// Writes a semicolon, the name and the number, or nothing if there is no number.
+#[total]
+fn write_number(f: &mut fmt::Formatter<'_>, name: &str, number: Option<u32>) -> fmt::Result
+    ensures { specs.Writes (specs.numbered_element name.now number) f.old f.new result }
+{
+    match number {
+        Some(number) => write!(f, ";{name}{number}"),
+        None => Ok(()),
+    }
+}
+
+/// The same for an enum, which is written as its number.
+#[total]
+fn write_variant<E: Numbered>(f: &mut fmt::Formatter<'_>, name: &str, variant: Option<E>) -> fmt::Result
+    ensures { specs.Writes (specs.numbered_element name.now (specs.number_in E-Numbered.number_of variant)) f.old f.new result }
+{
+    match variant {
+        Some(variant) => write_number(f, name, Some(variant.number())),
+        None => Ok(()),
+    }
+}
+
+/// Writes a semicolon and the name if the flag is set.
+#[total]
+fn write_flag(f: &mut fmt::Formatter<'_>, name: &str, is_set: bool) -> fmt::Result
+    ensures { specs.Writes (specs.flag_element name.now is_set) f.old f.new result }
+{
+    if is_set { write!(f, ";{name}") } else { Ok(()) }
+}
+
+/// Writes each strange part, passing over the empty slots.
+#[total]
+fn write_strange_parts(f: &mut fmt::Formatter<'_>, slots: &[Option<StrangePart>]) -> fmt::Result
+    ensures { specs.Writes (specs.strange_part_elements slots.now) f.old f.new result }
+{
+    for slot in slots {
+        write_variant(f, "sp-", *slot)?;
+    }
+    
+    Ok(())
+}
+
+/// Writes each spell, passing over the empty slots.
+#[total]
+fn write_spells(f: &mut fmt::Formatter<'_>, slots: &[Option<Spell>]) -> fmt::Result
+    ensures { specs.Writes (specs.spell_elements slots.now) f.old f.new result }
+{
+    for slot in slots {
+        if let Some(spell) = slot {
+            write_spell(f, *spell)?;
         }
-        
-        if !self.craftable {
-            f.write_str(";uncraftable")?;
-        }
-        
-        if self.australium {
-            f.write_str(";australium")?;
-        }
-        
-        if self.strange {
-            f.write_str(";strange")?;
-        }
-        
-        if let Some(wear) = self.wear {
-            write!(f, ";w{}", wear as u32)?;
-        }
-        
-        if let Some(skin) = self.skin {
-            write!(f, ";pk{skin}")?;
-        }
-        
-        if let Some(killstreak_tier) = self.killstreak_tier {
-            write!(f, ";kt-{}", killstreak_tier as u32)?;
-        }
-        
-        if self.festivized {
-            write!(f, ";festive")?;
-        }
-        
-        if let Some(crate_number) = self.crate_number {
-            write!(f, ";c{crate_number}")?;
-        }
-        
-        if let Some(craft_number) = self.craft_number {
-            write!(f, ";n{craft_number}")?;
-        }
-        
-        if let Some(target_defindex) = self.target_defindex {
-            write!(f, ";td-{target_defindex}")?;
-        }
-        
-        if let Some(output_defindex) = self.output_defindex {
-            write!(f, ";od-{output_defindex}")?;
-        }
-        
-        if let Some(output_quality) = self.output_quality {
-            write!(f, ";oq-{}", output_quality as u32)?;
-        }
-        
-        if let Some(paint) = self.paint {
-            write!(f, ";p{}", paint as u32)?;
-        }
-        
-        if let Some(sheen) = self.sheen {
-            write!(f, ";ks-{}", sheen as u32)?;
-        }
-        
-        if let Some(killstreaker) = self.killstreaker {
-            write!(f, ";ke-{}", killstreaker as u32)?;
-        }
-        
-        for strange_part in self.strange_parts {
-            write!(f, ";sp-{}", strange_part as u32)?;
-        }
-        
-        for spell in self.spells {
-            if let Some(value) = spell.attribute_id() {
-                write!(f, ";{}-{}", spell_label(&spell), value)?;
-            } else {
-                write!(f, ";{}", spell_label(&spell))?;
-            }
-        }
-        
-        Ok(())
+    }
+    
+    Ok(())
+}
+
+/// Writes a spell as its label, with its number if there are others of its type.
+#[total]
+fn write_spell(f: &mut fmt::Formatter<'_>, spell: Spell) -> fmt::Result
+    ensures { specs.Writes (specs.spell_element spell ∷ []) f.old f.new result }
+{
+    match spell.attribute_id() {
+        Some(id) => write!(f, ";{}-{id}", spell_label(&spell)),
+        None => write!(f, ";{}", spell_label(&spell)),
     }
 }
 
 impl TryFrom<&str> for SKU {
     type Error = ParseError;
+
+    ghost try_from_gives = { λ text result. specs.Reads text.now result };
     
     /// Attempts to parse a SKU from a string.
     /// 
@@ -352,17 +384,14 @@ impl TryFrom<&str> for SKU {
     /// - An expected integer failed to parse.
     /// 
     /// Unknown attributes are ignored.
+    #[total]
     fn try_from(s: &str) -> Result<Self, Self::Error> {
         let mut sku_split = s.split(';');
         let defindex_str = sku_split.next()
             .ok_or(ParseError::InvalidFormat)?;
         let quality_str = sku_split.next()
             .ok_or(ParseError::InvalidFormat)?;
-        let defindex = defindex_str.parse()
-            .map_err(|error| ParseError::ParseInt {
-                key: KEY_DEFINDEX,
-                error,
-            })?;
+        let defindex = parse_i32(KEY_DEFINDEX, defindex_str)?;
         let quality = parse_enum_u32(KEY_QUALITY, quality_str)?;
         let mut parsed = SKU::new(defindex, quality);
         
@@ -377,6 +406,9 @@ impl TryFrom<&str> for SKU {
 impl TryFrom<String> for SKU {
     type Error = ParseError;
     
+    ghost try_from_gives = { λ text result. specs.Reads text result };
+    
+    #[total]
     fn try_from(s: String) -> Result<Self, Self::Error> {
         Self::try_from(s.as_str())
     }
@@ -385,6 +417,9 @@ impl TryFrom<String> for SKU {
 impl TryFrom<&String> for SKU {
     type Error = ParseError;
     
+    ghost try_from_gives = { λ text result. specs.Reads text.now result };
+    
+    #[total]
     fn try_from(s: &String) -> Result<Self, Self::Error> {
         Self::try_from(s.as_str())
     }
@@ -393,61 +428,82 @@ impl TryFrom<&String> for SKU {
 impl FromStr for SKU {
     type Err = ParseError;
     
+    ghost from_str_gives = { specs.Reads };
+    
+    #[total]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::try_from(s)
     }
 }
 
-/// Parses a single SKU attribute.
-fn parse_sku_element(
-    parsed: &mut SKU,
-    element: &str,
-) -> Result<(), ParseError> {
+/// Parses a single SKU attribute. `specs/Reading.antt` has what each of them means.
+/// 
+/// `parsed` stays as it is after an error.
+#[total]
+fn parse_sku_element(parsed: &mut SKU, element: &str) -> Result<(), ParseError>
+    ensures { specs.ReadsInto (specs.read_element element.now parsed.old) parsed.old parsed.new result }
+{
+    let (name, value) = split_number(element);
+    
+    // These are flags, so they are only what they say without a number. "strange2" is an unknown
+    // attribute, and is ignored like any other. Without a number it may still be one of those
+    // that lack theirs, which is an error.
+    if value.is_empty() {
+        set_flag(parsed, name);
+    }
+    
+    set_value(parsed, name, value)
+}
+
+/// Splits where the numeric value begins. The value is empty if there is no digit at the end.
+#[total]
+fn split_number(element: &str) -> (&str, &str)
+    ensures { (result.0.now, result.1.now) ≡ specs.cut element.now }
+{
     // This is the byte length of the string. NOT the character length.
-    // let mut split_at = element.len();
     let bytes = element.as_bytes();
     let mut split_at = bytes.len();
     
-    if split_at == 0 {
-        return Ok(());
-    }
-    
-    // Walk back through chars until a non-digit is found
+    // Walk back through bytes until a non-digit is found. This is always between two characters,
+    // since no byte inside of a multi-byte character is an ascii digit.
     while split_at > 0 && bytes[split_at - 1].is_ascii_digit() {
         split_at -= 1;
     }
     
-    // Split at where the numeric value begins (`value` will be an empty string if no digit was
-    // found). This shouldn't cause issues with strings that contain varying byte lengths. If the
-    // last character is multi-byte it is not a valid ascii digit, so it will stop immediately and
-    // `split_at` will be the total byte length of the string.
-    let (name, value) = element.split_at(split_at);
-    
-    // These are flags, so they are only what they say without a number. "strange2" is an unknown
-    // attribute, and is ignored like any other.
-    if value.is_empty() {
-        match name {
-            "voices" => {
-                parsed.spells.insert(Spell::VoicesFromBelow);
-            },
-            "exorcism" => {
-                parsed.spells.insert(Spell::Exorcism);
-            },
-            "halloweenfire" => {
-                parsed.spells.insert(Spell::HalloweenFire);
-            },
-            "pumpkinbombs" => {
-                parsed.spells.insert(Spell::PumpkinBombs);
-            },
-            "uncraftable" => parsed.craftable = false,
-            "australium" => parsed.australium = true,
-            "strange" => parsed.strange = true,
-            "festive" => parsed.festivized = true,
-            // It may still be one of those below that lacks its number, which is an error.
-            _ => {},
-        }
+    element.split_at(split_at)
+}
+
+/// Sets what an attribute without a number says, if there is one of this name.
+#[total]
+fn set_flag(parsed: &mut SKU, name: &str)
+    ensures { parsed.new ≡ specs.flagged name.now parsed.old }
+{
+    match name {
+        "voices" => {
+            parsed.spells.insert(Spell::VoicesFromBelow);
+        },
+        "exorcism" => {
+            parsed.spells.insert(Spell::Exorcism);
+        },
+        "halloweenfire" => {
+            parsed.spells.insert(Spell::HalloweenFire);
+        },
+        "pumpkinbombs" => {
+            parsed.spells.insert(Spell::PumpkinBombs);
+        },
+        "uncraftable" => parsed.craftable = false,
+        "australium" => parsed.australium = true,
+        "strange" => parsed.strange = true,
+        "festive" => parsed.festivized = true,
+        _ => {},
     }
-    
+}
+
+/// Sets what an attribute with a number says, if there is one of this name.
+#[total]
+fn set_value(parsed: &mut SKU, name: &str, value: &str) -> Result<(), ParseError>
+    ensures { specs.ReadsInto (specs.valued name.now value.now parsed.old) parsed.old parsed.new result }
+{
     match name {
         "u" => parsed.particle = Some(parse_u32(KEY_PARTICLE, value)?),
         "w" => parsed.wear = Some(parse_enum_u32(KEY_WEAR, value)?),
@@ -467,12 +523,12 @@ fn parse_sku_element(
         "footprints-" => {
             let spell = parse_enum_u32::<FootprintsSpell>(KEY_FOOTPRINTS_SPELL, value)?;
             
-            parsed.spells.insert(spell.into());
+            parsed.spells.insert(Spell::from(spell));
         },
         "paintspell-" => {
             let spell = parse_enum_u32::<PaintSpell>(KEY_PAINT_SPELL, value)?;
             
-            parsed.spells.insert(spell.into());
+            parsed.spells.insert(Spell::from(spell));
         },
         // ignore
         _ => {},
@@ -485,7 +541,25 @@ fn parse_sku_element(
 mod tests {
     use super::*;
     use std::sync::Arc;
-    use tf2_enum::StrangePart;
+    
+    /// What a caller gets from the contracts of `to_string` and `try_from`.
+    #[total]
+    fn reread(sku: &SKU) -> Result<SKU, ParseError>
+        requires { specs.AreApart specs.same_type sku.now.spells.inner × specs.AreApart specs.same_part sku.now.strange_parts.inner }
+        ensures { result ≡ Ok (specs.tidied sku.now) }
+    {
+        SKU::try_from(sku.to_string().as_str())
+    }
+    
+    #[test]
+    fn rereads_a_code_with_everything_in_it() {
+        let text = "-100;6;u43;uncraftable;australium;strange;w3;pk102;kt-3;festive;c1;n4294967295;td-5;od-6;oq-11;p7511618;ks-7;ke-2008;sp-10;sp-28;sp-87;paintspell-0;footprints-8421376";
+        let sku = text.parse::<SKU>().unwrap();
+        
+        assert_eq!(sku.to_string(), text);
+        assert_eq!(reread(&sku), Ok(sku));
+        assert_eq!(SKU::parse_attributes(text), sku);
+    }
     
     #[test]
     fn golden_frying_pan_correct() {

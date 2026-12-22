@@ -8,7 +8,7 @@ The ports are written in Rattle's Rust dialect, so stable Rust builds them too, 
 |---|---|---|---|---|
 | `tf2_price` | [tf2-price](https://github.com/juliarose/tf2-price) 0.14.0 | 7693be4 | 90 of 102 | 12 |
 | `tf2_enum` | [tf2-enum](https://github.com/juliarose/tf2-enum) 0.14.0 | cb02a71 | 58 of 76 | 8 |
-| `tf2_sku` | [tf2-sku](https://github.com/juliarose/tf2-sku) 0.7.0 | fdf3c22 | 14 of 17 | 1 |
+| `tf2_sku` | [tf2-sku](https://github.com/juliarose/tf2-sku) 0.7.0 | fdf3c22 | 14 of 17 | 2 |
 | `nice_colors` | [nice-colors](https://github.com/juliarose/nice-colors) 0.1.0 | 5b104d4 | 24 of 26 | 6 |
 | `steam_totp` | [another-steam-totp](https://github.com/juliarose/another-steam-totp) 0.4.2 | a50b3ef | 6 of 6 | 2 |
 | `steam_machine_id` | [steam-machine-id](https://github.com/juliarose/steam-machine-id) 0.2.0 | faeacd5 | 10 of 10 | 1 |
@@ -24,7 +24,9 @@ code of its own.
 |---|---|---|
 | `tf2_price` | Proved | Proved for the arithmetic, as listed below. The rest is tested. |
 | `tf2_metal` | Proved | Proved |
-| The other five | Proved | Tested |
+| `tf2_sku` | Proved | Proved for reading and writing item codes, as listed below. The rest is tested. |
+| `tf2_enum` | Proved | Proved for what `tf2_sku` needs of it, as listed below. The rest is tested. |
+| `nice_colors`, `steam_totp`, `steam_machine_id` | Proved | Tested |
 
 "Tested" means the tests above. The ports also gave the same results as the originals on random input, apart from the bugs fixed.
 `bazel test //...` checks everything else here, with Rattle's compiler at commit 3237c14.
@@ -57,12 +59,43 @@ What no contract covers, so that only tests back it:
 
 The order goes by keys and then weapons, as in the original. It knows no key price, so it doesn't say which of two is worth more.
 
+### What is proved of `tf2_sku`
+
+An item code is a text such as `264;11;kt-3;ks-1;ke-2002`. The contracts are about its bytes. `specs/Writing.antt` says what the code
+of an item is, `specs/Reading.antt` says what any text means as a code, and `specs/Names.antt` lists the names in one.
+
+- **Writing:** `to_string`, `to_sku_string` and a plain `{}` give exactly the code that `written` defines.
+- **Reading:** `parse`, `try_from` and `from_str` give the item that `read` defines, for every text. They give an error just if `read`
+  has no item for it: the defindex or the quality is missing or no such number, or a known attribute lacks its number, or has one that
+  is too large or stands for nothing. Unknown attributes are ignored.
+- **There and back:** reading an item's own code gives the same item, with the same spells and strange parts in the same order. It
+  moves empty slots to the end, which `==` doesn't see. This needs that no two of the spells are of one type, and that no strange part is
+  there twice. That holds of a set that `new` or `from` made and `insert` added to. `as_mut_slice` and `iter_mut` can break it.
+- **Reading what can be read:** `parse_attributes` gives what `read_leniently` defines, for every text. If `parse` gives an item, it
+  gives the same one.
+- **Numbers:** each quality, wear, killstreak tier, paint, sheen, killstreaker, strange part, footprints spell and paint spell is written
+  as its number in `tf2_enum/specs/Numbers.antt`. No two in a table share one, and any other number is refused.
+- **Sets in `tf2_enum`:** `insert` and `try_insert` add to the first empty slot, unless the set is full or holds a spell of the same type
+  or the same strange part. Then they change nothing. Of items that clash, `from` keeps the first spell but the last strange part, as
+  the original does.
+- **No panics:** none of these panics or runs forever, for any text or item.
+
+What no contract covers, so that only tests back it:
+
+- Which error a bad code gives, and what the errors say.
+- `==`, the order and the hash of items and of sets, and a `{}` with a width.
+- The rest of `tf2_enum`: names, colors, attributes, the enums' own `try_from`, and the sets' other methods.
+
+The tables and names are the original's. A proof can't show that they are what the game uses.
+
 ## What was changed
 
 - **Bugs:** [BUGS.md](BUGS.md) lists the ones fixed. Some of the fixes change results.
 - **No JSON:** Rattle has no `serde`.
 - **`tf2_enum`:** `TryFromIntAttributeValue` has a method `try_from_integer`, and no longer asks for `TryFrom<u32>`. Rust derives
   that from `From<u32>`, and Rattle doesn't.
+- **`tf2_sku`:** Reading a code is split into more functions, so that each has its contract. The enums' numbers are read in
+  `src/numbers.rt`, since `try_from` has no contract.
 - **`steam_machine_id`:** `random` returns a `Result`, since the system can fail to give random bytes.
 - **Dependencies:** `op_ex`, `repr_enum` and `digest` from [rattle-extras](https://github.com/joekiller/rattle-extras) stand in
   for `auto_ops`, `strum`, `num_enum`, `sha-1`, `sha1_smol`, `hmac` and `base64`.

@@ -1,0 +1,35 @@
+-- What the contracts of the item codes mean. `Writing` says what an item's code is, `Reading` what any code says, and
+-- `RoundTrip` when the one undoes the other.
+
+pub mod Names
+pub mod Reading
+pub mod RoundTrip
+pub mod Splitting
+pub mod Writing
+pub from Rattle.std.specs.Fmt use exactly
+pub from Rattle.tf2_enum.specs use
+    AreApart, NoClash, footprints_spell, footprints_spell_all, footprints_spell_found,
+    killstreak_tier, killstreak_tier_all, killstreak_tier_found, killstreaker, killstreaker_all,
+    killstreaker_found, numbered, paint, paint_all, paint_found, paint_spell, paint_spell_all,
+    paint_spell_found, quality, quality_all, quality_found, same_part, same_type, sheen,
+    sheen_all, sheen_found, strange_part, strange_part_all, strange_part_found, wear, wear_all,
+    wear_found
+pub from Rattle.tf2_sku.specs.Names use
+    australium_name, craft_number_name, crate_number_name, exorcism_name, festive_name,
+    footprints_name, halloween_fire_name, killstreak_tier_name, killstreaker_name,
+    output_defindex_name, output_quality_name, paint_name, paint_spell_name, particle_name,
+    pumpkin_bombs_name, semicolon, sheen_name, skin_name, strange_name, strange_part_name,
+    target_defindex_name, uncraftable_name, voices_name, wear_name
+pub from Rattle.tf2_sku.specs.Reading use
+    Gives, ReadsInto, after_defindex, before_byte, cut, default_item, digits_within, flagged,
+    i32_max, integer, is_empty, natural, onto_first, or_else, parts, parts_leniently, plain,
+    read, read_element, read_elements, read_leniently, read_parts, read_what_can, then, u32_max,
+    valued, variant, with_spell, with_strange_part
+pub from Rattle.tf2_sku.specs.RoundTrip use
+    FitsU32, IsItem, Reads, packed, tidied
+pub from Rattle.tf2_sku.specs.Splitting use
+    IsSplitting, parts_left, starts_with
+pub from Rattle.tf2_sku.specs.Writing use
+    LeavesToWrite, Writes, coded, elements, flag_element, footprints_label, hyphen, number_in,
+    numbered_element, paint_spell_label, spell_element, spell_elements, spell_label,
+    strange_part_elements, written

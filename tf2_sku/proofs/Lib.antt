@@ -1,0 +1,170 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Reading
+pub mod RoundTrip
+pub mod Splitting
+pub mod Writing
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from RattleIntegers.Proofs.Integer use integers
+from std.List use append-nil, append_assoc
+
+use Rattle.tf2_sku.crate.needs as needs
+from Rattle.std.specs.Fmt use exactly
+from Rattle.std.specs.Lemmas.Fmt use HasShown, nothing_yet, then_shown
+from Rattle.tf2_sku.crate.proofs.Writing use last_elements, then_elements
+from Rattle.tf2_sku.crate.proofs.RoundTrip use leniently_agrees, reads
+from Rattle.tf2_sku.crate.proofs.Splitting use first_two, next_part
+from Rattle.tf2_sku.crate.proofs.Reading use
+    all_dropped, before_digits, cut_here, empty_is, gives_integer, gives_natural, one_more_digit,
+    reads_element
+from Rattle.tf2_sku.specs use
+    LeavesToWrite, Writes, elements, i32_max, spell_elements, strange_part_elements, u32_max, written
+from std.List use []
+from std.Path use refl, subst, ◌∙◌
+
+pub ruleset default_tactic = (auto, integers, append-nil, append_assoc)
+
+-- ---- Writing
+
+pub sku-impl-fmt-Display-for-SKU-fmt-returns {𝓁} : needs.sku-impl-fmt-Display-for-SKU-fmt-returns-goal {𝓁}
+sku-impl-fmt-Display-for-SKU-fmt-returns known =
+    let it = known.args.self.now in
+    let start : HasShown (LeavesToWrite (written it) (elements it)) known.args.f.old known.write!borrow-write_fmt.new =
+      then_shown (nothing_yet {text = exactly []} refl) (known.write!write_fmt.ensures.shows refl) (grind (auto, append-nil, append_assoc)) in
+    let step_0 = then_elements _ start known.write_number.ensures.value in
+    let step_1 = then_elements _ step_0 known.write_flag.ensures.value in
+    let step_2 = then_elements _ step_1 known.write_flag-2.ensures.value in
+    let step_3 = then_elements _ step_2 known.write_flag-3.ensures.value in
+    let step_4 = then_elements _ step_3 known.write_variant.ensures.value in
+    let step_5 = then_elements _ step_4 known.write_number-2.ensures.value in
+    let step_6 = then_elements _ step_5 known.write_variant-2.ensures.value in
+    let step_7 = then_elements _ step_6 known.write_flag-4.ensures.value in
+    let step_8 = then_elements _ step_7 known.write_number-3.ensures.value in
+    let step_9 = then_elements _ step_8 known.write_number-4.ensures.value in
+    let step_10 = then_elements _ step_9 known.write_number-5.ensures.value in
+    let step_11 = then_elements _ step_10 known.write_number-6.ensures.value in
+    let step_12 = then_elements _ step_11 known.write_variant-3.ensures.value in
+    let step_13 = then_elements _ step_12 known.write_variant-4.ensures.value in
+    let step_14 = then_elements _ step_13 known.write_variant-5.ensures.value in
+    let step_15 = then_elements _ step_14 known.write_variant-6.ensures.value in
+    let parts : Writes (strange_part_elements it.strange_parts.inner) known.borrow-write_variant-6.new known.borrow-write_strange_parts.new known.write_strange_parts.result =
+      subst (λ slots. Writes (strange_part_elements slots) known.borrow-write_variant-6.new known.borrow-write_strange_parts.new known.write_strange_parts.result)
+        known.as_slice.ensures.value known.write_strange_parts.ensures.value in
+    let spells : Writes (spell_elements it.spells.inner) known.borrow-write_strange_parts.new known.args.f.new known.write_spells.result =
+      subst (λ slots. Writes (spell_elements slots) known.borrow-write_strange_parts.new known.args.f.new known.write_spells.result)
+        known.as_slice-2.ensures.value known.write_spells.ensures.value in
+    let whole = last_elements _ (then_elements _ step_15 parts) spells in
+    grind (auto, whole)
+
+-- ---- Numbers
+
+pub helpers-parse_u32-returns {𝓁} : needs.helpers-parse_u32-returns-goal {𝓁}
+helpers-parse_u32-returns known =
+    grind (auto, gives_natural u32_max known.args.value.now known.parse.result known.parse.ensures.value)
+
+pub helpers-parse_i32-returns {𝓁} : needs.helpers-parse_i32-returns-goal {𝓁}
+helpers-parse_i32-returns known =
+    grind (auto, gives_integer i32_max known.args.value.now known.parse.result known.parse.ensures.value)
+
+-- ---- An element
+
+pub sku-split_number-loop-split_at-init {𝓁} : needs.sku-split_number-loop-split_at-init-goal {𝓁}
+sku-split_number-loop-split_at-init known = grind (auto, known.as_bytes-bytes.ensures.same, all_dropped known.args.element.now)
+
+pub sku-split_number-loop-split_at-preserved {𝓁} : needs.sku-split_number-loop-split_at-preserved-goal {𝓁}
+sku-split_number-loop-split_at-preserved known =
+    let (same, fits, digits) = known.loop-split_at.invariant in
+    let more = one_more_digit known.loop-split_at.split_at known.element-bytes.value known.args.element.now
+      known.if-split_at-gt0.is (grind only (known.element-bytes.is, same))
+      (grind only (known.is_ascii_digit.ensures.value, known.if-is_ascii_digit.is)) digits in
+    grind (auto, same, fits, more)
+
+pub sku-split_number-split_at-allowed {𝓁} : needs.sku-split_number-split_at-allowed-goal {𝓁}
+sku-split_number-split_at-allowed known outside =
+    let (_, fits, digits) = known.loop-split_at.invariant in
+    absurd (outside (before_digits known.loop-split_at.split_at known.args.element.now fits digits))
+
+pub sku-split_number-returns {𝓁} : needs.sku-split_number-returns-goal {𝓁}
+sku-split_number-returns known =
+    let (same, fits, digits) = known.loop-split_at.invariant in
+    let is_cut = cut_here known.loop-split_at.split_at known.args.element.now fits digits λ byte positive is.
+      grind (auto, known.not-then-split_at-gt0.branch, same) in
+    grind (auto, is_cut)
+
+pub sku-parse_sku_element-returns {𝓁} : needs.sku-parse_sku_element-returns-goal {𝓁}
+sku-parse_sku_element-returns known =
+    let digits = known.split_number-name.result.1.now in
+    let empty = empty_is digits in
+    reads_element known.args.element.now known.split_number-name.result.0.now digits
+      known.args.parsed.old known.if-is_empty.parsed known.args.parsed.new known.set_value.result
+      known.split_number-name.ensures.value
+      (grind (auto, empty, known.if-is_empty.branch, known.is_empty.ensures.value))
+      known.set_value.ensures.value
+
+-- ---- A code
+
+pub sku-impl-TryFrom-str-for-SKU-try_from-loop-element-preserved {𝓁} : needs.sku-impl-TryFrom-str-for-SKU-try_from-loop-element-preserved-goal {𝓁}
+sku-impl-TryFrom-str-for-SKU-try_from-loop-element-preserved known =
+    let (splits, so_far) = known.loop-element.invariant in
+    let next = next_part _ _ _ _ splits known.next-3.ensures.value.lower in
+    grind (auto, so_far, next)
+
+pub sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-quality_str {𝓁} : needs.sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-quality_str-goal {𝓁}
+sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-quality_str known =
+    let both = first_two _ known.args.s.now known.split-sku_split.result known.next.result known.borrow-next.new known.next-2.result known.borrow-next-2.new
+      known.split-sku_split.ensures.value known.next.ensures.value.lower known.next-2.ensures.value.lower in
+    reads known.args.s.now _ (grind (auto, both))
+
+pub sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-defindex {𝓁} : needs.sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-defindex-goal {𝓁}
+sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-defindex known =
+    let both = first_two _ known.args.s.now known.split-sku_split.result known.next.result known.borrow-next.new known.next-2.result known.borrow-next-2.new
+      known.split-sku_split.ensures.value known.next.ensures.value.lower known.next-2.ensures.value.lower in
+    reads known.args.s.now _ (grind (auto, both))
+
+pub sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-quality {𝓁} : needs.sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-quality-goal {𝓁}
+sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-quality known =
+    let both = first_two _ known.args.s.now known.split-sku_split.result known.next.result known.borrow-next.new known.next-2.result known.borrow-next-2.new
+      known.split-sku_split.ensures.value known.next.ensures.value.lower known.next-2.ensures.value.lower in
+    reads known.args.s.now _ (grind (auto, both))
+
+pub sku-impl-TryFrom-str-for-SKU-try_from-loop-element-init {𝓁} : needs.sku-impl-TryFrom-str-for-SKU-try_from-loop-element-init-goal {𝓁}
+sku-impl-TryFrom-str-for-SKU-try_from-loop-element-init known =
+    let both = first_two _ known.args.s.now known.split-sku_split.result known.next.result known.borrow-next.new known.next-2.result known.borrow-next-2.new
+      known.split-sku_split.ensures.value known.next.ensures.value.lower known.next-2.ensures.value.lower in
+    grind (auto, both)
+
+pub sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-parse_sku_element {𝓁} : needs.sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-parse_sku_element-goal {𝓁}
+sku-impl-TryFrom-str-for-SKU-try_from-returns-in_err-parse_sku_element known =
+    let (splits, so_far) = known.loop-element.invariant in
+    let next = next_part _ _ _ _ splits known.next-3.ensures.value.lower in
+    reads known.args.s.now _ (grind (auto, so_far, next))
+
+pub sku-impl-SKU-parse_attributes-loop-element-preserved {𝓁} : needs.sku-impl-SKU-parse_attributes-loop-element-preserved-goal {𝓁}
+sku-impl-SKU-parse_attributes-loop-element-preserved known =
+    let (splits, so_far) = known.loop-element.invariant in
+    let next = next_part _ _ _ _ splits known.next-3.ensures.value.lower in
+    grind (auto, so_far, next)
+
+pub sku-impl-SKU-parse_attributes-loop-element-init {𝓁} : needs.sku-impl-SKU-parse_attributes-loop-element-init-goal {𝓁}
+sku-impl-SKU-parse_attributes-loop-element-init known =
+    let both = first_two _ known.args.string.now known.split-sku_split.result known.next.result known.borrow-next.new known.next-2.result known.borrow-next-2.new
+      known.split-sku_split.ensures.value known.next.ensures.value.lower known.next-2.ensures.value.lower in
+    grind (auto, both)
+
+pub sku-impl-TryFrom-str-for-SKU-try_from-returns {𝓁} : needs.sku-impl-TryFrom-str-for-SKU-try_from-returns-goal {𝓁}
+sku-impl-TryFrom-str-for-SKU-try_from-returns known =
+    let (splits, so_far) = known.loop-element.invariant in
+    let next = next_part _ _ _ _ splits known.next-3.ensures.value.lower in
+    reads known.args.s.now _ (grind (auto, so_far, next))
+
+pub sku-impl-SKU-parse_attributes-returns {𝓁} : needs.sku-impl-SKU-parse_attributes-returns-goal {𝓁}
+sku-impl-SKU-parse_attributes-returns known =
+    let (splits, so_far) = known.loop-element.invariant in
+    let next = next_part _ _ _ _ splits known.next-3.ensures.value.lower in
+    grind (auto, so_far, next)
+
+pub sku-impl-SKU-parse_attributes-returns-clause-agrees {𝓁} : needs.sku-impl-SKU-parse_attributes-returns-clause-agrees-goal {𝓁}
+sku-impl-SKU-parse_attributes-returns-clause-agrees known it is =
+    sku-impl-SKU-parse_attributes-returns known ∙ leniently_agrees known.args.string.now it is

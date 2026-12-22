@@ -1,5 +1,7 @@
 //! Set for holding up to 2 spells.
 
+#![dialect(Rust)]
+
 use crate::{
     AttributeSet,
     ItemAttribute,
@@ -53,7 +55,8 @@ const SPELL_COUNT: usize = 2;
 /// ```
 #[derive(Default, Clone, Copy, Eq)]
 pub struct SpellSet {
-    inner: [Option<Spell>; SPELL_COUNT]
+    inner: [Option<Spell>; SPELL_COUNT],
+    ghost slot_count: { length inner ≡ 2 },
 }
 
 impl SpellSet {
@@ -65,8 +68,11 @@ impl SpellSet {
     /// 
     /// let spells = SpellSet::new();
     /// ```
-    pub fn new() -> Self {
-        Self::default()
+    #[total]
+    pub fn new() -> Self
+        ensures { result.inner ≡ None ∷ None ∷ [] }
+    {
+        Self { inner: [None, None] }
     }
     
     /// Creates a set for spells with one spell.
@@ -115,6 +121,17 @@ impl SpellSet {
     }
 }
 
+/// Whether a slot holds a spell of the same type as `spell`.
+#[total]
+fn has_same_type(slot: Option<Spell>, spell: Spell) -> bool
+    ensures { result ≡ specs.has_clash specs.same_type (slot ∷ []) spell }
+{
+    match slot {
+        Some(held) => held.attribute_defindex() == spell.attribute_defindex(),
+        None => false,
+    }
+}
+
 impl AttributeSet for SpellSet {
     /// Max number of items.
     const MAX_COUNT: usize = SPELL_COUNT;
@@ -124,6 +141,9 @@ impl AttributeSet for SpellSet {
     };
     /// The item type.
     type Item = Spell;
+
+    ghost slots = { λ it. it.inner };
+    ghost clash = { specs.same_type };
     
     /// Clears the set, removing all spells.
     /// 
@@ -137,6 +157,7 @@ impl AttributeSet for SpellSet {
     /// 
     /// assert_eq!(spells.len(), 0);
     /// ```
+    #[total]
     fn clear(&mut self) {
         self.inner = [None, None];
     }
@@ -162,24 +183,28 @@ impl AttributeSet for SpellSet {
     /// // Spells are full.
     /// assert!(!spells.insert(Spell::PumpkinBombs));
     /// ```
+    #[total]
     fn insert(&mut self, spell: Spell) -> bool {
         self.try_insert(spell).is_ok()
     }
     
+    #[total]
     fn try_insert(&mut self, spell: Spell) -> Result<(), InsertError> {
-        let attribute_defindex = spell.attribute_defindex();
+        let [first, second] = self.inner;
         
-        if self.inner.iter().flatten().any(|s| s.attribute_defindex() == attribute_defindex) {
+        if has_same_type(first, spell) || has_same_type(second, spell) {
             return Err(InsertError::Duplicate);
         }
         
-        if let Some(slot) = self.inner.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(spell);
-            return Ok(());
+        if first.is_none() {
+            self.inner[0] = Some(spell);
+        } else if second.is_none() {
+            self.inner[1] = Some(spell);
+        } else {
+            return Err(InsertError::Full);
         }
         
-        // full set, insertion failed
-        Err(InsertError::Full)
+        Ok(())
     }
     
     fn insert_or_replace_last(&mut self, spell: Spell) -> bool {
@@ -275,6 +300,7 @@ impl AttributeSet for SpellSet {
     }
     
     /// Returns the inner storage as a slice.
+    #[total]
     fn as_slice(&self) -> &[Option<Spell>] {
         &self.inner
     }
@@ -358,25 +384,16 @@ impl Hash for SpellSet {
 }
 
 impl From<[Option<Spell>; SPELL_COUNT]> for SpellSet {
-    fn from(mut inner: [Option<Spell>; SPELL_COUNT]) -> Self {
-        // remove duplicates
-        // since this only contains 2 spells it's not really necessary to do this using loops but
-        // the implementation is consistent with StrangePartSet
-        for i in 0..SPELL_COUNT {
-            if let Some(val_i) = inner[i] {
-                for j in 0..i {
-                    if let Some(val_j) = inner[j] {
-                        if val_i.attribute_defindex() == val_j.attribute_defindex() {
-                            inner[i] = None;
-                            break;
-                        } 
-                    }
-                }
-            }
-        }
+    ghost from_gives = { λ slots set. specs.Tidies specs.same_type slots (specs.firsts specs.same_type slots) set.inner };
+    
+    /// Leaves out the second spell if it is of the same type as the first.
+    #[total]
+    fn from(inner: [Option<Spell>; SPELL_COUNT]) -> Self {
+        let [first, second] = inner;
         
-        Self {
-            inner,
+        match second {
+            Some(spell) if has_same_type(first, spell) => Self { inner: [first, None] },
+            _ => Self { inner },
         }
     }
 }

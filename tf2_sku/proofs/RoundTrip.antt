@@ -1,0 +1,489 @@
+-- Reading what was written gives the same item.
+
+from RattleGenerated.Prelude use ThisTarget
+mod RoundTrip ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from Rattle.core.specs.Lemmas.Numbers.Decimal use digits_are_all, is_numeral
+from Rattle.core.specs.Numbers.Decimal use AreDigits, IsNumeral, of_integer, of_natural, value_after
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_sku.crate.proofs.Reading use integer_is, natural_is, then_some
+from Rattle.tf2_sku.crate.proofs.Splitting use HasNone, parts_alone, parts_until
+from Rattle.tf2_enum.specs use inserted, same_part, same_type
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_sku.specs use
+    AreApart, FitsU32, Gives, IsItem, Reads, before_byte, coded, cut, elements, flag_element, flagged, i32_max, integer,
+    is_empty, killstreak_tier, killstreak_tier_all, killstreak_tier_found, killstreaker, killstreaker_all,
+    killstreaker_found, natural, number_in, numbered, numbered_element, packed, paint, paint_all, paint_found,
+    parts, parts_leniently, plain, quality, quality_all, quality_found, read, read_element, read_elements, read_leniently, read_parts, read_what_can, semicolon, sheen, sheen_all,
+    sheen_found, spell_element, spell_elements, strange_part, strange_part_all, strange_part_elements,
+    strange_part_found, then, tidied, u32_max, valued, variant, wear, wear_all, wear_found, with_spell, written
+from Rattle.tf2_sku.specs.Names use
+    australium_name, craft_number_name, crate_number_name, festive_name, killstreak_tier_name,
+    killstreaker_name, output_defindex_name, output_quality_name, paint_name, particle_name, sheen_name,
+    skin_name, strange_name, strange_part_name, target_defindex_name, uncraftable_name, wear_name
+from Rattle.tf2_sku.specs.Reading use or_else
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use negsuc, pos, ℤ, ◌≤ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from native.Bool use eqb, leb
+from native.List use get_elem?, length
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], all, append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Numbers
+
+natural_back : (n : ℕ) → n ≤ u32_max → natural u32_max (of_natural n) ≡ some n
+natural_back n fits = (natural_is u32_max (of_natural n) n).1 (inl (is_numeral n), fits)
+
+integer_back : (value : ℤ) → negsuc i32_max ≤ℤ value → value ≤ℤ pos i32_max → integer i32_max (of_integer value) ≡ some value
+integer_back (pos n) _ high =
+    (integer_is i32_max (of_natural n) (pos n)).1 (n, inl (inl (is_numeral n), grind only (integers, high), refl))
+integer_back (negsuc n) low _ =
+    (integer_is i32_max (of_integer (negsuc n)) (negsuc n)).1 (suc n,
+      inr ((of_natural (suc n), refl, is_numeral (suc n)), grind only (integers, low), grind only integers))
+
+-- ---- Cutting a written element
+
+-- A name that doesn't end in a digit is its own name.
+abbrev IsName : List ℕ → Type 0
+IsName name = cut name ≡ (name, [])
+
+digits_only : (digits : List ℕ) → AreDigits digits → cut digits ≡ ([], digits)
+digits_only [] _ = refl
+digits_only (byte ∷ rest) (is_digit, later) = grind (digits_only rest later, is_digit)
+
+cut_back : (name digits : List ℕ) → IsName name → AreDigits digits → cut (name ++ digits) ≡ (name, digits)
+cut_back [] digits _ are_digits = digits_only digits are_digits
+cut_back (byte ∷ rest) digits is are_digits =
+    let is_rest : IsName rest = grind only is in
+    grind (cut_back rest digits is_rest are_digits, is)
+
+numeral_is_none_empty : (n : ℕ) → is_empty (of_natural n) ≡ false
+numeral_is_none_empty n = not_empty (of_natural n) (is_numeral n).0
+  where
+    not_empty : (text : List ℕ) → (text ≡ [] → ⊥) → is_empty text ≡ false
+    not_empty [] is_not = absurd (is_not refl)
+    not_empty (_ ∷ _) _ = refl
+
+read_numbered : (name : List ℕ) (n : ℕ) (it : SKU) → IsName name
+    → read_element (name ++ of_natural n) it ≡ valued name (of_natural n) it
+read_numbered name n it is =
+    rw (cut_back name (of_natural n) is (is_numeral n).1, numeral_is_none_empty n) refl
+
+read_spell : (spell : Spell) (it : SKU) → read_element (spell_element spell) it ≡ some (with_spell spell it)
+unfolding all
+read_spell Spell.DieJob it = refl
+read_spell Spell.ChromaticCorruption it = refl
+read_spell Spell.PutrescentPigmentation it = refl
+read_spell Spell.SpectralSpectrum it = refl
+read_spell Spell.SinisterStaining it = refl
+read_spell Spell.TeamSpiritFootprints it = refl
+read_spell Spell.HeadlessHorseshoes it = refl
+read_spell Spell.CorpseGrayFootprints it = refl
+read_spell Spell.ViolentVioletFootprints it = refl
+read_spell Spell.BruisedPurpleFootprints it = refl
+read_spell Spell.GangreenFootprints it = refl
+read_spell Spell.RottenOrangeFootprints it = refl
+read_spell Spell.VoicesFromBelow it = refl
+read_spell Spell.PumpkinBombs it = refl
+read_spell Spell.HalloweenFire it = refl
+read_spell Spell.Exorcism it = refl
+
+-- ---- Elements one after another
+
+then_read : (first second : List (List ℕ)) (before middle : SKU)
+    → read_elements first before ≡ some middle
+    → read_elements (first ++ second) before ≡ read_elements second middle
+then_read [] second before middle is = grind only is
+then_read (element ∷ rest) second before middle is =
+    let (next, reads, later) = then_some (read_element element before) (read_elements rest) middle is in
+    rw reads (then_read rest second next middle later)
+
+mod _ (name : List ℕ) (is_name : IsName name) (before : SKU) where
+  by_number : (after : Option ℕ → SKU)
+      → after none ≡ before
+      → ((digits : List ℕ) → valued name digits before ≡ then (natural u32_max digits) λ n. some (after (some n)))
+      → (number : Option ℕ)
+      → FitsU32 number
+      → read_elements (numbered_element name number) before ≡ some (after number)
+  by_number after starts gives none _ = ap some (sym starts)
+  by_number after starts gives (some n) fits =
+      rw (read_numbered name n before is_name, gives (of_natural n), natural_back n fits) refl
+
+  by_variant : {A : Type 0} (number_of : A → ℕ) (variants : List A)
+      → ((it : A) → numbered number_of variants (number_of it) ≡ some it)
+      → ((it : A) → number_of it ≤ u32_max)
+      → (after : Option A → SKU)
+      → after none ≡ before
+      → ((digits : List ℕ) → valued name digits before ≡ then (variant number_of variants digits) λ it. some (after (some it)))
+      → (choice : Option A)
+      → read_elements (numbered_element name (number_in number_of choice)) before ≡ some (after choice)
+  by_variant number_of variants found small after starts gives none = ap some (sym starts)
+  by_variant number_of variants found small after starts gives (some it) =
+      rw (read_numbered name (number_of it) before is_name, gives (of_natural (number_of it)),
+        natural_back (number_of it) (small it), found it) refl
+
+  by_flag : (after : Bool → SKU)
+      → after false ≡ before
+      → valued name [] (flagged name before) ≡ some (after true)
+      → (is_set : Bool)
+      → read_elements (flag_element name is_set) before ≡ some (after is_set)
+  by_flag after starts gives false = ap some (sym starts)
+  by_flag after starts gives true = rw (is_name, gives) refl
+
+-- ---- Variants' numbers fit
+
+abbrev all_fit : {A : Type 0} (number_of : A → ℕ) → List A → Bool
+all_fit number_of [] = true
+all_fit number_of (it ∷ rest) = leb (number_of it) u32_max && all_fit number_of rest
+
+small : {A : Type 0} (number_of : A → ℕ) (variants : List A) (n : ℕ) (it : A)
+    → all_fit number_of variants ≡ true
+    → numbered number_of variants n ≡ some it
+    → n ≤ u32_max
+small number_of [] n it _ found = grind only found
+small number_of (first ∷ rest) n it fits found = grind (small number_of rest n it, fits, found)
+
+-- ---- Strange parts and spells
+
+mod _ {A : Type 0} (clash : A → A → Bool) where
+  abbrev add : Option A → List (Option A) → List (Option A)
+  add none slots = slots
+  add (some it) slots = or_else (inserted clash slots it) slots
+
+  adds_two : (a b : Option A)
+      → AreApart clash (a ∷ (b ∷ []))
+      → add b (add a (none ∷ (none ∷ []))) ≡ packed (a ∷ (b ∷ []))
+  adds_two none none apart = refl
+  adds_two none (some b) apart = refl
+  adds_two (some a) none apart = refl
+  adds_two (some a) (some b) apart = grind only apart
+
+  adds_three : (a b c : Option A)
+      → AreApart clash (a ∷ (b ∷ (c ∷ [])))
+      → add c (add b (add a (none ∷ (none ∷ (none ∷ []))))) ≡ packed (a ∷ (b ∷ (c ∷ [])))
+  adds_three none none none apart = refl
+  adds_three none none (some c) apart = refl
+  adds_three none (some b) none apart = refl
+  adds_three none (some b) (some c) apart = grind only apart
+  adds_three (some a) none none apart = refl
+  adds_three (some a) none (some c) apart = grind only apart
+  adds_three (some a) (some b) none apart = grind only apart
+  adds_three (some a) (some b) (some c) apart = grind only apart
+
+mod _ (it : SKU) where
+  abbrev with_parts : List (Option StrangePart) → SKU
+  with_parts slots = record it { strange_parts = record { inner = slots } }
+
+  read_part : (slot : Option StrangePart) (slots : List (Option StrangePart))
+      → read_elements (numbered_element strange_part_name (number_in strange_part slot)) (with_parts slots)
+        ≡ some (with_parts (add same_part slot slots))
+  read_part none slots = refl
+  read_part (some part) slots =
+      rw (read_numbered strange_part_name (strange_part part) (with_parts slots) refl,
+        natural_back (strange_part part) (small strange_part strange_part_all _ part refl (strange_part_found part)),
+        strange_part_found part) refl
+
+  read_part_first : (slot : Option StrangePart) (later : List (Option StrangePart)) (slots : List (Option StrangePart))
+      → read_elements (strange_part_elements (slot ∷ later)) (with_parts slots)
+        ≡ read_elements (strange_part_elements later) (with_parts (add same_part slot slots))
+  read_part_first slot later slots =
+      then_read (numbered_element strange_part_name (number_in strange_part slot)) (strange_part_elements later)
+        (with_parts slots) (with_parts (add same_part slot slots)) (read_part slot slots)
+
+  read_strange_parts : (slots : List (Option StrangePart))
+      → length slots ≡ 3
+      → AreApart same_part slots
+      → read_elements (strange_part_elements slots) (with_parts (none ∷ (none ∷ (none ∷ [])))) ≡ some (with_parts (packed slots))
+  read_strange_parts (a ∷ (b ∷ (c ∷ []))) three apart =
+      read_part_first a (b ∷ (c ∷ [])) _ ∙ read_part_first b (c ∷ []) _ ∙ read_part_first c [] _ ∙
+      ap (λ slots. some (with_parts slots)) (adds_three same_part a b c apart)
+  read_strange_parts [] three apart = grind only three
+  read_strange_parts (_ ∷ []) three apart = grind only three
+  read_strange_parts (_ ∷ (_ ∷ [])) three apart = grind only three
+  read_strange_parts (_ ∷ (_ ∷ (_ ∷ (_ ∷ _)))) three apart = grind only three
+
+  abbrev with_spells : List (Option Spell) → SKU
+  with_spells slots = record it { spells = record { inner = slots } }
+
+  read_slot : (slot : Option Spell) (later : List (Option Spell)) (slots : List (Option Spell))
+      → read_elements (spell_elements (slot ∷ later)) (with_spells slots)
+        ≡ read_elements (spell_elements later) (with_spells (add same_type slot slots))
+  read_slot none later slots = refl
+  read_slot (some spell) later slots = rw (read_spell spell (with_spells slots)) refl
+
+  read_spells : (slots : List (Option Spell))
+      → length slots ≡ 2
+      → AreApart same_type slots
+      → read_elements (spell_elements slots) (with_spells (none ∷ (none ∷ []))) ≡ some (with_spells (packed slots))
+  read_spells (a ∷ (b ∷ [])) two apart =
+      read_slot a (b ∷ []) _ ∙ read_slot b [] _ ∙ ap (λ slots. some (with_spells slots)) (adds_two same_type a b apart)
+  read_spells [] two apart = grind only two
+  read_spells (_ ∷ []) two apart = grind only two
+  read_spells (_ ∷ (_ ∷ (_ ∷ _))) two apart = grind only two
+
+-- ---- All of the elements
+
+not_not : (test : Bool) → not (not test) ≡ test
+not_not true = refl
+not_not false = refl
+
+-- `at_k` is the item once the first `k` parts are read, and `after_k` is what is left then.
+pub elements_back : (it : SKU) → IsItem it → read_elements (elements it) (plain it.defindex it.quality) ≡ some (tidied it)
+elements_back it is_item =
+    let at_0 = plain it.defindex it.quality in
+    let at_1 = record at_0 { particle = it.particle } in
+    let at_2 = record at_1 { craftable = it.craftable } in
+    let at_3 = record at_2 { australium = it.australium } in
+    let at_4 = record at_3 { strange = it.strange } in
+    let at_5 = record at_4 { wear = it.wear } in
+    let at_6 = record at_5 { skin = it.skin } in
+    let at_7 = record at_6 { killstreak_tier = it.killstreak_tier } in
+    let at_8 = record at_7 { festivized = it.festivized } in
+    let at_9 = record at_8 { crate_number = it.crate_number } in
+    let at_10 = record at_9 { craft_number = it.craft_number } in
+    let at_11 = record at_10 { target_defindex = it.target_defindex } in
+    let at_12 = record at_11 { output_defindex = it.output_defindex } in
+    let at_13 = record at_12 { output_quality = it.output_quality } in
+    let at_14 = record at_13 { paint = it.paint } in
+    let at_15 = record at_14 { sheen = it.sheen } in
+    let at_16 = record at_15 { killstreaker = it.killstreaker } in
+    let part_1 = numbered_element particle_name it.particle in
+    let part_2 = flag_element uncraftable_name (not it.craftable) in
+    let part_3 = flag_element australium_name it.australium in
+    let part_4 = flag_element strange_name it.strange in
+    let part_5 = numbered_element wear_name (number_in wear it.wear) in
+    let part_6 = numbered_element skin_name it.skin in
+    let part_7 = numbered_element killstreak_tier_name (number_in killstreak_tier it.killstreak_tier) in
+    let part_8 = flag_element festive_name it.festivized in
+    let part_9 = numbered_element crate_number_name it.crate_number in
+    let part_10 = numbered_element craft_number_name it.craft_number in
+    let part_11 = numbered_element target_defindex_name it.target_defindex in
+    let part_12 = numbered_element output_defindex_name it.output_defindex in
+    let part_13 = numbered_element output_quality_name (number_in quality it.output_quality) in
+    let part_14 = numbered_element paint_name (number_in paint it.paint) in
+    let part_15 = numbered_element sheen_name (number_in sheen it.sheen) in
+    let part_16 = numbered_element killstreaker_name (number_in killstreaker it.killstreaker) in
+    let part_17 = strange_part_elements it.strange_parts.inner in
+    let part_18 = spell_elements it.spells.inner in
+    let after_17 = part_18 in
+    let after_16 = part_17 ++ after_17 in
+    let after_15 = part_16 ++ after_16 in
+    let after_14 = part_15 ++ after_15 in
+    let after_13 = part_14 ++ after_14 in
+    let after_12 = part_13 ++ after_13 in
+    let after_11 = part_12 ++ after_12 in
+    let after_10 = part_11 ++ after_11 in
+    let after_9 = part_10 ++ after_10 in
+    let after_8 = part_9 ++ after_9 in
+    let after_7 = part_8 ++ after_8 in
+    let after_6 = part_7 ++ after_7 in
+    let after_5 = part_6 ++ after_6 in
+    let after_4 = part_5 ++ after_5 in
+    let after_3 = part_4 ++ after_4 in
+    let after_2 = part_3 ++ after_3 in
+    let after_1 = part_2 ++ after_2 in
+    let step_1 : read_elements part_1 at_0 ≡ some at_1 =
+      by_number particle_name refl at_0 (λ value. record at_0 { particle = value }) refl (λ _. refl) it.particle is_item.particle in
+    let step_2 : read_elements part_2 at_1 ≡ some at_2 =
+      by_flag uncraftable_name refl at_1 (λ value. record at_1 { craftable = not value }) refl refl (not it.craftable) ∙ ap (λ value. some (record at_1 { craftable = value })) (not_not it.craftable) in
+    let step_3 : read_elements part_3 at_2 ≡ some at_3 =
+      by_flag australium_name refl at_2 (λ value. record at_2 { australium = value }) refl refl it.australium in
+    let step_4 : read_elements part_4 at_3 ≡ some at_4 =
+      by_flag strange_name refl at_3 (λ value. record at_3 { strange = value }) refl refl it.strange in
+    let step_5 : read_elements part_5 at_4 ≡ some at_5 =
+      by_variant wear_name refl at_4 wear wear_all wear_found (λ v. small wear wear_all _ v refl (wear_found v)) (λ value. record at_4 { wear = value }) refl (λ _. refl) it.wear in
+    let step_6 : read_elements part_6 at_5 ≡ some at_6 =
+      by_number skin_name refl at_5 (λ value. record at_5 { skin = value }) refl (λ _. refl) it.skin is_item.skin in
+    let step_7 : read_elements part_7 at_6 ≡ some at_7 =
+      by_variant killstreak_tier_name refl at_6 killstreak_tier killstreak_tier_all killstreak_tier_found (λ v. small killstreak_tier killstreak_tier_all _ v refl (killstreak_tier_found v)) (λ value. record at_6 { killstreak_tier = value }) refl (λ _. refl) it.killstreak_tier in
+    let step_8 : read_elements part_8 at_7 ≡ some at_8 =
+      by_flag festive_name refl at_7 (λ value. record at_7 { festivized = value }) refl refl it.festivized in
+    let step_9 : read_elements part_9 at_8 ≡ some at_9 =
+      by_number crate_number_name refl at_8 (λ value. record at_8 { crate_number = value }) refl (λ _. refl) it.crate_number is_item.crate_number in
+    let step_10 : read_elements part_10 at_9 ≡ some at_10 =
+      by_number craft_number_name refl at_9 (λ value. record at_9 { craft_number = value }) refl (λ _. refl) it.craft_number is_item.craft_number in
+    let step_11 : read_elements part_11 at_10 ≡ some at_11 =
+      by_number target_defindex_name refl at_10 (λ value. record at_10 { target_defindex = value }) refl (λ _. refl) it.target_defindex is_item.target_defindex in
+    let step_12 : read_elements part_12 at_11 ≡ some at_12 =
+      by_number output_defindex_name refl at_11 (λ value. record at_11 { output_defindex = value }) refl (λ _. refl) it.output_defindex is_item.output_defindex in
+    let step_13 : read_elements part_13 at_12 ≡ some at_13 =
+      by_variant output_quality_name refl at_12 quality quality_all quality_found (λ v. small quality quality_all _ v refl (quality_found v)) (λ value. record at_12 { output_quality = value }) refl (λ _. refl) it.output_quality in
+    let step_14 : read_elements part_14 at_13 ≡ some at_14 =
+      by_variant paint_name refl at_13 paint paint_all paint_found (λ v. small paint paint_all _ v refl (paint_found v)) (λ value. record at_13 { paint = value }) refl (λ _. refl) it.paint in
+    let step_15 : read_elements part_15 at_14 ≡ some at_15 =
+      by_variant sheen_name refl at_14 sheen sheen_all sheen_found (λ v. small sheen sheen_all _ v refl (sheen_found v)) (λ value. record at_14 { sheen = value }) refl (λ _. refl) it.sheen in
+    let step_16 : read_elements part_16 at_15 ≡ some at_16 =
+      by_variant killstreaker_name refl at_15 killstreaker killstreaker_all killstreaker_found (λ v. small killstreaker killstreaker_all _ v refl (killstreaker_found v)) (λ value. record at_15 { killstreaker = value }) refl (λ _. refl) it.killstreaker in
+    let at_17 = with_parts at_16 (packed it.strange_parts.inner) in
+    then_read part_1 after_1 at_0 at_1 step_1 ∙
+    then_read part_2 after_2 at_1 at_2 step_2 ∙
+    then_read part_3 after_3 at_2 at_3 step_3 ∙
+    then_read part_4 after_4 at_3 at_4 step_4 ∙
+    then_read part_5 after_5 at_4 at_5 step_5 ∙
+    then_read part_6 after_6 at_5 at_6 step_6 ∙
+    then_read part_7 after_7 at_6 at_7 step_7 ∙
+    then_read part_8 after_8 at_7 at_8 step_8 ∙
+    then_read part_9 after_9 at_8 at_9 step_9 ∙
+    then_read part_10 after_10 at_9 at_10 step_10 ∙
+    then_read part_11 after_11 at_10 at_11 step_11 ∙
+    then_read part_12 after_12 at_11 at_12 step_12 ∙
+    then_read part_13 after_13 at_12 at_13 step_13 ∙
+    then_read part_14 after_14 at_13 at_14 step_14 ∙
+    then_read part_15 after_15 at_14 at_15 step_15 ∙
+    then_read part_16 after_16 at_15 at_16 step_16 ∙
+    then_read part_17 after_17 at_16 at_17 (read_strange_parts at_16 it.strange_parts.inner is_item.three_strange_parts is_item.strange_parts) ∙
+    read_spells at_17 it.spells.inner is_item.two_spells is_item.spells
+
+-- ---- Splitting what was written
+
+abbrev AllHaveNone : List (List ℕ) → Type 0
+AllHaveNone [] = Unit {0}
+AllHaveNone (element ∷ rest) = HasNone element × AllHaveNone rest
+
+parts_back : (first : List ℕ) (later : List (List ℕ))
+    → HasNone first
+    → AllHaveNone later
+    → parts (first ++ coded later) ≡ first ∷ later
+parts_back first [] clear _ = rw (append-nil first) (parts_alone first clear)
+parts_back first (second ∷ rest) clear (clear', clears) =
+    parts_until first (second ++ coded rest) clear ∙ ap (λ it. first ∷ it) (parts_back second rest clear' clears)
+
+abbrev lacks_semicolon : List ℕ → Bool
+lacks_semicolon [] = true
+lacks_semicolon (byte ∷ rest) = not (eqb byte semicolon) && lacks_semicolon rest
+
+clear_if : (text : List ℕ) → lacks_semicolon text ≡ true → HasNone text
+clear_if [] _ i is = grind only is
+clear_if (_ ∷ _) lacks zero is = grind only (lacks, is)
+clear_if (_ ∷ rest) lacks (suc i) is = clear_if rest (grind only lacks) i is
+
+clear_append : (front back : List ℕ) → HasNone front → HasNone back → HasNone (front ++ back)
+clear_append [] back _ clear i is = clear i is
+clear_append (_ ∷ _) back clear _ zero is = clear 0 is
+clear_append (_ ∷ rest) back clear clear' (suc i) is = clear_append rest back (λ j. clear (suc j)) clear' i is
+
+clear_digits : (digits : List ℕ) → AreDigits digits → HasNone digits
+clear_digits [] _ i is = grind only is
+clear_digits (byte ∷ _) (is_digit, _) zero is = grind only (is_digit, is)
+clear_digits (_ ∷ rest) (_, later) (suc i) is = clear_digits rest later i is
+
+clear_natural : (n : ℕ) → HasNone (of_natural n)
+clear_natural n = clear_digits (of_natural n) (is_numeral n).1
+
+clear_integer : (value : ℤ) → HasNone (of_integer value)
+clear_integer (pos n) = clear_natural n
+clear_integer (negsuc n) = clear_append (45 ∷ []) (of_natural (suc n)) (clear_if (45 ∷ []) refl) (clear_natural (suc n))
+
+both_clear : (first second : List (List ℕ)) → AllHaveNone first → AllHaveNone second → AllHaveNone (first ++ second)
+both_clear [] second _ clears = clears
+both_clear (_ ∷ rest) second (clear, clears) clears' = (clear, both_clear rest second clears clears')
+
+number_clear : (name : List ℕ) → lacks_semicolon name ≡ true → (number : Option ℕ) → AllHaveNone (numbered_element name number)
+number_clear name lacks (some n) = (clear_append name (of_natural n) (clear_if name lacks) (clear_natural n), tt)
+number_clear name lacks none = tt
+
+flag_clear : (name : List ℕ) → lacks_semicolon name ≡ true → (is_set : Bool) → AllHaveNone (flag_element name is_set)
+flag_clear name lacks true = (clear_if name lacks, tt)
+flag_clear name lacks false = tt
+
+strange_parts_clear : (slots : List (Option StrangePart)) → AllHaveNone (strange_part_elements slots)
+strange_parts_clear [] = tt
+strange_parts_clear (slot ∷ rest) =
+    both_clear (numbered_element strange_part_name (number_in strange_part slot)) (strange_part_elements rest)
+      (number_clear strange_part_name refl (number_in strange_part slot)) (strange_parts_clear rest)
+
+spell_lacks : (spell : Spell) → lacks_semicolon (spell_element spell) ≡ true
+spell_lacks Spell.DieJob = refl
+spell_lacks Spell.ChromaticCorruption = refl
+spell_lacks Spell.PutrescentPigmentation = refl
+spell_lacks Spell.SpectralSpectrum = refl
+spell_lacks Spell.SinisterStaining = refl
+spell_lacks Spell.TeamSpiritFootprints = refl
+spell_lacks Spell.HeadlessHorseshoes = refl
+spell_lacks Spell.CorpseGrayFootprints = refl
+spell_lacks Spell.ViolentVioletFootprints = refl
+spell_lacks Spell.BruisedPurpleFootprints = refl
+spell_lacks Spell.GangreenFootprints = refl
+spell_lacks Spell.RottenOrangeFootprints = refl
+spell_lacks Spell.VoicesFromBelow = refl
+spell_lacks Spell.PumpkinBombs = refl
+spell_lacks Spell.HalloweenFire = refl
+spell_lacks Spell.Exorcism = refl
+
+spells_clear : (slots : List (Option Spell)) → AllHaveNone (spell_elements slots)
+spells_clear [] = tt
+spells_clear (none ∷ rest) = spells_clear rest
+spells_clear (some spell ∷ rest) = (clear_if (spell_element spell) (spell_lacks spell), spells_clear rest)
+
+elements_clear : (it : SKU) → AllHaveNone (elements it)
+elements_clear it =
+    both_clear _ _ (number_clear particle_name refl it.particle) (
+    both_clear _ _ (flag_clear uncraftable_name refl (not it.craftable)) (
+    both_clear _ _ (flag_clear australium_name refl it.australium) (
+    both_clear _ _ (flag_clear strange_name refl it.strange) (
+    both_clear _ _ (number_clear wear_name refl (number_in wear it.wear)) (
+    both_clear _ _ (number_clear skin_name refl it.skin) (
+    both_clear _ _ (number_clear killstreak_tier_name refl (number_in killstreak_tier it.killstreak_tier)) (
+    both_clear _ _ (flag_clear festive_name refl it.festivized) (
+    both_clear _ _ (number_clear crate_number_name refl it.crate_number) (
+    both_clear _ _ (number_clear craft_number_name refl it.craft_number) (
+    both_clear _ _ (number_clear target_defindex_name refl it.target_defindex) (
+    both_clear _ _ (number_clear output_defindex_name refl it.output_defindex) (
+    both_clear _ _ (number_clear output_quality_name refl (number_in quality it.output_quality)) (
+    both_clear _ _ (number_clear paint_name refl (number_in paint it.paint)) (
+    both_clear _ _ (number_clear sheen_name refl (number_in sheen it.sheen)) (
+    both_clear _ _ (number_clear killstreaker_name refl (number_in killstreaker it.killstreaker)) (
+    both_clear _ _ (strange_parts_clear it.strange_parts.inner) (spells_clear it.spells.inner)))))))))))))))))
+
+-- ---- The whole code
+
+written_parts : (it : SKU) → parts (written it) ≡ of_integer it.defindex ∷ (of_natural (quality it.quality) ∷ elements it)
+written_parts it =
+    let first = of_integer it.defindex in
+    let second = of_natural (quality it.quality) in
+    ap parts (append_assoc first (semicolon ∷ second) (coded (elements it)))
+    ∙ parts_until first (second ++ coded (elements it)) (clear_integer it.defindex)
+    ∙ ap (λ later. first ∷ later) (parts_back second (elements it) (clear_natural (quality it.quality)) (elements_clear it))
+
+pub read_back : (it : SKU) → IsItem it → read (written it) ≡ some (tidied it)
+read_back it is_item =
+    let its_quality = quality it.quality in
+    let small_quality = small quality quality_all its_quality it.quality refl (quality_found it.quality) in
+    ap read_parts (written_parts it) ∙
+    rw (integer_back it.defindex is_item.defindex_low is_item.defindex_high, natural_back its_quality small_quality,
+        quality_found it.quality) (elements_back it is_item)
+
+the_result : {Error : Type 0} (found : Option SKU) (result : Result SKU Error) (it : SKU)
+    → found ≡ some it → Gives found result → result ≡ Ok it
+the_result _ (Ok _) it is gives = grind only (is, gives)
+the_result _ (Err _) it is gives = grind only (is, gives)
+
+pub reads : {Error : Type 0} (text : List ℕ) (result : Result SKU Error) → Gives (read text) result → Reads text result
+reads text result gives =
+    (gives, λ it is_item is. the_result (read text) result (tidied it) (ap read is ∙ read_back it is_item) gives)
+
+-- ---- Reading what can be read of a code that can be read
+
+all_read : (elements : List (List ℕ)) (before after : SKU) → read_elements elements before ≡ some after → read_what_can elements before ≡ after
+all_read [] before after is = grind only is
+all_read (element ∷ rest) before after is =
+    let (next, reads, later) = then_some (read_element element before) (read_elements rest) after is in
+    rw reads (all_read rest next after later)
+
+agrees : (these : List (List ℕ)) (it : SKU) → read_parts these ≡ some it → parts_leniently these ≡ it
+agrees [] it is = grind only is
+agrees (_ ∷ []) it is = grind only is
+agrees (first ∷ (second ∷ rest)) it is =
+    let (defindex, found, later) = then_some (integer i32_max first) _ it is in
+    let (its_quality, found', later') = then_some (variant quality quality_all second) _ it later in
+    grind only (found, found', all_read rest (plain defindex its_quality) it later')
+
+pub leniently_agrees : (text : List ℕ) (it : SKU) → read text ≡ some it → read_leniently text ≡ it
+leniently_agrees text = agrees (parts text)

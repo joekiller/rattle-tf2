@@ -1,0 +1,120 @@
+//! The enums that an item code holds as numbers.
+
+#![dialect(Rust)]
+
+use tf2_enum::{FootprintsSpell, KillstreakTier, Killstreaker, Paint, PaintSpell, Quality, Sheen, StrangePart, Wear};
+
+/// An enum with a number for each variant. `specs/Numbers.antt` has the tables.
+pub trait Numbered: Copy {
+    /// The number of a variant.
+    ghost number_of: { Self → ℕ };
+    /// All of them.
+    ghost variants: { List Self };
+    /// Looking up a variant's number finds that variant, so no two share a number and `variants` lacks none.
+    ghost finds_each: { (it : Self) → specs.numbered number_of variants (number_of it) ≡ Some it };
+
+    /// The variant's number.
+    fn number(self) -> u32
+        ensures { result ≡ number_of self };
+
+    /// The variant with that number, if there is one.
+    fn from_number(n: u32) -> Option<Self>
+        ensures { result ≡ specs.numbered number_of variants n };
+}
+
+macro_rules! numbered {
+    ($Enum:ident, $number_of:path, $variants:path, $finds_each:path, $($Variant:ident = $n:literal),+ $(,)?) => {
+        impl Numbered for $Enum {
+            ghost number_of = { $number_of };
+            ghost variants = { $variants };
+            ghost finds_each = { $finds_each };
+
+            #[total]
+            fn number(self) -> u32 {
+                self as u32
+            }
+
+            #[total]
+            fn from_number(n: u32) -> Option<Self> {
+                match n {
+                    $($n => Some($Enum::$Variant),)+
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+
+numbered!(
+    Quality, specs::quality, specs::quality_all, specs::quality_found,
+    Normal = 0, Genuine = 1, Rarity2 = 2, Vintage = 3, Rarity3 = 4, Unusual = 5, Unique = 6, Community = 7,
+    Valve = 8, SelfMade = 9, Customized = 10, Strange = 11, Completed = 12, Haunted = 13, Collectors = 14,
+    DecoratedWeapon = 15,
+);
+
+numbered!(
+    Wear, specs::wear, specs::wear_all, specs::wear_found,
+    FactoryNew = 1, MinimalWear = 2, FieldTested = 3, WellWorn = 4, BattleScarred = 5,
+);
+
+numbered!(
+    KillstreakTier, specs::killstreak_tier, specs::killstreak_tier_all, specs::killstreak_tier_found,
+    Killstreak = 1, Specialized = 2, Professional = 3,
+);
+
+numbered!(
+    Paint, specs::paint, specs::paint_all, specs::paint_found,
+    AColorSimilarToSlate = 3100495, ADeepCommitmentToPurple = 8208497, ADistinctiveLackOfHue = 1315860,
+    AMannsMint = 12377523, AfterEight = 2960676, AgedMoustacheGrey = 8289918,
+    AnExtraordinaryAbundanceOfTinge = 15132390, AustraliumGold = 15185211, ColorNo216190216 = 14204632,
+    DarkSalmonInjustice = 15308410, DrablyOlive = 8421376, IndubitablyGreen = 7511618,
+    MannCoOrange = 13595446, Muskelmannbraun = 10843461, NobleHattersViolet = 5322826,
+    PeculiarlyDrabTincture = 12955537, PinkAsHell = 16738740, RadiganConagherBrown = 6901050,
+    TheBitterTasteOfDefeatAndLime = 3329330, TheColorOfAGentlemannsBusinessPants = 15787660,
+    YeOldeRusticColour = 8154199, ZepheniahsGreed = 4345659, AnAirOfDebonair = 6637376,
+    BalaclavasAreForever = 3874595, CreamSpirit = 12807213, OperatorsOveralls = 4732984,
+    TeamSpirit = 12073019, TheValueOfTeamwork = 8400928, WaterloggedLabCoat = 11049612,
+);
+
+numbered!(
+    Sheen, specs::sheen, specs::sheen_all, specs::sheen_found,
+    TeamShine = 1, DeadlyDaffodil = 2, Manndarin = 3, MeanGreen = 4, AgonizingEmerald = 5,
+    VillainousViolet = 6, HotRod = 7,
+);
+
+numbered!(
+    Killstreaker, specs::killstreaker, specs::killstreaker_all, specs::killstreaker_found,
+    FireHorns = 2002, CerebralDischarge = 2003, Tornado = 2004, Flames = 2005, Singularity = 2006,
+    Incinerator = 2007, HypnoBeam = 2008,
+);
+
+numbered!(
+    StrangePart, specs::strange_part, specs::strange_part_all, specs::strange_part_found,
+    ScoutsKilled = 10, SnipersKilled = 11, SoldiersKilled = 12, DemomenKilled = 13, HeaviesKilled = 14,
+    PyrosKilled = 15, SpiesKilled = 16, EngineersKilled = 17, MedicsKilled = 18, BuildingsDestroyed = 19,
+    ProjectilesReflected = 20, HeadshotKills = 21, AirborneEnemyKills = 22, GibKills = 23,
+    KillsUnderAFullMoon = 27, Dominations = 28, Revenges = 30, PosthumousKills = 31,
+    TeammatesExtinguished = 32, CriticalKills = 33, KillsWhileExplosiveJumping = 34, SappersRemoved = 36,
+    CloakedSpiesKilled = 37, MedicsKilledThatHaveFullUberCharge = 38, RobotsDestroyed = 39,
+    GiantRobotsDestroyed = 40, KillsWhileLowHealth = 44, KillsDuringHalloween = 45,
+    RobotsKilledDuringHalloween = 46, DefenderKills = 47, SubmergedEnemyKills = 48,
+    KillsWhileInvulnUberCharged = 49, TanksDestroyed = 61, LongDistanceKills = 62,
+    KillsDuringVictoryTime = 67, RobotScoutsDestroyed = 68, RobotSpiesDestroyed = 74, TauntKills = 77,
+    UnusualWearingPlayerKills = 78, BurningPlayerKills = 79, KillstreaksEnded = 80,
+    FreezecamTauntAppearances = 81, DamageDealt = 82, FiresSurvived = 83, AlliedHealingDone = 84,
+    PointBlankKills = 85, Kills = 87, FullHealthKills = 88, TauntingPlayerKills = 89,
+    NotCritNorMiniCritKills = 93, PlayerHits = 94, Assists = 95,
+);
+
+numbered!(
+    PaintSpell, specs::paint_spell, specs::paint_spell_all, specs::paint_spell_found,
+    DieJob = 0, ChromaticCorruption = 1, PutrescentPigmentation = 2, SpectralSpectrum = 3,
+    SinisterStaining = 4,
+);
+
+numbered!(
+    FootprintsSpell, specs::footprints_spell, specs::footprints_spell_all, specs::footprints_spell_found,
+    TeamSpiritFootprints = 1, HeadlessHorseshoes = 2, CorpseGrayFootprints = 3100495,
+    ViolentVioletFootprints = 5322826, BruisedPurpleFootprints = 8208497, GangreenFootprints = 8421376,
+    RottenOrangeFootprints = 13595446,
+);

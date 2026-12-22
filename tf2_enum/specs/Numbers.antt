@@ -1,0 +1,396 @@
+-- The number of each variant that an item code holds as a number.
+
+from Prim.Native.Nat use ℕ
+from native.Bool use eqb
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_enum.types use wear-Wear as Wear
+from Rattle.tf2_enum.types use killstreak_tier-KillstreakTier as KillstreakTier
+from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_enum.types use sheen-Sheen as Sheen
+from Rattle.tf2_enum.types use killstreaker-Killstreaker as Killstreaker
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_enum.types use spell-PaintSpell as PaintSpell
+from Rattle.tf2_enum.types use spell-FootprintsSpell as FootprintsSpell
+
+-- The first of these with the number `n`.
+abbrev pub numbered : {A : Type 0} (number_of : A → ℕ) → List A → (n : ℕ) → Option A
+numbered number_of [] n = none
+numbered number_of (it ∷ rest) n = cond (eqb (number_of it) n) (some it) (numbered number_of rest n)
+
+abbrev pub quality : Quality → ℕ
+quality Quality.Normal = 0
+quality Quality.Genuine = 1
+quality Quality.Rarity2 = 2
+quality Quality.Vintage = 3
+quality Quality.Rarity3 = 4
+quality Quality.Unusual = 5
+quality Quality.Unique = 6
+quality Quality.Community = 7
+quality Quality.Valve = 8
+quality Quality.SelfMade = 9
+quality Quality.Customized = 10
+quality Quality.Strange = 11
+quality Quality.Completed = 12
+quality Quality.Haunted = 13
+quality Quality.Collectors = 14
+quality Quality.DecoratedWeapon = 15
+
+abbrev pub quality_all : List Quality
+quality_all = [
+    Quality.Normal, Quality.Genuine, Quality.Rarity2, Quality.Vintage, Quality.Rarity3, Quality.Unusual,
+    Quality.Unique, Quality.Community, Quality.Valve, Quality.SelfMade, Quality.Customized, Quality.Strange,
+    Quality.Completed, Quality.Haunted, Quality.Collectors, Quality.DecoratedWeapon
+  ]
+
+pub quality_found : (it : Quality) → numbered quality quality_all (quality it) ≡ some it
+quality_found Quality.Normal = refl
+quality_found Quality.Genuine = refl
+quality_found Quality.Rarity2 = refl
+quality_found Quality.Vintage = refl
+quality_found Quality.Rarity3 = refl
+quality_found Quality.Unusual = refl
+quality_found Quality.Unique = refl
+quality_found Quality.Community = refl
+quality_found Quality.Valve = refl
+quality_found Quality.SelfMade = refl
+quality_found Quality.Customized = refl
+quality_found Quality.Strange = refl
+quality_found Quality.Completed = refl
+quality_found Quality.Haunted = refl
+quality_found Quality.Collectors = refl
+quality_found Quality.DecoratedWeapon = refl
+
+abbrev pub wear : Wear → ℕ
+wear Wear.FactoryNew = 1
+wear Wear.MinimalWear = 2
+wear Wear.FieldTested = 3
+wear Wear.WellWorn = 4
+wear Wear.BattleScarred = 5
+
+abbrev pub wear_all : List Wear
+wear_all = [
+    Wear.FactoryNew, Wear.MinimalWear, Wear.FieldTested, Wear.WellWorn, Wear.BattleScarred
+  ]
+
+pub wear_found : (it : Wear) → numbered wear wear_all (wear it) ≡ some it
+wear_found Wear.FactoryNew = refl
+wear_found Wear.MinimalWear = refl
+wear_found Wear.FieldTested = refl
+wear_found Wear.WellWorn = refl
+wear_found Wear.BattleScarred = refl
+
+abbrev pub killstreak_tier : KillstreakTier → ℕ
+killstreak_tier KillstreakTier.Killstreak = 1
+killstreak_tier KillstreakTier.Specialized = 2
+killstreak_tier KillstreakTier.Professional = 3
+
+abbrev pub killstreak_tier_all : List KillstreakTier
+killstreak_tier_all = [
+    KillstreakTier.Killstreak, KillstreakTier.Specialized, KillstreakTier.Professional
+  ]
+
+pub killstreak_tier_found : (it : KillstreakTier) → numbered killstreak_tier killstreak_tier_all (killstreak_tier it) ≡ some it
+killstreak_tier_found KillstreakTier.Killstreak = refl
+killstreak_tier_found KillstreakTier.Specialized = refl
+killstreak_tier_found KillstreakTier.Professional = refl
+
+abbrev pub paint : Paint → ℕ
+paint Paint.AColorSimilarToSlate = 3100495
+paint Paint.ADeepCommitmentToPurple = 8208497
+paint Paint.ADistinctiveLackOfHue = 1315860
+paint Paint.AMannsMint = 12377523
+paint Paint.AfterEight = 2960676
+paint Paint.AgedMoustacheGrey = 8289918
+paint Paint.AnExtraordinaryAbundanceOfTinge = 15132390
+paint Paint.AustraliumGold = 15185211
+paint Paint.ColorNo216190216 = 14204632
+paint Paint.DarkSalmonInjustice = 15308410
+paint Paint.DrablyOlive = 8421376
+paint Paint.IndubitablyGreen = 7511618
+paint Paint.MannCoOrange = 13595446
+paint Paint.Muskelmannbraun = 10843461
+paint Paint.NobleHattersViolet = 5322826
+paint Paint.PeculiarlyDrabTincture = 12955537
+paint Paint.PinkAsHell = 16738740
+paint Paint.RadiganConagherBrown = 6901050
+paint Paint.TheBitterTasteOfDefeatAndLime = 3329330
+paint Paint.TheColorOfAGentlemannsBusinessPants = 15787660
+paint Paint.YeOldeRusticColour = 8154199
+paint Paint.ZepheniahsGreed = 4345659
+paint Paint.AnAirOfDebonair = 6637376
+paint Paint.BalaclavasAreForever = 3874595
+paint Paint.CreamSpirit = 12807213
+paint Paint.OperatorsOveralls = 4732984
+paint Paint.TeamSpirit = 12073019
+paint Paint.TheValueOfTeamwork = 8400928
+paint Paint.WaterloggedLabCoat = 11049612
+
+abbrev pub paint_all : List Paint
+paint_all = [
+    Paint.AColorSimilarToSlate, Paint.ADeepCommitmentToPurple, Paint.ADistinctiveLackOfHue, Paint.AMannsMint,
+    Paint.AfterEight, Paint.AgedMoustacheGrey, Paint.AnExtraordinaryAbundanceOfTinge, Paint.AustraliumGold,
+    Paint.ColorNo216190216, Paint.DarkSalmonInjustice, Paint.DrablyOlive, Paint.IndubitablyGreen,
+    Paint.MannCoOrange, Paint.Muskelmannbraun, Paint.NobleHattersViolet, Paint.PeculiarlyDrabTincture,
+    Paint.PinkAsHell, Paint.RadiganConagherBrown, Paint.TheBitterTasteOfDefeatAndLime,
+    Paint.TheColorOfAGentlemannsBusinessPants, Paint.YeOldeRusticColour, Paint.ZepheniahsGreed,
+    Paint.AnAirOfDebonair, Paint.BalaclavasAreForever, Paint.CreamSpirit, Paint.OperatorsOveralls,
+    Paint.TeamSpirit, Paint.TheValueOfTeamwork, Paint.WaterloggedLabCoat
+  ]
+
+pub paint_found : (it : Paint) → numbered paint paint_all (paint it) ≡ some it
+paint_found Paint.AColorSimilarToSlate = refl
+paint_found Paint.ADeepCommitmentToPurple = refl
+paint_found Paint.ADistinctiveLackOfHue = refl
+paint_found Paint.AMannsMint = refl
+paint_found Paint.AfterEight = refl
+paint_found Paint.AgedMoustacheGrey = refl
+paint_found Paint.AnExtraordinaryAbundanceOfTinge = refl
+paint_found Paint.AustraliumGold = refl
+paint_found Paint.ColorNo216190216 = refl
+paint_found Paint.DarkSalmonInjustice = refl
+paint_found Paint.DrablyOlive = refl
+paint_found Paint.IndubitablyGreen = refl
+paint_found Paint.MannCoOrange = refl
+paint_found Paint.Muskelmannbraun = refl
+paint_found Paint.NobleHattersViolet = refl
+paint_found Paint.PeculiarlyDrabTincture = refl
+paint_found Paint.PinkAsHell = refl
+paint_found Paint.RadiganConagherBrown = refl
+paint_found Paint.TheBitterTasteOfDefeatAndLime = refl
+paint_found Paint.TheColorOfAGentlemannsBusinessPants = refl
+paint_found Paint.YeOldeRusticColour = refl
+paint_found Paint.ZepheniahsGreed = refl
+paint_found Paint.AnAirOfDebonair = refl
+paint_found Paint.BalaclavasAreForever = refl
+paint_found Paint.CreamSpirit = refl
+paint_found Paint.OperatorsOveralls = refl
+paint_found Paint.TeamSpirit = refl
+paint_found Paint.TheValueOfTeamwork = refl
+paint_found Paint.WaterloggedLabCoat = refl
+
+abbrev pub sheen : Sheen → ℕ
+sheen Sheen.TeamShine = 1
+sheen Sheen.DeadlyDaffodil = 2
+sheen Sheen.Manndarin = 3
+sheen Sheen.MeanGreen = 4
+sheen Sheen.AgonizingEmerald = 5
+sheen Sheen.VillainousViolet = 6
+sheen Sheen.HotRod = 7
+
+abbrev pub sheen_all : List Sheen
+sheen_all = [
+    Sheen.TeamShine, Sheen.DeadlyDaffodil, Sheen.Manndarin, Sheen.MeanGreen, Sheen.AgonizingEmerald,
+    Sheen.VillainousViolet, Sheen.HotRod
+  ]
+
+pub sheen_found : (it : Sheen) → numbered sheen sheen_all (sheen it) ≡ some it
+sheen_found Sheen.TeamShine = refl
+sheen_found Sheen.DeadlyDaffodil = refl
+sheen_found Sheen.Manndarin = refl
+sheen_found Sheen.MeanGreen = refl
+sheen_found Sheen.AgonizingEmerald = refl
+sheen_found Sheen.VillainousViolet = refl
+sheen_found Sheen.HotRod = refl
+
+abbrev pub killstreaker : Killstreaker → ℕ
+killstreaker Killstreaker.FireHorns = 2002
+killstreaker Killstreaker.CerebralDischarge = 2003
+killstreaker Killstreaker.Tornado = 2004
+killstreaker Killstreaker.Flames = 2005
+killstreaker Killstreaker.Singularity = 2006
+killstreaker Killstreaker.Incinerator = 2007
+killstreaker Killstreaker.HypnoBeam = 2008
+
+abbrev pub killstreaker_all : List Killstreaker
+killstreaker_all = [
+    Killstreaker.FireHorns, Killstreaker.CerebralDischarge, Killstreaker.Tornado, Killstreaker.Flames,
+    Killstreaker.Singularity, Killstreaker.Incinerator, Killstreaker.HypnoBeam
+  ]
+
+pub killstreaker_found : (it : Killstreaker) → numbered killstreaker killstreaker_all (killstreaker it) ≡ some it
+killstreaker_found Killstreaker.FireHorns = refl
+killstreaker_found Killstreaker.CerebralDischarge = refl
+killstreaker_found Killstreaker.Tornado = refl
+killstreaker_found Killstreaker.Flames = refl
+killstreaker_found Killstreaker.Singularity = refl
+killstreaker_found Killstreaker.Incinerator = refl
+killstreaker_found Killstreaker.HypnoBeam = refl
+
+abbrev pub strange_part : StrangePart → ℕ
+strange_part StrangePart.ScoutsKilled = 10
+strange_part StrangePart.SnipersKilled = 11
+strange_part StrangePart.SoldiersKilled = 12
+strange_part StrangePart.DemomenKilled = 13
+strange_part StrangePart.HeaviesKilled = 14
+strange_part StrangePart.PyrosKilled = 15
+strange_part StrangePart.SpiesKilled = 16
+strange_part StrangePart.EngineersKilled = 17
+strange_part StrangePart.MedicsKilled = 18
+strange_part StrangePart.BuildingsDestroyed = 19
+strange_part StrangePart.ProjectilesReflected = 20
+strange_part StrangePart.HeadshotKills = 21
+strange_part StrangePart.AirborneEnemyKills = 22
+strange_part StrangePart.GibKills = 23
+strange_part StrangePart.KillsUnderAFullMoon = 27
+strange_part StrangePart.Dominations = 28
+strange_part StrangePart.Revenges = 30
+strange_part StrangePart.PosthumousKills = 31
+strange_part StrangePart.TeammatesExtinguished = 32
+strange_part StrangePart.CriticalKills = 33
+strange_part StrangePart.KillsWhileExplosiveJumping = 34
+strange_part StrangePart.SappersRemoved = 36
+strange_part StrangePart.CloakedSpiesKilled = 37
+strange_part StrangePart.MedicsKilledThatHaveFullUberCharge = 38
+strange_part StrangePart.RobotsDestroyed = 39
+strange_part StrangePart.GiantRobotsDestroyed = 40
+strange_part StrangePart.KillsWhileLowHealth = 44
+strange_part StrangePart.KillsDuringHalloween = 45
+strange_part StrangePart.RobotsKilledDuringHalloween = 46
+strange_part StrangePart.DefenderKills = 47
+strange_part StrangePart.SubmergedEnemyKills = 48
+strange_part StrangePart.KillsWhileInvulnUberCharged = 49
+strange_part StrangePart.TanksDestroyed = 61
+strange_part StrangePart.LongDistanceKills = 62
+strange_part StrangePart.KillsDuringVictoryTime = 67
+strange_part StrangePart.RobotScoutsDestroyed = 68
+strange_part StrangePart.RobotSpiesDestroyed = 74
+strange_part StrangePart.TauntKills = 77
+strange_part StrangePart.UnusualWearingPlayerKills = 78
+strange_part StrangePart.BurningPlayerKills = 79
+strange_part StrangePart.KillstreaksEnded = 80
+strange_part StrangePart.FreezecamTauntAppearances = 81
+strange_part StrangePart.DamageDealt = 82
+strange_part StrangePart.FiresSurvived = 83
+strange_part StrangePart.AlliedHealingDone = 84
+strange_part StrangePart.PointBlankKills = 85
+strange_part StrangePart.Kills = 87
+strange_part StrangePart.FullHealthKills = 88
+strange_part StrangePart.TauntingPlayerKills = 89
+strange_part StrangePart.NotCritNorMiniCritKills = 93
+strange_part StrangePart.PlayerHits = 94
+strange_part StrangePart.Assists = 95
+
+abbrev pub strange_part_all : List StrangePart
+strange_part_all = [
+    StrangePart.ScoutsKilled, StrangePart.SnipersKilled, StrangePart.SoldiersKilled,
+    StrangePart.DemomenKilled, StrangePart.HeaviesKilled, StrangePart.PyrosKilled, StrangePart.SpiesKilled,
+    StrangePart.EngineersKilled, StrangePart.MedicsKilled, StrangePart.BuildingsDestroyed,
+    StrangePart.ProjectilesReflected, StrangePart.HeadshotKills, StrangePart.AirborneEnemyKills,
+    StrangePart.GibKills, StrangePart.KillsUnderAFullMoon, StrangePart.Dominations, StrangePart.Revenges,
+    StrangePart.PosthumousKills, StrangePart.TeammatesExtinguished, StrangePart.CriticalKills,
+    StrangePart.KillsWhileExplosiveJumping, StrangePart.SappersRemoved, StrangePart.CloakedSpiesKilled,
+    StrangePart.MedicsKilledThatHaveFullUberCharge, StrangePart.RobotsDestroyed,
+    StrangePart.GiantRobotsDestroyed, StrangePart.KillsWhileLowHealth, StrangePart.KillsDuringHalloween,
+    StrangePart.RobotsKilledDuringHalloween, StrangePart.DefenderKills, StrangePart.SubmergedEnemyKills,
+    StrangePart.KillsWhileInvulnUberCharged, StrangePart.TanksDestroyed, StrangePart.LongDistanceKills,
+    StrangePart.KillsDuringVictoryTime, StrangePart.RobotScoutsDestroyed, StrangePart.RobotSpiesDestroyed,
+    StrangePart.TauntKills, StrangePart.UnusualWearingPlayerKills, StrangePart.BurningPlayerKills,
+    StrangePart.KillstreaksEnded, StrangePart.FreezecamTauntAppearances, StrangePart.DamageDealt,
+    StrangePart.FiresSurvived, StrangePart.AlliedHealingDone, StrangePart.PointBlankKills, StrangePart.Kills,
+    StrangePart.FullHealthKills, StrangePart.TauntingPlayerKills, StrangePart.NotCritNorMiniCritKills,
+    StrangePart.PlayerHits, StrangePart.Assists
+  ]
+
+pub strange_part_found : (it : StrangePart) → numbered strange_part strange_part_all (strange_part it) ≡ some it
+strange_part_found StrangePart.ScoutsKilled = refl
+strange_part_found StrangePart.SnipersKilled = refl
+strange_part_found StrangePart.SoldiersKilled = refl
+strange_part_found StrangePart.DemomenKilled = refl
+strange_part_found StrangePart.HeaviesKilled = refl
+strange_part_found StrangePart.PyrosKilled = refl
+strange_part_found StrangePart.SpiesKilled = refl
+strange_part_found StrangePart.EngineersKilled = refl
+strange_part_found StrangePart.MedicsKilled = refl
+strange_part_found StrangePart.BuildingsDestroyed = refl
+strange_part_found StrangePart.ProjectilesReflected = refl
+strange_part_found StrangePart.HeadshotKills = refl
+strange_part_found StrangePart.AirborneEnemyKills = refl
+strange_part_found StrangePart.GibKills = refl
+strange_part_found StrangePart.KillsUnderAFullMoon = refl
+strange_part_found StrangePart.Dominations = refl
+strange_part_found StrangePart.Revenges = refl
+strange_part_found StrangePart.PosthumousKills = refl
+strange_part_found StrangePart.TeammatesExtinguished = refl
+strange_part_found StrangePart.CriticalKills = refl
+strange_part_found StrangePart.KillsWhileExplosiveJumping = refl
+strange_part_found StrangePart.SappersRemoved = refl
+strange_part_found StrangePart.CloakedSpiesKilled = refl
+strange_part_found StrangePart.MedicsKilledThatHaveFullUberCharge = refl
+strange_part_found StrangePart.RobotsDestroyed = refl
+strange_part_found StrangePart.GiantRobotsDestroyed = refl
+strange_part_found StrangePart.KillsWhileLowHealth = refl
+strange_part_found StrangePart.KillsDuringHalloween = refl
+strange_part_found StrangePart.RobotsKilledDuringHalloween = refl
+strange_part_found StrangePart.DefenderKills = refl
+strange_part_found StrangePart.SubmergedEnemyKills = refl
+strange_part_found StrangePart.KillsWhileInvulnUberCharged = refl
+strange_part_found StrangePart.TanksDestroyed = refl
+strange_part_found StrangePart.LongDistanceKills = refl
+strange_part_found StrangePart.KillsDuringVictoryTime = refl
+strange_part_found StrangePart.RobotScoutsDestroyed = refl
+strange_part_found StrangePart.RobotSpiesDestroyed = refl
+strange_part_found StrangePart.TauntKills = refl
+strange_part_found StrangePart.UnusualWearingPlayerKills = refl
+strange_part_found StrangePart.BurningPlayerKills = refl
+strange_part_found StrangePart.KillstreaksEnded = refl
+strange_part_found StrangePart.FreezecamTauntAppearances = refl
+strange_part_found StrangePart.DamageDealt = refl
+strange_part_found StrangePart.FiresSurvived = refl
+strange_part_found StrangePart.AlliedHealingDone = refl
+strange_part_found StrangePart.PointBlankKills = refl
+strange_part_found StrangePart.Kills = refl
+strange_part_found StrangePart.FullHealthKills = refl
+strange_part_found StrangePart.TauntingPlayerKills = refl
+strange_part_found StrangePart.NotCritNorMiniCritKills = refl
+strange_part_found StrangePart.PlayerHits = refl
+strange_part_found StrangePart.Assists = refl
+
+abbrev pub paint_spell : PaintSpell → ℕ
+paint_spell PaintSpell.DieJob = 0
+paint_spell PaintSpell.ChromaticCorruption = 1
+paint_spell PaintSpell.PutrescentPigmentation = 2
+paint_spell PaintSpell.SpectralSpectrum = 3
+paint_spell PaintSpell.SinisterStaining = 4
+
+abbrev pub paint_spell_all : List PaintSpell
+paint_spell_all = [
+    PaintSpell.DieJob, PaintSpell.ChromaticCorruption, PaintSpell.PutrescentPigmentation,
+    PaintSpell.SpectralSpectrum, PaintSpell.SinisterStaining
+  ]
+
+pub paint_spell_found : (it : PaintSpell) → numbered paint_spell paint_spell_all (paint_spell it) ≡ some it
+paint_spell_found PaintSpell.DieJob = refl
+paint_spell_found PaintSpell.ChromaticCorruption = refl
+paint_spell_found PaintSpell.PutrescentPigmentation = refl
+paint_spell_found PaintSpell.SpectralSpectrum = refl
+paint_spell_found PaintSpell.SinisterStaining = refl
+
+abbrev pub footprints_spell : FootprintsSpell → ℕ
+footprints_spell FootprintsSpell.TeamSpiritFootprints = 1
+footprints_spell FootprintsSpell.HeadlessHorseshoes = 2
+footprints_spell FootprintsSpell.CorpseGrayFootprints = 3100495
+footprints_spell FootprintsSpell.ViolentVioletFootprints = 5322826
+footprints_spell FootprintsSpell.BruisedPurpleFootprints = 8208497
+footprints_spell FootprintsSpell.GangreenFootprints = 8421376
+footprints_spell FootprintsSpell.RottenOrangeFootprints = 13595446
+
+abbrev pub footprints_spell_all : List FootprintsSpell
+footprints_spell_all = [
+    FootprintsSpell.TeamSpiritFootprints, FootprintsSpell.HeadlessHorseshoes,
+    FootprintsSpell.CorpseGrayFootprints, FootprintsSpell.ViolentVioletFootprints,
+    FootprintsSpell.BruisedPurpleFootprints, FootprintsSpell.GangreenFootprints,
+    FootprintsSpell.RottenOrangeFootprints
+  ]
+
+pub footprints_spell_found : (it : FootprintsSpell) → numbered footprints_spell footprints_spell_all (footprints_spell it) ≡ some it
+footprints_spell_found FootprintsSpell.TeamSpiritFootprints = refl
+footprints_spell_found FootprintsSpell.HeadlessHorseshoes = refl
+footprints_spell_found FootprintsSpell.CorpseGrayFootprints = refl
+footprints_spell_found FootprintsSpell.ViolentVioletFootprints = refl
+footprints_spell_found FootprintsSpell.BruisedPurpleFootprints = refl
+footprints_spell_found FootprintsSpell.GangreenFootprints = refl
+footprints_spell_found FootprintsSpell.RottenOrangeFootprints = refl

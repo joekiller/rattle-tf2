@@ -1,0 +1,113 @@
+-- What writing an item gives. A text is its bytes.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Numbers.Decimal use of_integer, of_natural
+from Rattle.std.specs.Fmt use Formatter, Shows, exactly
+from Rattle.tf2_enum.specs use
+    killstreak_tier, killstreaker, paint, quality, sheen, spell_id, strange_part, wear
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_sku.specs.Names use
+    semicolon, particle_name, uncraftable_name, australium_name, strange_name, wear_name,
+    skin_name, killstreak_tier_name, festive_name, crate_number_name, craft_number_name,
+    target_defindex_name, output_defindex_name, output_quality_name, paint_name, sheen_name,
+    killstreaker_name, strange_part_name, voices_name, pumpkin_bombs_name, halloween_fire_name,
+    exorcism_name
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleGenerated.Prelude use Result
+from std.Bool use Bool, cond, not
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub hyphen : ℕ
+hyphen = 45
+
+-- Each element after a semicolon.
+abbrev pub coded : List (List ℕ) → List ℕ
+coded [] = []
+coded (element ∷ rest) = semicolon ∷ (element ++ coded rest)
+
+-- At most one element: the name and then the number, or just the name.
+abbrev pub numbered_element : (name : List ℕ) → Option ℕ → List (List ℕ)
+numbered_element name (some n) = [ name ++ of_natural n ]
+numbered_element name none = []
+
+abbrev pub flag_element : (name : List ℕ) → (is_set : Bool) → List (List ℕ)
+flag_element name is_set = cond is_set [ name ] []
+
+abbrev pub number_in : {A : Type 0} → (number_of : A → ℕ) → Option A → Option ℕ
+number_in number_of (some it) = some (number_of it)
+number_in number_of none = none
+
+abbrev pub strange_part_elements : List (Option StrangePart) → List (List ℕ)
+strange_part_elements [] = []
+strange_part_elements (slot ∷ rest) =
+    numbered_element strange_part_name (number_in strange_part slot) ++ strange_part_elements rest
+
+-- What stands for a spell's type. A hyphen and a number follow one of the first two.
+abbrev pub paint_spell_label : List ℕ
+paint_spell_label = [ 112, 97, 105, 110, 116, 115, 112, 101, 108, 108 ]
+
+abbrev pub footprints_label : List ℕ
+footprints_label = [ 102, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+
+abbrev pub spell_label : Spell → List ℕ
+spell_label Spell.DieJob = paint_spell_label
+spell_label Spell.ChromaticCorruption = paint_spell_label
+spell_label Spell.PutrescentPigmentation = paint_spell_label
+spell_label Spell.SpectralSpectrum = paint_spell_label
+spell_label Spell.SinisterStaining = paint_spell_label
+spell_label Spell.TeamSpiritFootprints = footprints_label
+spell_label Spell.HeadlessHorseshoes = footprints_label
+spell_label Spell.CorpseGrayFootprints = footprints_label
+spell_label Spell.ViolentVioletFootprints = footprints_label
+spell_label Spell.BruisedPurpleFootprints = footprints_label
+spell_label Spell.GangreenFootprints = footprints_label
+spell_label Spell.RottenOrangeFootprints = footprints_label
+spell_label Spell.VoicesFromBelow = voices_name
+spell_label Spell.PumpkinBombs = pumpkin_bombs_name
+spell_label Spell.HalloweenFire = halloween_fire_name
+spell_label Spell.Exorcism = exorcism_name
+
+abbrev pub spell_element : Spell → List ℕ
+spell_element spell = spell_label spell ++ elim (spell_id spell) [ some id ↦ hyphen ∷ of_natural id | none ↦ [] ]
+
+abbrev pub spell_elements : List (Option Spell) → List (List ℕ)
+spell_elements [] = []
+spell_elements (none ∷ rest) = spell_elements rest
+spell_elements (some spell ∷ rest) = spell_element spell ∷ spell_elements rest
+
+-- What an item code says after the defindex and the quality, in order.
+abbrev pub elements : SKU → List (List ℕ)
+elements it =
+    numbered_element particle_name it.particle
+    ++ (flag_element uncraftable_name (not it.craftable)
+    ++ (flag_element australium_name it.australium
+    ++ (flag_element strange_name it.strange
+    ++ (numbered_element wear_name (number_in wear it.wear)
+    ++ (numbered_element skin_name it.skin
+    ++ (numbered_element killstreak_tier_name (number_in killstreak_tier it.killstreak_tier)
+    ++ (flag_element festive_name it.festivized
+    ++ (numbered_element crate_number_name it.crate_number
+    ++ (numbered_element craft_number_name it.craft_number
+    ++ (numbered_element target_defindex_name it.target_defindex
+    ++ (numbered_element output_defindex_name it.output_defindex
+    ++ (numbered_element output_quality_name (number_in quality it.output_quality)
+    ++ (numbered_element paint_name (number_in paint it.paint)
+    ++ (numbered_element sheen_name (number_in sheen it.sheen)
+    ++ (numbered_element killstreaker_name (number_in killstreaker it.killstreaker)
+    ++ (strange_part_elements it.strange_parts.inner
+    ++ spell_elements it.spells.inner))))))))))))))))
+
+-- The defindex, the quality and the elements, with a semicolon between each two.
+abbrev pub written : SKU → List ℕ
+written it = (of_integer it.defindex ++ (semicolon ∷ of_natural (quality it.quality))) ++ coded (elements it)
+
+-- What a `fmt` that writes these elements does.
+abbrev pub Writes : {Error : Type 0} → List (List ℕ) → (before after : Formatter (List ℕ)) → Result (Unit {0}) Error → Type 0
+Writes elements before after result = Shows (exactly (coded elements)) before after result
+
+-- Bytes that make `whole` once these elements follow them.
+abbrev pub LeavesToWrite : (whole : List ℕ) (elements : List (List ℕ)) → (bytes : List ℕ) → Type 0
+LeavesToWrite whole elements bytes = bytes ++ coded elements ≡ whole

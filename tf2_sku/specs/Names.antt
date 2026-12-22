@@ -1,0 +1,100 @@
+-- The names in an item code, as bytes.
+
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌∷◌
+
+-- ;
+abbrev pub semicolon : ℕ
+semicolon = 59
+
+-- u
+abbrev pub particle_name : List ℕ
+particle_name = [ 117 ]
+
+-- uncraftable
+abbrev pub uncraftable_name : List ℕ
+uncraftable_name = [ 117, 110, 99, 114, 97, 102, 116, 97, 98, 108, 101 ]
+
+-- australium
+abbrev pub australium_name : List ℕ
+australium_name = [ 97, 117, 115, 116, 114, 97, 108, 105, 117, 109 ]
+
+-- strange
+abbrev pub strange_name : List ℕ
+strange_name = [ 115, 116, 114, 97, 110, 103, 101 ]
+
+-- w
+abbrev pub wear_name : List ℕ
+wear_name = [ 119 ]
+
+-- pk
+abbrev pub skin_name : List ℕ
+skin_name = [ 112, 107 ]
+
+-- kt-
+abbrev pub killstreak_tier_name : List ℕ
+killstreak_tier_name = [ 107, 116, 45 ]
+
+-- festive
+abbrev pub festive_name : List ℕ
+festive_name = [ 102, 101, 115, 116, 105, 118, 101 ]
+
+-- c
+abbrev pub crate_number_name : List ℕ
+crate_number_name = [ 99 ]
+
+-- n
+abbrev pub craft_number_name : List ℕ
+craft_number_name = [ 110 ]
+
+-- td-
+abbrev pub target_defindex_name : List ℕ
+target_defindex_name = [ 116, 100, 45 ]
+
+-- od-
+abbrev pub output_defindex_name : List ℕ
+output_defindex_name = [ 111, 100, 45 ]
+
+-- oq-
+abbrev pub output_quality_name : List ℕ
+output_quality_name = [ 111, 113, 45 ]
+
+-- p
+abbrev pub paint_name : List ℕ
+paint_name = [ 112 ]
+
+-- ks-
+abbrev pub sheen_name : List ℕ
+sheen_name = [ 107, 115, 45 ]
+
+-- ke-
+abbrev pub killstreaker_name : List ℕ
+killstreaker_name = [ 107, 101, 45 ]
+
+-- sp-
+abbrev pub strange_part_name : List ℕ
+strange_part_name = [ 115, 112, 45 ]
+
+-- footprints-
+abbrev pub footprints_name : List ℕ
+footprints_name = [ 102, 111, 111, 116, 112, 114, 105, 110, 116, 115, 45 ]
+
+-- paintspell-
+abbrev pub paint_spell_name : List ℕ
+paint_spell_name = [ 112, 97, 105, 110, 116, 115, 112, 101, 108, 108, 45 ]
+
+-- voices
+abbrev pub voices_name : List ℕ
+voices_name = [ 118, 111, 105, 99, 101, 115 ]
+
+-- pumpkinbombs
+abbrev pub pumpkin_bombs_name : List ℕ
+pumpkin_bombs_name = [ 112, 117, 109, 112, 107, 105, 110, 98, 111, 109, 98, 115 ]
+
+-- halloweenfire
+abbrev pub halloween_fire_name : List ℕ
+halloween_fire_name = [ 104, 97, 108, 108, 111, 119, 101, 101, 110, 102, 105, 114, 101 ]
+
+-- exorcism
+abbrev pub exorcism_name : List ℕ
+exorcism_name = [ 101, 120, 111, 114, 99, 105, 115, 109 ]

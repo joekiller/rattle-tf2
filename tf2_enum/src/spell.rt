@@ -1,3 +1,5 @@
+#![dialect(Rust)]
+
 use repr_enum::repr_enum;
 use crate::error::TryFromSpellError;
 use crate::{
@@ -60,7 +62,10 @@ impl Spell {
     pub const DEFINDEX_EXORCISM: u32 = 1009;
     
     /// Gets the attribute `defindex` of this spell.
-    pub fn attribute_defindex(&self) -> u32 {
+    #[total]
+    pub fn attribute_defindex(&self) -> u32
+        ensures { result ≡ specs.spell_defindex self.now }
+    {
         match self {
             Self::DieJob |
             Self::ChromaticCorruption |
@@ -83,7 +88,10 @@ impl Spell {
     
     /// Gets the attribute ID used to identify this spell. This will only return a value for
     /// footprints spells and paint spells.
-    pub fn attribute_id(&self) -> Option<u32> {
+    #[total]
+    pub fn attribute_id(&self) -> Option<u32>
+        ensures { result ≡ specs.spell_id self.now }
+    {
         match self {
             Self::DieJob => Some(0),
             Self::ChromaticCorruption => Some(1),
@@ -240,6 +248,9 @@ impl Attributes for Spell {
 }
 
 impl From<PaintSpell> for Spell {
+    ghost from_gives = { λ from to. to ≡ specs.painted from };
+
+    #[total]
     fn from(val: PaintSpell) -> Self {
         match val {
             PaintSpell::DieJob => Spell::DieJob,
@@ -258,6 +269,9 @@ impl From<&PaintSpell> for Spell {
 }
 
 impl From<FootprintsSpell> for Spell {
+    ghost from_gives = { λ from to. to ≡ specs.stepped from };
+
+    #[total]
     fn from(val: FootprintsSpell) -> Self {
         match val {
             FootprintsSpell::TeamSpiritFootprints => Self::TeamSpiritFootprints,

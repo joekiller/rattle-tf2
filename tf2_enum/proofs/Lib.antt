@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from RattleIntegers.Proofs.Integer use integers
+
+use Rattle.tf2_enum.crate.needs as needs
+from Rattle.tf2_enum.specs use Tidies, lasts, same_part
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from native.List use get_elem?, length
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+pub ruleset default_tactic = (auto, integers)
+
+-- ---- Strange parts
+
+three : (slots : List (Option StrangePart)) (first second third : Option StrangePart)
+    → length slots ≡ 3
+    → get_elem? slots 0 ≡ some first
+    → get_elem? slots 1 ≡ some second
+    → get_elem? slots 2 ≡ some third
+    → slots ≡ first ∷ (second ∷ (third ∷ []))
+three [] _ _ _ long _ _ _ = grind only long
+three (_ ∷ []) _ _ _ long _ _ _ = grind only long
+three (_ ∷ (_ ∷ [])) _ _ _ long _ _ _ = grind only long
+three (a ∷ (b ∷ (c ∷ []))) _ _ _ _ is is' is'' = grind only (is, is', is'')
+three (_ ∷ (_ ∷ (_ ∷ (_ ∷ _)))) _ _ _ long _ _ _ = grind only long
+
+last_parts : (first second third : Option StrangePart)
+    → Tidies same_part (first ∷ (second ∷ (third ∷ []))) (lasts same_part (first ∷ (second ∷ (third ∷ []))))
+        (lasts same_part (first ∷ (second ∷ (third ∷ []))))
+last_parts none none third = grind
+last_parts none (some b) none = grind
+last_parts none (some b) (some c) = grind
+last_parts (some a) none none = grind
+last_parts (some a) none (some c) = grind
+last_parts (some a) (some b) none = grind
+last_parts (some a) (some b) (some c) = grind
+
+pub strange_part_set-impl-From-Option-StrangePart-STRANGE_PART_COUNT-for-StrangePartSet-from-returns {𝓁} : needs.strange_part_set-impl-From-Option-StrangePart-STRANGE_PART_COUNT-for-StrangePartSet-from-returns-goal {𝓁}
+strange_part_set-impl-From-Option-StrangePart-STRANGE_PART_COUNT-for-StrangePartSet-from-returns known =
+    let slots = three known.args.inner _ _ _ known.ranges.inner-length known.element-inner.is known.element-inner-2.is known.element-inner-3.is in
+    grind (auto, slots, last_parts known.element-inner.value known.element-inner-2.value known.element-inner-3.value)

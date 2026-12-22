@@ -1,0 +1,32 @@
+-- Several writes, each of some of an item code's elements, write them all.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Writing ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ
+from Rattle.std.specs.Fmt use Formatter, exactly
+from Rattle.std.specs.Lemmas.Fmt use HasShown, Showed, then_shown
+from Rattle.tf2_sku.specs use LeavesToWrite, coded
+from std.Bool use Bool
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Path use refl, ◌≡◌
+
+pub coded_append : (first second : List (List ℕ)) → coded (first ++ second) ≡ coded first ++ coded second
+coded_append [] second = refl
+coded_append (element ∷ rest) second = grind only (coded_append rest second, append_assoc)
+
+mod _ {whole : List ℕ} {ok : Bool} {start middle end : Formatter (List ℕ)} where
+  pub then_elements : (elements : List (List ℕ)) {later : List (List ℕ)}
+      → HasShown (LeavesToWrite whole (elements ++ later)) start middle
+      → Showed ok middle end (exactly (coded elements))
+      → HasShown (LeavesToWrite whole later) start end
+  then_elements elements {later} so_far wrote =
+      then_shown so_far wrote λ front back leaves is.
+        grind only (leaves, is, coded_append elements later, append_assoc)
+
+  pub last_elements : (elements : List (List ℕ))
+      → HasShown (LeavesToWrite whole elements) start middle
+      → Showed ok middle end (exactly (coded elements))
+      → HasShown (exactly whole) start end
+  last_elements elements so_far wrote =
+      then_shown so_far wrote λ front back leaves is. grind only (leaves, is)

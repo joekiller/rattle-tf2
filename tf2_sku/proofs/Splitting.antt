@@ -1,0 +1,113 @@
+-- `split(';')` gives what `parts` says, one after another.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Splitting ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌/◌, ◌<◌
+from Rattle.core.specs.Text.Str use IsBoundary
+from Rattle.core.specs.Text.Str.Pattern use IsFirstMatch, Matcher, NoneStarts
+from Rattle.core.specs.Text.Str.Split use FindsFirst, Onward, Splitting, Text, YieldsPart, searching
+from Rattle.core.specs.Text.Utf8 use IsFirst, encode
+from Rattle.tf2_sku.specs use IsSplitting, onto_first, parts, parts_left, semicolon, starts_with
+from native.List use drop, get_elem?, length
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, ◌≢◌
+from std.Option use Option, none, some
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Lists of bytes
+
+abbrev pub HasNone : List ℕ → Type 0
+HasNone text = (i : ℕ) → get_elem? text i ≢ some semicolon
+
+pub parts_alone : (text : List ℕ) → HasNone text → parts text ≡ text ∷ []
+parts_alone [] _ = refl
+parts_alone (byte ∷ rest) clear = grind (parts_alone rest λ i. clear (suc i), clear 0)
+
+pub parts_until : (before after : List ℕ) → HasNone before → parts (before ++ (semicolon ∷ after)) ≡ before ∷ parts after
+parts_until [] after _ = refl
+parts_until (byte ∷ rest) after clear = grind (parts_until rest after λ i. clear (suc i), clear 0)
+
+in_bounds : (text : List ℕ) (i byte : ℕ) → get_elem? text i ≡ some byte → i < length text
+in_bounds [] i byte is = grind only is
+in_bounds (_ ∷ _) zero byte _ = omega
+in_bounds (_ ∷ rest) (suc i) byte is = omega only (in_bounds rest i byte is)
+
+from_there : (text : List ℕ) (i byte : ℕ) → get_elem? text i ≡ some byte → drop i text ≡ byte ∷ drop (suc i) text
+from_there [] i byte is = grind only is
+from_there (_ ∷ _) zero byte is = grind only is
+from_there (_ ∷ rest) (suc i) byte is = from_there rest i byte is
+
+in_front : (front back : List ℕ) (i byte : ℕ) → get_elem? front i ≡ some byte → get_elem? (front ++ back) i ≡ some byte
+in_front [] back i byte is = grind only is
+in_front (_ ∷ _) back zero byte is = is
+in_front (_ ∷ rest) back (suc i) byte is = in_front rest back i byte is
+
+-- ---- One search
+
+-- Wherever there is a semicolon, a character starts, and so the search looks there.
+none_before : (text : List ℕ) (high : ℕ)
+    → NoneStarts (starts_with semicolon) text 0 high
+    → (i : ℕ) → i < high → get_elem? text i ≢ some semicolon
+none_before text high none_starts i early is =
+    let inside = in_bounds text i semicolon is in
+    let boundary : IsBoundary text i = (omega only inside, λ byte _ is'. grind only (is, is')) in
+    none_starts i omega early boundary semicolon (drop (suc i) text) (inl omega, from_there text i semicolon is) refl
+
+-- The match is one semicolon.
+one_semicolon : (match after : List ℕ)
+    → starts_with semicolon (match ++ after) (some (length match))
+    → match ++ after ≡ semicolon ∷ after
+one_semicolon [] after (c, rest, (_, is), sought, long) = grind only (sought, long)
+one_semicolon (byte ∷ []) after (c, rest, (_, is), sought, long) = grind only (is, sought)
+one_semicolon (_ ∷ (_ ∷ _)) after (c, rest, (_, is), sought, long) = grind only (sought, long)
+
+-- What `next` gives for these patterns.
+abbrev pub Steps' : (suffix : ℕ → Matcher) (before : Splitting ℕ) → Option Text → (after : Splitting ℕ) → Type 0
+Steps' suffix = YieldsPart (Onward (FindsFirst starts_with suffix))
+
+abbrev pub Follows : (before : Splitting ℕ) → Option Text → (after : Splitting ℕ) → Type 0
+Follows before (some it) after = IsSplitting after × (parts_left before ≡ it.now ∷ parts_left after)
+Follows before none after = IsSplitting after × (parts_left before ≡ [])
+
+pub next_part : (suffix : ℕ → Matcher) (before : Splitting ℕ) (it : Option Text) (after : Splitting ℕ)
+    → IsSplitting before
+    → Steps' suffix before it after
+    → Follows before it after
+next_part suffix none it after _ (is, is') = rw (is, is') (tt, refl)
+next_part suffix (some before) none after _ impossible = absurd impossible
+next_part suffix (some before) (some it) (some after) (implies, at_start) (match, (finds, skipped)) =
+    let ((whole, starts, none_starts), _, _, (keeps, _)) = finds in
+    let starts' = implies (match ++ after.rest) (some (length match)) starts in
+    let found = one_semicolon match after.rest starts' in
+    let clear : HasNone it.now = λ i is.
+      none_before before.rest (length it.now)
+        (λ at _ early boundary. implies (drop at before.rest) none (none_starts at (omega only at_start) early boundary))
+        i (in_bounds it.now i semicolon is) (rw whole (in_front it.now (match ++ after.rest) i semicolon is)) in
+    ((λ text len is. implies text len (keeps text len is), grind only (skipped, starts')),
+      rw (whole, found) (parts_until it.now after.rest clear))
+next_part suffix (some before) (some it) none (implies, at_start) (after, finds, is) =
+    let ((none_starts, _, _), _) = finds in
+    let clear : HasNone before.rest = λ i is'.
+      none_before before.rest (length before.rest + 1)
+        (λ at _ early boundary. implies (drop at before.rest) none (none_starts at (omega only at_start) early boundary))
+        i (omega only (in_bounds before.rest i semicolon is')) is' in
+    (tt, rw is (parts_alone before.rest clear))
+
+-- What `split` starts with.
+pub at_start : (text : List ℕ) → IsSplitting (some (searching text semicolon))
+at_start _ = (λ _ _ is. is, refl)
+
+still_splits : (before : Splitting ℕ) (it : Option Text) (after : Splitting ℕ) → Follows before it after → IsSplitting after
+still_splits _ (some _) _ follows = follows.0
+still_splits _ none _ follows = follows.0
+
+-- The first and the second part.
+pub first_two : (suffix : ℕ → Matcher) (text : List ℕ) (start : Splitting ℕ) (one : Option Text) (middle : Splitting ℕ) (two : Option Text) (end : Splitting ℕ)
+    → start ≡ some (searching text semicolon)
+    → Steps' suffix start one middle
+    → Steps' suffix middle two end
+    → Follows start one middle × (parts_left start ≡ parts text) × Follows middle two end
+first_two suffix text start one middle two end is steps steps' =
+    let first = next_part suffix start one middle (rw is (at_start text)) steps in
+    (first, rw is refl, next_part suffix middle two end (still_splits start one middle first) steps')

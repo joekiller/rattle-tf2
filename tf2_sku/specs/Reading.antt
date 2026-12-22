@@ -1,0 +1,219 @@
+-- What reading an item code gives.
+
+from Prim.Native.Nat use suc, ℕ, ◌-◌, ◌^◌
+from Rattle.core.specs.Numbers.Decimal use minus, plus, value_after
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.tf2_enum.specs use
+    footprints_spell, footprints_spell_all, inserted, killstreak_tier, killstreak_tier_all,
+    killstreaker, killstreaker_all, numbered, paint, paint_all, paint_spell, paint_spell_all,
+    painted, quality, quality_all, same_part, same_type, sheen, sheen_all, stepped, strange_part,
+    strange_part_all, wear, wear_all
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_sku.specs.Names use
+    australium_name, craft_number_name, crate_number_name, exorcism_name, festive_name,
+    footprints_name, halloween_fire_name, killstreak_tier_name, killstreaker_name,
+    output_defindex_name, output_quality_name, paint_name, paint_spell_name, particle_name,
+    pumpkin_bombs_name, semicolon, sheen_name, skin_name, strange_name, strange_part_name,
+    target_defindex_name, uncraftable_name, voices_name, wear_name
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use neg_ℤ, pos, ℤ
+from native.Bool use eqb, leb
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], all, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+mod _ {A B : Type 0} where
+  abbrev pub then : Option A → (A → Option B) → Option B
+  then (some it) next = next it
+  then none next = none
+
+abbrev pub or_else : {A : Type 0} → Option A → A → A
+or_else (some it) _ = it
+or_else none other = other
+
+abbrev pub is_empty : {A : Type 0} → List A → Bool
+is_empty [] = true
+is_empty (_ ∷ _) = false
+
+-- A function gives what a spec says, and an error if that is `none`. This doesn't say which error.
+abbrev pub Gives : {A Error : Type 0} → Option A → Result A Error → Type 0
+Gives found (Ok it) = found ≡ some it
+Gives found (Err _) = found ≡ none
+
+-- The same for a function that changes an item to what the spec says, or leaves it as it was.
+abbrev pub ReadsInto : {Error : Type 0} → Option SKU → (before after : SKU) → Result (Unit {0}) Error → Type 0
+ReadsInto found before after (Ok _) = found ≡ some after
+ReadsInto found before after (Err _) = (found ≡ none) × (after ≡ before)
+
+-- ---- Numbers
+
+-- Some digits and nothing else, as a number of at most `max`.
+abbrev pub digits_within : (max : ℕ) → List ℕ → Option ℕ
+digits_within max text =
+    cond (not (is_empty text) && (all text is_ascii_digit && leb (value_after 0 text) max)) (some (value_after 0 text)) none
+
+-- The same, with or without a `+` in front.
+abbrev pub natural : (max : ℕ) → List ℕ → Option ℕ
+natural max [] = none
+natural max (byte ∷ rest) = cond (eqb byte plus) (digits_within max rest) (digits_within max (byte ∷ rest))
+
+-- The same, or with a `-` in front.
+abbrev pub integer : (max : ℕ) → List ℕ → Option ℤ
+integer max [] = none
+integer max (byte ∷ rest) =
+    cond (eqb byte minus)
+      (then (digits_within (suc max) rest) λ n. some (neg_ℤ (pos n)))
+      (then (natural max (byte ∷ rest)) λ n. some (pos n))
+
+abbrev pub u32_max : ℕ
+u32_max = 2 ^ 32 - 1
+
+abbrev pub i32_max : ℕ
+i32_max = 2 ^ 31 - 1
+
+abbrev pub variant : {A : Type 0} (number_of : A → ℕ) (variants : List A) → List ℕ → Option A
+variant number_of variants text = then (natural u32_max text) (numbered number_of variants)
+
+-- ---- Elements
+
+-- What is between the semicolons, of which there may be none.
+abbrev pub onto_first : ℕ → List (List ℕ) → List (List ℕ)
+onto_first byte [] = [ [ byte ] ]
+onto_first byte (part ∷ later) = (byte ∷ part) ∷ later
+
+abbrev pub parts : List ℕ → List (List ℕ)
+parts [] = [ [] ]
+parts (byte ∷ rest) = cond (eqb byte semicolon) ([] ∷ parts rest) (onto_first byte (parts rest))
+
+-- An element's name, and the digits that it ends in.
+abbrev pub before_byte : ℕ → List ℕ × List ℕ → List ℕ × List ℕ
+before_byte byte (name, digits) =
+    cond (is_empty name && is_ascii_digit byte) ([], byte ∷ digits) (byte ∷ name, digits)
+
+abbrev pub cut : List ℕ → List ℕ × List ℕ
+cut [] = ([], [])
+cut (byte ∷ rest) = before_byte byte (cut rest)
+
+-- A spell or strange part that can't be added is left out. That is one of the same type or the same part as another,
+-- or one too many.
+abbrev pub with_spell : Spell → SKU → SKU
+with_spell spell it =
+    record it { spells = record { inner = or_else (inserted same_type it.spells.inner spell) it.spells.inner } }
+
+abbrev pub with_strange_part : StrangePart → SKU → SKU
+with_strange_part part it =
+    record it { strange_parts = record { inner = or_else (inserted same_part it.strange_parts.inner part) it.strange_parts.inner } }
+
+-- What an element says that has no number.
+abbrev pub flagged : (name : List ℕ) → SKU → SKU
+flagged name it =
+    cond (text_eq name voices_name) (with_spell Spell.VoicesFromBelow it)
+    (cond (text_eq name exorcism_name) (with_spell Spell.Exorcism it)
+    (cond (text_eq name halloween_fire_name) (with_spell Spell.HalloweenFire it)
+    (cond (text_eq name pumpkin_bombs_name) (with_spell Spell.PumpkinBombs it)
+    (cond (text_eq name uncraftable_name) (record it { craftable = false })
+    (cond (text_eq name australium_name) (record it { australium = true })
+    (cond (text_eq name strange_name) (record it { strange = true })
+    (cond (text_eq name festive_name) (record it { festivized = true })
+    it)))))))
+
+-- What one says that has a number. It is `none` if the number is missing, too large or no variant's.
+abbrev pub valued : (name digits : List ℕ) → SKU → Option SKU
+valued name digits it =
+    cond (text_eq name particle_name) (then (natural u32_max digits) λ n. some (record it { particle = some n }))
+    (cond (text_eq name wear_name) (then (variant wear wear_all digits) λ v. some (record it { wear = some v }))
+    (cond (text_eq name craft_number_name) (then (natural u32_max digits) λ n. some (record it { craft_number = some n }))
+    (cond (text_eq name crate_number_name) (then (natural u32_max digits) λ n. some (record it { crate_number = some n }))
+    (cond (text_eq name paint_name) (then (variant paint paint_all digits) λ v. some (record it { paint = some v }))
+    (cond (text_eq name skin_name) (then (natural u32_max digits) λ n. some (record it { skin = some n }))
+    (cond (text_eq name killstreak_tier_name) (then (variant killstreak_tier killstreak_tier_all digits) λ v. some (record it { killstreak_tier = some v }))
+    (cond (text_eq name target_defindex_name) (then (natural u32_max digits) λ n. some (record it { target_defindex = some n }))
+    (cond (text_eq name output_defindex_name) (then (natural u32_max digits) λ n. some (record it { output_defindex = some n }))
+    (cond (text_eq name output_quality_name) (then (variant quality quality_all digits) λ v. some (record it { output_quality = some v }))
+    (cond (text_eq name sheen_name) (then (variant sheen sheen_all digits) λ v. some (record it { sheen = some v }))
+    (cond (text_eq name killstreaker_name) (then (variant killstreaker killstreaker_all digits) λ v. some (record it { killstreaker = some v }))
+    (cond (text_eq name strange_part_name) (then (variant strange_part strange_part_all digits) λ v. some (with_strange_part v it))
+    (cond (text_eq name footprints_name) (then (variant footprints_spell footprints_spell_all digits) λ v. some (with_spell (stepped v) it))
+    (cond (text_eq name paint_spell_name) (then (variant paint_spell paint_spell_all digits) λ v. some (with_spell (painted v) it))
+    -- An unknown element says nothing.
+    (some it)))))))))))))))
+
+abbrev pub read_element : (element : List ℕ) → SKU → Option SKU
+read_element element it =
+    let (name, digits) = cut element in valued name digits (cond (is_empty digits) (flagged name it) it)
+
+-- ---- Item codes
+
+-- An item with nothing else to say about it.
+abbrev pub plain : (defindex : ℤ) → Quality → SKU
+plain defindex its_quality = record {
+  defindex = defindex;
+  quality = its_quality;
+  craftable = true;
+  australium = false;
+  strange = false;
+  festivized = false;
+  particle = none;
+  skin = none;
+  killstreak_tier = none;
+  wear = none;
+  target_defindex = none;
+  output_defindex = none;
+  output_quality = none;
+  craft_number = none;
+  crate_number = none;
+  paint = none;
+  sheen = none;
+  killstreaker = none;
+  spells = record { inner = [ none, none ] };
+  strange_parts = record { inner = [ none, none, none ] };
+}
+
+abbrev pub default_item : SKU
+default_item = plain (pos 0) Quality.Normal
+
+-- The elements from first to last, if each can be read.
+abbrev pub read_elements : List (List ℕ) → SKU → Option SKU
+read_elements [] it = some it
+read_elements (element ∷ rest) it = then (read_element element it) (read_elements rest)
+
+-- The item that a code stands for, if it does for one.
+abbrev pub read_parts : List (List ℕ) → Option SKU
+read_parts (first ∷ second ∷ rest) =
+    then (integer i32_max first) λ defindex.
+    then (variant quality quality_all second) λ its_quality.
+    read_elements rest (plain defindex its_quality)
+read_parts _ = none
+
+abbrev pub read : (text : List ℕ) → Option SKU
+read text = read_parts (parts text)
+
+-- ---- Reading what can be read
+
+abbrev pub read_what_can : List (List ℕ) → SKU → SKU
+read_what_can [] it = it
+read_what_can (element ∷ rest) it = read_what_can rest (or_else (read_element element it) it)
+
+-- After a defindex, the second part is an element if it is no quality.
+abbrev pub after_defindex : (defindex : ℤ) → List (List ℕ) → SKU
+after_defindex defindex [] = plain defindex Quality.Normal
+after_defindex defindex (second ∷ rest) = elim (variant quality quality_all second) [
+    some its_quality ↦ read_what_can rest (plain defindex its_quality)
+  | none ↦ read_what_can (second ∷ rest) (plain defindex Quality.Normal)
+]
+
+-- With no defindex in front it is -1, and every part is an element.
+abbrev pub parts_leniently : List (List ℕ) → SKU
+parts_leniently [] = plain (neg_ℤ (pos 1)) Quality.Normal
+parts_leniently (first ∷ rest) = elim (integer i32_max first) [
+    some defindex ↦ after_defindex defindex rest
+  | none ↦ read_what_can (first ∷ rest) (plain (neg_ℤ (pos 1)) Quality.Normal)
+]
+
+abbrev pub read_leniently : (text : List ℕ) → SKU
+read_leniently text = parts_leniently (parts text)

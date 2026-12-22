@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌≤◌
+from Rattle.std.specs.Lemmas.Fmt use HasShown
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.tf2_sku.crate.given use
+    sku-impl-SKU-parse_attributes-given, sku-impl-TryFrom-str-for-SKU-try_from-given,
+    sku-split_number-given, sku-write_spells-given, sku-write_strange_parts-given
+from Rattle.tf2_sku.specs use
+    IsSplitting, LeavesToWrite, coded, parts_left, read, read_elements, read_leniently,
+    read_what_can, spell_elements, strange_part_elements
+from native.List use drop, length
+from std.Bool use true
+from std.List use all
+from std.Path use ◌≡◌
+
+-- ---- Writing. What is written and what the slots that are left give make the whole.
+
+abbrev pub sku-write_strange_parts {𝓁} : sku-write_strange_parts-given {𝓁, _}
+sku-write_strange_parts = record {
+  loop-slot = λ now.
+      HasShown (LeavesToWrite (coded (strange_part_elements now.slots.now)) (strange_part_elements now.slot-iterator))
+        now.args.f.old now.f.old;
+}
+
+abbrev pub sku-write_spells {𝓁} : sku-write_spells-given {𝓁, _}
+sku-write_spells = record {
+  loop-slot = λ now.
+      HasShown (LeavesToWrite (coded (spell_elements now.slots.now)) (spell_elements now.slot-iterator))
+        now.args.f.old now.f.old;
+}
+
+-- ---- Reading
+
+-- What is behind the position is all digits.
+abbrev pub sku-split_number {𝓁} : sku-split_number-given {𝓁, _}
+sku-split_number = record {
+  loop-split_at = λ now.
+      (now.bytes.now ≡ now.element.now)
+      × now.split_at ≤ length now.element.now
+      × (all (drop now.split_at now.element.now) is_ascii_digit ≡ true);
+  loop-split_at-measure = λ now. now.split_at;
+}
+
+-- What is left to split, read into the item so far, is what the whole code says.
+abbrev pub sku-impl-TryFrom-str-for-SKU-try_from {𝓁} : sku-impl-TryFrom-str-for-SKU-try_from-given {𝓁, _}
+sku-impl-TryFrom-str-for-SKU-try_from = record {
+  loop-element = λ now.
+      IsSplitting now.element-iterator
+      × (read now.s.now ≡ read_elements (parts_left now.element-iterator) now.parsed);
+}
+
+abbrev pub sku-impl-SKU-parse_attributes {𝓁} : sku-impl-SKU-parse_attributes-given {𝓁, _}
+sku-impl-SKU-parse_attributes = record {
+  loop-element = λ now.
+      IsSplitting now.element-iterator
+      × (read_leniently now.string.now ≡ read_what_can (parts_left now.element-iterator) now.parsed);
+}

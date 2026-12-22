@@ -1,0 +1,24 @@
+-- What is left for `split(';')` to give. The loops' invariants need this, and no contract does.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Text.Str.Pattern use EndIs, Implies, Matcher
+from Rattle.core.specs.Text.Str.Split use Splitting
+from Rattle.core.specs.Text.Utf8 use IsFirst
+from Rattle.tf2_sku.specs.Names use semicolon
+from Rattle.tf2_sku.specs.Reading use parts
+from std.List use List, []
+from std.Option use none, some
+from std.Path use ◌≡◌
+
+-- What the pattern `c` finds at the front of a text.
+abbrev pub starts_with : (c : ℕ) → Matcher
+starts_with c = EndIs IsFirst λ it. it ≡ c
+
+-- It still looks for semicolons, and hasn't just found an empty text.
+abbrev pub IsSplitting : Splitting ℕ → Type 0
+IsSplitting none = Unit {0}
+IsSplitting (some it) = Implies (starts_with it.pattern) (starts_with semicolon) × (it.skipped ≡ 0)
+
+abbrev pub parts_left : Splitting ℕ → List (List ℕ)
+parts_left none = []
+parts_left (some it) = parts it.rest

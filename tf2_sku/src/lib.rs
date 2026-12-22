@@ -28,6 +28,7 @@
 pub mod error;
 
 mod helpers;
+mod numbers;
 mod sku;
 
 pub use sku::{SKU, SKUString};

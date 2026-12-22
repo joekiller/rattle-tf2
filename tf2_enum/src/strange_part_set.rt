@@ -1,5 +1,7 @@
 //! Set for holding up to 3 strange parts.
 
+#![dialect(Rust)]
+
 use crate::{
     Attributes,
     AttributeSet,
@@ -59,6 +61,7 @@ const STRANGE_PART_COUNT: usize = 3;
 #[derive(Default, Clone, Copy, Eq)]
 pub struct StrangePartSet {
     inner: [Option<StrangePart>; STRANGE_PART_COUNT],
+    ghost slot_count: { length inner ≡ 3 },
 }
 
 impl StrangePartSet {
@@ -70,8 +73,11 @@ impl StrangePartSet {
     /// 
     /// let strange_parts = StrangePartSet::new();
     /// ```
-    pub fn new() -> Self {
-        Self::default()
+    #[total]
+    pub fn new() -> Self
+        ensures { result.inner ≡ None ∷ None ∷ None ∷ [] }
+    {
+        Self { inner: [None, None, None] }
     }
     
     /// Creates a set for strange parts with one strange part.
@@ -149,6 +155,17 @@ impl StrangePartSet {
     }
 }
 
+/// Whether a slot holds `strange_part`.
+#[total]
+fn holds(slot: Option<StrangePart>, strange_part: StrangePart) -> bool
+    ensures { result ≡ specs.has_clash specs.same_part (slot ∷ []) strange_part }
+{
+    match slot {
+        Some(held) => held as u32 == strange_part as u32,
+        None => false,
+    }
+}
+
 impl AttributeSet for StrangePartSet {
     /// Max number of items.
     const MAX_COUNT: usize = STRANGE_PART_COUNT;
@@ -158,6 +175,9 @@ impl AttributeSet for StrangePartSet {
     };
     /// The item type.
     type Item = StrangePart;
+
+    ghost slots = { λ it. it.inner };
+    ghost clash = { specs.same_part };
     
     /// Clears the set, removing all strange parts.
     /// 
@@ -174,6 +194,7 @@ impl AttributeSet for StrangePartSet {
     /// 
     /// assert_eq!(strange_parts.len(), 0);
     /// ```
+    #[total]
     fn clear(&mut self) {
         self.inner = [None, None, None];
     }
@@ -203,22 +224,30 @@ impl AttributeSet for StrangePartSet {
     /// // Strange parts are full.
     /// assert!(!strange_parts.insert(StrangePart::MedicsKilled));
     /// ```
+    #[total]
     fn insert(&mut self, strange_part: StrangePart) -> bool {
         self.try_insert(strange_part).is_ok()
     }
     
+    #[total]
     fn try_insert(&mut self, strange_part: StrangePart) -> Result<(), InsertError> {
-        if self.contains(&strange_part) {
+        let [first, second, third] = self.inner;
+        
+        if holds(first, strange_part) || holds(second, strange_part) || holds(third, strange_part) {
             return Err(InsertError::Duplicate);
         }
         
-        if let Some(slot) = self.inner.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(strange_part);
-            return Ok(());
+        if first.is_none() {
+            self.inner[0] = Some(strange_part);
+        } else if second.is_none() {
+            self.inner[1] = Some(strange_part);
+        } else if third.is_none() {
+            self.inner[2] = Some(strange_part);
+        } else {
+            return Err(InsertError::Full);
         }
         
-        // full set, insertion failed
-        Err(InsertError::Full)
+        Ok(())
     }
     
     fn insert_or_replace_last(&mut self, strange_part: StrangePart) -> bool {
@@ -303,6 +332,7 @@ impl AttributeSet for StrangePartSet {
     }
     
     /// Returns the inner storage as a slice.
+    #[total]
     fn as_slice(&self) -> &[Option<StrangePart>] {
         &self.inner
     }
@@ -392,26 +422,31 @@ impl Hash for StrangePartSet {
 }
 
 impl From<[Option<StrangePart>; STRANGE_PART_COUNT]> for StrangePartSet {
+    ghost from_gives = { λ slots set. specs.Tidies specs.same_part slots (specs.lasts specs.same_part slots) set.inner };
+    
+    /// Leaves out each strange part that is in a later slot too.
+    #[total]
     fn from(inner: [Option<StrangePart>; STRANGE_PART_COUNT]) -> Self {
-        let mut inner = inner;
-        
-        // remove duplicates
-        for i in 0..STRANGE_PART_COUNT {
-            if let Some(val_i) = inner[i] {
-                // check elements after i for duplicates
-                for j in (i + 1)..STRANGE_PART_COUNT {
-                    if inner[j] == Some(val_i) {
-                        // later occurrence exists, remove current
-                        inner[i] = None;
-                        break;
-                    }
-                }
-            }
-        }
+        let [first, second, third] = inner;
         
         Self {
-            inner,
+            inner: [
+                unless_held(first, second, third),
+                unless_held(second, third, None),
+                third,
+            ],
         }
+    }
+}
+
+/// The slot, or an empty one if either of the later two holds the same strange part.
+#[total]
+fn unless_held(slot: Option<StrangePart>, second: Option<StrangePart>, third: Option<StrangePart>) -> Option<StrangePart>
+    ensures { result ≡ specs.unless_held specs.same_part slot (second ∷ third ∷ []) }
+{
+    match slot {
+        Some(strange_part) if holds(second, strange_part) || holds(third, strange_part) => None,
+        _ => slot,
     }
 }
 

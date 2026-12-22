@@ -1,3 +1,5 @@
+#![dialect(Rust)]
+
 use crate::{AttributeDef, AttributeValue, ItemAttribute};
 use crate::error::InsertError;
 
@@ -155,14 +157,24 @@ pub trait AttributeSet: Sized + Default {
     type Item: PartialEq + Copy + Attributes;
     /// An empty set.
     const NONE: Self;
+    /// The slots, some of them empty.
+    ghost slots: { Self → List (Option Self-Item) };
+    /// Which items can't be in a set together.
+    ghost clash: { Self-Item → Self-Item → Bool };
     
     /// Adds an item to the first available slot. Returns `false` if the set is full or already
     /// contains the value.
-    fn insert(&mut self, item: Self::Item) -> bool;
+    fn insert(&mut self, item: Self::Item) -> bool
+        ensures { cond result Some (λ _. None) (slots self.new) ≡ specs.inserted clash (slots self.old) item }
+        ensures refused { result ≡ false → self.new ≡ self.old }
+        ensures apart { specs.AreApart clash (slots self.old) → specs.AreApart clash (slots self.new) };
     
     /// Same as `insert`, but returns a [`std::result::Result`] with descriptive error to identify
     /// why the insert failed.
-    fn try_insert(&mut self, item: Self::Item) -> Result<(), InsertError>;
+    fn try_insert(&mut self, item: Self::Item) -> Result<(), InsertError>
+        ensures { elim result [ Ok _ ↦ Some (slots self.new) | Err _ ↦ None ] ≡ specs.inserted clash (slots self.old) item }
+        ensures refused { (error : _) → result ≡ Err error → self.new ≡ self.old }
+        ensures apart { specs.AreApart clash (slots self.old) → specs.AreApart clash (slots self.new) };
     
     /// Adds an item to the first available slot. If it can't be in a set with one of the others, it
     /// replaces that one. Otherwise, it replaces the last item in the set if the set is full.
@@ -313,7 +325,8 @@ pub trait AttributeSet: Sized + Default {
     fn iter_attributes(&self) -> impl Iterator<Item = ItemAttribute>;
     
     /// Returns the inner storage as a slice.
-    fn as_slice(&self) -> &[Option<Self::Item>];
+    fn as_slice(&self) -> &[Option<Self::Item>]
+        ensures { result.now ≡ slots self.now };
     
     /// Returns the inner storage as a mutable slice.
     fn as_mut_slice(&mut self) -> &mut [Option<Self::Item>];

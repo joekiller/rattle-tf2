@@ -1,0 +1,224 @@
+-- Numbers, names and semicolons.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Reading ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Numbers.Decimal use digits_are_all
+from Rattle.core.specs.Numbers.Decimal use
+    IsNumeral, IsSigned, ParsesInteger, ParsesNatural, ReadsAs, ReadsAsInteger, minus, plus, value_after
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.core.specs.Text.Str use IsBoundary
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.tf2_sku.specs use
+    Gives, ReadsInto, before_byte, cut, digits_within, flagged, integer, is_empty, natural,
+    read_element, then, valued
+from Rattle.tf2_sku.specs.Names use
+    craft_number_name, crate_number_name, footprints_name, killstreak_tier_name, killstreaker_name,
+    output_defindex_name, output_quality_name, paint_name, paint_spell_name, particle_name,
+    sheen_name, skin_name, strange_part_name, target_defindex_name, wear_name
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use neg_ℤ, negsuc, pos, ℤ
+from RattleIntegers.Proofs.Integer use integers
+from native.Bool use eqb, leb
+from native.List use drop, get_elem?, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], all, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Numbers
+
+pub empty_is : {A : Type 0} (list : List A) → (is_empty list ≡ true) ↔ (length list ≡ 0)
+empty_is [] = (λ _. refl, λ _. refl)
+empty_is (_ ∷ _) = grind
+
+within_is : (max : ℕ) (text : List ℕ) (n : ℕ) → digits_within max text ≡ some n ↔ (IsNumeral text n × n ≤ max)
+within_is max [] n = grind
+within_is max (byte ∷ rest) n = grind only (digits_are_all (byte ∷ rest))
+
+pub natural_is : (max : ℕ) (text : List ℕ) (n : ℕ) → natural max text ≡ some n ↔ (ReadsAs text n × n ≤ max)
+natural_is max [] n = grind
+natural_is max (byte ∷ rest) n = grind (within_is max rest n, within_is max (byte ∷ rest) n)
+
+gives : {A Error : Type 0} (found : Option A) (result : Result A Error)
+    → ((it : A) → found ≡ some it ↔ result ≡ Ok it)
+    → Gives found result
+gives found (Ok it) same = (same it).1 refl
+gives none (Err _) same = refl
+gives (some it) (Err _) same = grind only ((same it).0 refl)
+
+pub gives_natural : {Error : Type 0} (max : ℕ) (text : List ℕ) (result : Result ℕ Error)
+    → ParsesNatural max text result
+    → Gives (natural max text) result
+gives_natural max text result parses =
+    gives _ result λ n.
+      let (reads, says) = natural_is max text n in
+      let (reads', says') = parses n in
+      (λ is. says' (reads is), λ is. says (reads' is))
+
+pub then_some : {A B : Type 0} (first : Option A) (next : A → Option B) (value : B)
+    → then first next ≡ some value
+    → (it : A) × (first ≡ some it) × (next it ≡ some value)
+then_some (some it) next value is = (it, refl, is)
+then_some none next value is = grind only is
+
+mod _ (max byte : ℕ) (rest : List ℕ) (value : ℤ) where
+  integer_reads : (is_minus : Bool)
+      → eqb byte minus ≡ is_minus
+      → cond is_minus
+          (then (digits_within (suc max) rest) λ n. some (neg_ℤ (pos n)))
+          (then (natural max (byte ∷ rest)) λ n. some (pos n)) ≡ some value
+      → ReadsAsInteger max (byte ∷ rest) value
+  integer_reads true sign is =
+      let (n, found, same) = then_some (digits_within (suc max) rest) _ value is in
+      let (numeral, fits) = (within_is (suc max) rest n).0 found in
+      (n, inr ((rest, grind only sign, numeral), omega only fits, grind only (integers, same)))
+  integer_reads false sign is =
+      let (n, found, same) = then_some (natural max (byte ∷ rest)) _ value is in
+      let (reads, fits) = (natural_is max (byte ∷ rest) n).0 found in
+      (n, inl (reads, fits, grind only same))
+
+  integer_says : (is_minus : Bool)
+      → eqb byte minus ≡ is_minus
+      → ReadsAsInteger max (byte ∷ rest) value
+      → cond is_minus
+          (then (digits_within (suc max) rest) λ n. some (neg_ℤ (pos n)))
+          (then (natural max (byte ∷ rest)) λ n. some (pos n)) ≡ some value
+  integer_says true sign (n, inl (inl numeral, _, _)) = grind (sign, numeral.1.0)
+  integer_says true sign (n, inl (inr (_, same, _), _, _)) = grind (sign, same)
+  integer_says true sign (n, inr ((rest', same, numeral), fits, sums)) =
+      let numeral' : IsNumeral rest n = grind only (same, numeral) in
+      let found = (within_is (suc max) rest n).1 (numeral', omega only fits) in
+      grind (found, integers, sums)
+  integer_says false sign (n, inl (reads, fits, same)) =
+      let found = (natural_is max (byte ∷ rest) n).1 (reads, fits) in
+      grind (found, same)
+  integer_says false sign (n, inr ((rest', same, _), _, _)) = grind only (sign, same)
+
+pub integer_is : (max : ℕ) (text : List ℕ) (value : ℤ) → integer max text ≡ some value ↔ ReadsAsInteger max text value
+integer_is max [] value = grind
+integer_is max (byte ∷ rest) value =
+    (integer_reads max byte rest value (eqb byte minus) refl, integer_says max byte rest value (eqb byte minus) refl)
+
+pub gives_integer : {Error : Type 0} (max : ℕ) (text : List ℕ) (result : Result ℤ Error)
+    → ParsesInteger max text result
+    → Gives (integer max text) result
+gives_integer max text result parses =
+    gives _ result λ value.
+      let (reads, says) = integer_is max text value in
+      let (reads', says') = parses value in
+      (λ is. says' (reads is), λ is. says (reads' is))
+
+-- ---- Names
+
+digits_alone : (text : List ℕ) → all text is_ascii_digit ≡ true → cut text ≡ ([], text)
+unfolding all
+digits_alone [] _ = refl
+digits_alone (byte ∷ rest) digits = grind (digits_alone rest)
+
+-- `position` is where the walk back over the digits stops.
+pub cut_here : (position : ℕ) (text : List ℕ)
+    → position ≤ length text
+    → all (drop position text) is_ascii_digit ≡ true
+    → ((byte : ℕ) → 0 < position → get_elem? text (position - 1) ≡ some byte → is_ascii_digit byte ≡ false)
+    → cut text ≡ (take position text, drop position text)
+cut_here zero text _ digits _ = digits_alone text digits
+cut_here (suc position) [] fits _ _ = grind only fits
+cut_here (suc zero) (byte ∷ rest) _ digits stops = grind (digits_alone rest digits, stops byte omega refl)
+cut_here (suc (suc position)) (byte ∷ []) fits _ _ = grind only fits
+cut_here (suc (suc position)) (byte ∷ (next ∷ rest)) fits digits stops =
+    grind (cut_here (suc position) (next ∷ rest) (omega only fits) digits λ it _ is. stops it omega (grind only is))
+
+digit_at : (position byte : ℕ) (text : List ℕ)
+    → all (drop position text) is_ascii_digit ≡ true
+    → get_elem? text position ≡ some byte
+    → is_ascii_digit byte ≡ true
+unfolding all
+digit_at _ byte [] _ is = grind only is
+digit_at zero byte (_ ∷ _) digits is = grind
+digit_at (suc position) byte (_ ∷ rest) digits is = digit_at position byte rest digits is
+
+-- No digit is inside a character.
+pub before_digits : (position : ℕ) (text : List ℕ)
+    → position ≤ length text
+    → all (drop position text) is_ascii_digit ≡ true
+    → IsBoundary text position
+before_digits position text fits digits =
+    (fits, λ byte _ is inside. grind (digit_at position byte text digits is, inside))
+
+pub all_dropped : (text : List ℕ) → all (drop (length text) text) is_ascii_digit ≡ true
+unfolding all
+all_dropped [] = refl
+all_dropped (_ ∷ rest) = all_dropped rest
+
+-- One more digit in front.
+pub one_more_digit : (position byte : ℕ) (text : List ℕ)
+    → 0 < position
+    → get_elem? text (position - 1) ≡ some byte
+    → is_ascii_digit byte ≡ true
+    → all (drop position text) is_ascii_digit ≡ true
+    → all (drop (position - 1) text) is_ascii_digit ≡ true
+unfolding all
+one_more_digit zero _ _ positive _ _ _ = grind only positive
+one_more_digit (suc zero) byte [] _ is _ _ = grind only is
+one_more_digit (suc zero) byte (first ∷ rest) _ is digit digits = grind
+one_more_digit (suc (suc position)) byte [] _ is _ _ = grind only is
+one_more_digit (suc (suc position)) byte (_ ∷ rest) _ is digit digits =
+    grind only (one_more_digit (suc position) byte rest omega (grind only is) digit digits)
+
+-- ---- What an element says
+
+by_test : (test : Bool) {Same : Type 0} (so other : Option SKU)
+    → (test ≡ true → Same)
+    → cond test so other ≡ none
+    → Same ⊎ (other ≡ none)
+by_test true _ _ same _ = inl (same refl)
+by_test false _ _ _ is = inr is
+
+if_named : (name known : List ℕ) (so other : Option SKU)
+    → cond (text_eq name known) so other ≡ none
+    → (name ≡ known) ⊎ (other ≡ none)
+if_named name known so other is = by_test (text_eq name known) so other (λ same. (text_eq-eq name known).0 same) is
+
+-- A name that needs a number is no flag's.
+pub no_flag : (name digits : List ℕ) (it other : SKU) → valued name digits it ≡ none → flagged name other ≡ other
+no_flag name digits it other is =
+    elim (if_named name particle_name _ _ is) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_0 ↦
+    elim (if_named name wear_name _ _ is_0) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_1 ↦
+    elim (if_named name craft_number_name _ _ is_1) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_2 ↦
+    elim (if_named name crate_number_name _ _ is_2) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_3 ↦
+    elim (if_named name paint_name _ _ is_3) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_4 ↦
+    elim (if_named name skin_name _ _ is_4) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_5 ↦
+    elim (if_named name killstreak_tier_name _ _ is_5) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_6 ↦
+    elim (if_named name target_defindex_name _ _ is_6) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_7 ↦
+    elim (if_named name output_defindex_name _ _ is_7) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_8 ↦
+    elim (if_named name output_quality_name _ _ is_8) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_9 ↦
+    elim (if_named name sheen_name _ _ is_9) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_10 ↦
+    elim (if_named name killstreaker_name _ _ is_10) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_11 ↦
+    elim (if_named name strange_part_name _ _ is_11) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_12 ↦
+    elim (if_named name footprints_name _ _ is_12) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_13 ↦
+    elim (if_named name paint_spell_name _ _ is_13) [ inl same ↦ subst (λ name. flagged name other ≡ other) (sym same) refl | inr is_14 ↦
+    grind only is_14
+    ] ] ] ] ] ] ] ] ] ] ] ] ] ] ]
+
+flag_kept : (name digits : List ℕ) (it : SKU) (has_none : Bool)
+    → valued name digits (cond has_none (flagged name it) it) ≡ none
+    → cond has_none (flagged name it) it ≡ it
+flag_kept name digits it true is = no_flag name digits _ it is
+flag_kept name digits it false _ = refl
+
+pub reads_element : {Error : Type 0} (element name digits : List ℕ) (old middle new : SKU) (result : Result (Unit {0}) Error)
+    → (name, digits) ≡ cut element
+    → middle ≡ cond (is_empty digits) (flagged name old) old
+    → ReadsInto (valued name digits middle) middle new result
+    → ReadsInto (read_element element old) old new result
+reads_element element name digits old middle new (Ok done) is_cut is_middle reads =
+    rw (sym is_cut) (subst (λ it. valued name digits it ≡ some new) is_middle reads)
+reads_element element name digits old middle new (Err error) is_cut is_middle (fails, kept) =
+    let fails' : valued name digits (cond (is_empty digits) (flagged name old) old) ≡ none =
+      subst (λ it. valued name digits it ≡ none) is_middle fails in
+    (rw (sym is_cut) fails', kept ∙ is_middle ∙ flag_kept name digits old (is_empty digits) fails')
