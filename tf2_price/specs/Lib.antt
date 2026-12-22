@@ -1,11 +1,14 @@
 -- What the contracts of `Currencies` mean. Everything here is exact: numbers have no bounds, until `saturated` or
 -- `Fits` says what becomes of one that `Currency` can't hold.
 
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use suc, ℕ
 from Rattle.tf2_price.types use currencies-Currencies as Currencies
 from Rattle.tf2_price.types use rounding-Rounding as Rounding
 from Rattle.tf2_price.types.rounding-Rounding use DownRefined, DownScrap, None, Refined, UpRefined, UpScrap
-from RattleIntegers.Integer use floor_div, ltb_ℤ, neg_ℤ, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
+from RattleIntegers.Integer use floor_div, ltb_ℤ, neg_ℤ, negsuc, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
+from RattleFloats.Value use IsFinite, val
+from reals.Rational.Rat use abs, nat, neg, ℚ, ◌*◌, ◌-◌, ◌≤◌
+from RattleIeee.Float use Float
 from std.Bool use cond
 pub from Rattle.core.specs.Numbers.Int use CanDivide, Fits, SomeIf, least, saturated
 
@@ -53,3 +56,26 @@ BothDivide bits a n = CanDivide bits a.keys n × CanDivide bits a.weapons n
 
 abbrev pub both_saturated : (bits : ℕ) → Currencies → Currencies
 both_saturated bits it = record { keys = saturated bits it.keys; weapons = saturated bits it.weapons }
+
+-- ---- Decimals. `val` is the exact number that a float stands for, as a fraction.
+
+-- It is neither a NaN nor infinite.
+abbrev pub IsNumber : Float → Type 0
+IsNumber = IsFinite
+
+abbrev pub rational : ℕ → ℚ
+rational = nat
+
+abbrev pub whole : ℤ → ℚ
+whole (pos n) = nat n
+whole (negsuc n) = neg (nat (suc n))
+
+abbrev pub IsUpTo : (most : ℚ) → Float → Type 0
+IsUpTo most x = abs (val x) ≤ most
+
+abbrev pub Near : (error : ℚ) → ℚ → ℚ → Type 0
+Near error a b = abs (a - b) ≤ error
+
+-- What refined metal is worth in weapons.
+abbrev pub metal_worth : Float → ℚ
+metal_worth metal = val metal * nat 18

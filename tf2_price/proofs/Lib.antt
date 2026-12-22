@@ -1,7 +1,40 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Decimals
+
 from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.tf2_price.crate.proofs.Decimals use back, metal_near, up_to, weapons_near
+use Rattle.tf2_price.crate.needs as needs
+from Prim.Native.Nat use ◌-◌
+from Rattle.tf2_price.types use types-BITS
+from Rattle.tf2_price.specs use Near, metal_worth, whole
+from RattleFloats.Proofs.ErrorFree use canonicalize_finite
+from RattleFloats.Value use IsFinite, val
+from RattleIeee.Float use binary32
+from RattleIntegers.Integer use ℤ
 from RattleIntegers.Proofs.Integer use integers
+from RattleSep.Proofs.Floats use rounded_same
+from reals.Rational.Rat use ◌//◌
+from std.Path use ap, subst, sym, ◌∙◌
 
 pub ruleset default_tactic = (auto, integers)
+
+-- ---- Decimals
+
+pub helpers-get_metal_float_from_weapons-returns {𝓁} : needs.helpers-get_metal_float_from_weapons-returns-goal {𝓁}
+helpers-get_metal_float_from_weapons-returns known few =
+    metal_near known.args.weapons known.div.result known.mul.result known.trunc.result known.div-2.result few
+      known.div.ensures.value known.mul.ensures.value known.trunc.ensures.value known.div-2.ensures.value
+
+pub helpers-get_weapons_from_metal_float-returns-clause-near {𝓁} : needs.helpers-get_weapons_from_metal_float-returns-clause-near-goal {𝓁}
+helpers-get_weapons_from_metal_float-returns-clause-near known finite small =
+    let same = rounded_same binary32 known.args.value known.ranges.value.0 ∙ canonicalize_finite known.args.value finite in
+    subst (λ (n : ℤ). Near (9 // 16) (whole n) (metal_worth known.args.value)) (sym known.cast.ensures.value)
+      (weapons_near (types-BITS - 1) known.args.value known.mul.result known.round.result omega finite (subst IsFinite (sym same) finite) small
+        (ap val same) known.mul.ensures.value known.round.ensures.value)
+
+pub helpers-get_weapons_from_metal_float-returns-clause-whole {𝓁} : needs.helpers-get_weapons_from_metal_float-returns-clause-whole-goal {𝓁}
+helpers-get_weapons_from_metal_float-returns-clause-whole known finite weapons few near =
+    let small = up_to known.args.value weapons few near in
+    back known.args.value known.cast.result weapons (helpers-get_weapons_from_metal_float-returns-clause-near known finite small) near

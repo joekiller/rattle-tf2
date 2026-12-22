@@ -29,6 +29,7 @@ inputs (prices, SKUs, colors, codes and machine IDs).
 | Where | What happens | Fix | |
 |---|---|---|---|
 | `currencies.rs`, `from_keys_f32` | Cuts off instead of rounding, so it is often one weapon short: 2.3 keys at 50 ref gives 269, not 270. That was so for 3,726 of 8,000 prices tried. | Round | Seen |
+| `helpers.rs`, `to_metal`, `checked_to_metal` | Each step saturates or fails, not the total. Where the keys alone don't fit in 64 bits but the total does, `to_weapons` is off and `checked_to_weapons` gives `None`: 2^62 keys at 2 weapons, less 1 weapon. Found by writing the contract. | Compute in 128 bits | Seen |
 | `currencies.rs`, `Display` | -6 weapons prints as `0.33 ref`, without its sign. `Currency::MIN` overflows. | Write the sign apart | Seen |
 | `float_currencies.rs`, `Display` | -1.33 prints as `-1 ref`, and 1.999 as `1.100 ref` | Round first, write the sign apart | Seen |
 | `currencies.rs`, `round` | `Rounding::Refined` is wrong below zero: -23.55 goes to -23, not -24 | Round away from zero on both sides | Seen |

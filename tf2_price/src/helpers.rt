@@ -1,5 +1,8 @@
 #![dialect(Rust)]
 
+ghost { from RattleIntegers.Integer use magnitude };
+ghost { from reals.Rational.Rat use ◌//◌ };
+
 use crate::error::ParseError;
 use crate::types::Currency;
 use std::cmp::Ordering;
@@ -66,7 +69,11 @@ pub fn checked_to_metal(
 /// assert_eq!(tf2_price::get_metal_float_from_weapons(6), 0.33);
 /// ```
 #[inline]
-pub fn get_metal_float_from_weapons(weapons: Currency) -> f32 {
+#[total]
+pub fn get_metal_float_from_weapons(weapons: Currency) -> f32
+    // Up to 2^20 weapons, or 58,254 refined, it is off by at most 3/10 of a weapon, since it drops what is below 0.01.
+    ensures { magnitude weapons ≤ 2 ^ 20 → specs.IsNumber result × specs.Near (3 // 10) (specs.metal_worth result) (specs.whole weapons) }
+{
     f32::trunc((weapons as f32 / ONE_REF_FLOAT) * 100.0) / 100.0
 }
 
@@ -77,7 +84,14 @@ pub fn get_metal_float_from_weapons(weapons: Currency) -> f32 {
 /// assert_eq!(tf2_price::get_weapons_from_metal_float(0.33), 6);
 /// ```
 #[inline]
-pub fn get_weapons_from_metal_float(value: f32) -> Currency {
+#[total]
+pub fn get_weapons_from_metal_float(value: f32) -> Currency
+    // Up to 65,536 refined, it is off by at most 9/16 of a weapon. Rounding to a whole number takes 1/2 of that.
+    ensures near { specs.IsNumber value → specs.IsUpTo (specs.rational 65536) value → specs.Near (9 // 16) (specs.whole result) (specs.metal_worth value) }
+    // A value that is meant as a whole number of weapons gives just that number. So this undoes
+    // `get_metal_float_from_weapons`: up to 2^20 weapons, none is lost on the way there and back.
+    ensures whole { specs.IsNumber value → (weapons : ℤ) → magnitude weapons ≤ 2 ^ 20 → specs.Near (3 // 10) (specs.metal_worth value) (specs.whole weapons) → result ≡ weapons }
+{
     (value * ONE_REF_FLOAT).round() as Currency
 }
 
