@@ -1,29 +1,62 @@
+#![dialect(Rust)]
+
 use crate::error::ParseError;
 use crate::types::Currency;
 use std::cmp::Ordering;
 use crate::constants::{KEYS_SYMBOL, KEY_SYMBOL, METAL_SYMBOL, ONE_REF_FLOAT, ONE_REF_FLOAT_64};
 
+/// Multiplies and adds, with room for every result: the product of two `Currency` has at most 126
+/// bits and a sign.
+#[inline]
+#[total]
+fn exact_metal(metal: Currency, keys: Currency, key_price_weapons: Currency) -> i128
+    ensures { result ≡ keys *ℤ key_price_weapons +ℤ metal }
+{
+    keys as i128 * key_price_weapons as i128 + metal as i128
+}
+
 /// Converts currencies to a metal value using the given key price (represented as weapons). This
 /// method is saturating.
 #[inline]
+#[total]
 pub fn to_metal(
     metal: Currency,
     keys: Currency,
     key_price_weapons: Currency,
-) -> Currency {
-    keys.saturating_mul(key_price_weapons).saturating_add(metal)
+) -> Currency
+    ensures { result ≡ specs.saturated types.types-BITS (keys *ℤ key_price_weapons +ℤ metal) }
+{
+    // Saturating after each step would be off where the keys alone don't fit, but the total does.
+    let exact = exact_metal(metal, keys, key_price_weapons);
+    
+    if exact < Currency::MIN as i128 {
+        Currency::MIN
+    } else if exact > Currency::MAX as i128 {
+        Currency::MAX
+    } else {
+        exact as Currency
+    }
 }
 
 /// Converts currencies to a metal value using the given key price (represented as weapons).
 /// In cases where the result overflows or underflows beyond the limit for [`Currency`], `None`
 /// is returned.
 #[inline]
+#[total]
 pub fn checked_to_metal(
     metal: Currency,
     keys: Currency,
     key_price_weapons: Currency,
-) -> Option<Currency> {
-    metal.checked_add(keys.checked_mul(key_price_weapons)?)
+) -> Option<Currency>
+    ensures { specs.SomeIf result (specs.Fits types.types-BITS (keys *ℤ key_price_weapons +ℤ metal)) (keys *ℤ key_price_weapons +ℤ metal) }
+{
+    let exact = exact_metal(metal, keys, key_price_weapons);
+    
+    if exact < Currency::MIN as i128 || exact > Currency::MAX as i128 {
+        None
+    } else {
+        Some(exact as Currency)
+    }
 }
 
 /// Converts a value in weapons into its float value.

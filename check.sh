@@ -1,14 +1,30 @@
 #!/bin/bash
 # Builds the six ports, and the crates of rattle-extras under them, and runs their unit and doc tests with stable rustc,
-# without Cargo or any crate from outside. This says nothing about Rattle.
+# without Cargo or any crate from outside. This says nothing about Rattle, nor about contracts, which Rust can't read.
 set -euo pipefail
 ports=$(cd "$(dirname "$0")" && pwd)
 extras=$(cd "$ports/../rattle-extras" && pwd)
 cd "$(mktemp -d)"
 
+# rust FOLDER CRATE: prints the crate's root as stable Rust reads it. A crate with contracts is copied without them first: each
+# clause is a line of its own, so this drops those lines, and gives `.rt` files the name that Rust looks for.
+rust() {
+  if ! compgen -G "$1/$2/src/*.rt" > /dev/null; then echo "$1/$2/src/lib.rs"; return; fi
+  mkdir -p "without_contracts/$2"
+  cp -r "$1/$2/src" "without_contracts/$2/"
+  local file
+  for file in "without_contracts/$2"/src/*.rt; do
+    sed -E '/^ *((requires|ensures|panics_only_if|ghost)( [a-z_]+)?( =)? \{.*\};?|#!?\[(total|dialect\(Rust\))\]|use std::lang::rust::native::.*;)$/d' \
+      "$file" > "${file%.rt}.rs"
+    rm "$file"
+  done
+  echo "without_contracts/$2/src/lib.rs"
+}
+
 # check FOLDER CRATE [DEPENDENCY..]
 check() {
-  local crate=$2 root=$1/$2/src/lib.rs dependency externs=()
+  local crate=$2 root dependency externs=()
+  root=$(rust "$1" "$2")
   shift 2
   for dependency; do externs+=(--extern "$dependency"); done
   echo "== $crate"

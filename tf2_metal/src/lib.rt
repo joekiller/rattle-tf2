@@ -17,6 +17,9 @@ pub fn from_weapons(weapons: i64, key_price: i64) -> (i64, i64)
     ensures value { result.0 *ℤ key_price +ℤ result.1 ≡ weapons }
     // What is left over is worth less than one key.
     ensures rest { pos 0 <ℤ key_price → magnitude result.1 < magnitude key_price }
+    // It is a debt only if the whole value is.
+    ensures credit { pos 0 ≤ℤ weapons → pos 0 ≤ℤ result.1 }
+    ensures debt { weapons ≤ℤ pos 0 → result.1 ≤ℤ pos 0 }
 {
     // The original divided here, which panics.
     if key_price == 0 {

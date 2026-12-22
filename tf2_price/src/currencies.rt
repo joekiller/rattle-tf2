@@ -1,10 +1,15 @@
+#![dialect(Rust)]
+
+ghost { from RattleIntegers.Integer use magnitude, negsuc, ◌%ℤ◌, ◌/ℤ◌ };
+
 use crate::constants::ONE_REF;
 use crate::error::{ParseError, TryFromFloatCurrenciesError};
 use crate::helpers;
 use crate::types::Currency;
 use crate::{FloatCurrencies, Rounding};
 use std::fmt;
-use std::cmp::{Ord, Ordering};
+use std::cmp::Ordering;
+use std::lang::rust::native::{Eq, Ord, PartialEq, PartialOrd};
 use op_ex::impl_op_ex;
 
 /// For storing item currencies values.
@@ -41,10 +46,20 @@ impl Currencies {
     /// assert_eq!(currencies, Currencies { keys: 1, weapons: ref_to_weps!(20) });
     /// ```
     #[inline] // -77.764% improvement
+    #[total]
     pub fn from_weapons(
         weapons: Currency,
         key_price_weapons: Currency,
-    ) -> Self {
+    ) -> Self
+        // Nothing is lost or gained. (`Currency::MIN` at a price of -1 is the one value that saturates.)
+        ensures value { pos 0 ≤ℤ key_price_weapons → specs.worth result key_price_weapons ≡ weapons }
+        // What stays in weapons is worth less than one key, and is a debt only if the whole value is.
+        ensures rest { ¬ (key_price_weapons ≡ pos 0) → magnitude result.weapons < magnitude key_price_weapons }
+        ensures credit { pos 0 ≤ℤ weapons → pos 0 ≤ℤ result.weapons }
+        ensures debt { weapons ≤ℤ pos 0 → result.weapons ≤ℤ pos 0 }
+        // Without a price there is nothing to count in keys.
+        ensures no_price { key_price_weapons ≡ pos 0 → (result.keys ≡ pos 0) × (result.weapons ≡ weapons) }
+    {
         // Dividing by zero would panic.
         if key_price_weapons == 0 {
             return Self {
@@ -76,10 +91,14 @@ impl Currencies {
     /// assert_eq!(currencies, Currencies { keys: 1, weapons: ref_to_weps!(20) });
     /// ```
     #[inline] // -58.006% improvement
+    #[total]
     pub fn checked_from_weapons(
         weapons: Currency,
         key_price_weapons: Currency,
-    ) -> Option<Self> {
+    ) -> Option<Self>
+        ensures some { (it : types.currencies-Currencies) → result ≡ Some it → (specs.worth it key_price_weapons ≡ weapons) × (it.weapons ≡ weapons %ℤ key_price_weapons) }
+        ensures none { result ≡ None → (key_price_weapons ≡ pos 0) ⊎ (specs.least types.types-BITS ≡ weapons) × (key_price_weapons ≡ negsuc 0) }
+    {
         Some(Self {
             keys: weapons.checked_div(key_price_weapons)?,
             weapons: weapons.checked_rem(key_price_weapons)?,
@@ -221,7 +240,10 @@ impl Currencies {
     /// assert_eq!(currencies.to_weapons(key_price), ref_to_weps!(60));
     /// ```
     #[inline] // -83.139% improvement
-    pub fn to_weapons(&self, key_price_weapons: Currency) -> Currency {
+    #[total]
+    pub fn to_weapons(&self, key_price_weapons: Currency) -> Currency
+        ensures { result ≡ specs.saturated types.types-BITS (specs.worth self.now key_price_weapons) }
+    {
         helpers::to_metal(self.weapons, self.keys, key_price_weapons)
     }
     
@@ -242,7 +264,10 @@ impl Currencies {
     /// assert!(currencies.checked_to_weapons(key_price_weapons).is_none());
     /// ```
     #[inline] // -72.083% improvement
-    pub fn checked_to_weapons(&self, key_price_weapons: Currency) -> Option<Currency> {
+    #[total]
+    pub fn checked_to_weapons(&self, key_price_weapons: Currency) -> Option<Currency>
+        ensures { specs.SomeIf result (specs.Fits types.types-BITS (specs.worth self.now key_price_weapons)) (specs.worth self.now key_price_weapons) }
+    {
         helpers::checked_to_metal(self.weapons, self.keys, key_price_weapons)
     }
     
@@ -255,7 +280,10 @@ impl Currencies {
     /// assert!(Currencies { keys: 0, weapons: 0 }.is_empty());
     /// ```
     #[inline] // no change
-    pub fn is_empty(&self) -> bool {
+    #[total]
+    pub fn is_empty(&self) -> bool
+        ensures { result ≡ true ↔ (self.now.keys ≡ pos 0) × (self.now.weapons ≡ pos 0) }
+    {
         self.keys == 0 && self.weapons == 0
     }
     
@@ -278,7 +306,11 @@ impl Currencies {
     /// assert_eq!(currencies.round(&Rounding::Refined).weapons, ref_to_weps!(1));
     /// assert_eq!(currencies.round(&Rounding::UpRefined).weapons, ref_to_weps!(2));
     /// ```
-    pub fn round(&self, rounding: &Rounding) -> Self {
+    #[total]
+    pub fn round(&self, rounding: &Rounding) -> Self
+        ensures keys { result.keys ≡ self.now.keys }
+        ensures weapons { result.weapons ≡ specs.saturated types.types-BITS (specs.rounded rounding.now self.now.weapons) }
+    {
         let mut new_currencies = *self;
         let weapons = self.weapons;
         // Remainder for refined &Rounding.
@@ -336,7 +368,14 @@ impl Currencies {
     /// assert_eq!(currencies, Currencies { keys: 2, weapons: ref_to_weps!(10) });
     /// ```
     #[inline] // -74.605% improvement
-    pub fn neaten(&self, key_price_weapons: Currency) -> Self {
+    #[total]
+    pub fn neaten(&self, key_price_weapons: Currency) -> Self
+        // The worth stays the same, unless it is more than a `Currency` holds.
+        ensures value { pos 0 <ℤ key_price_weapons → specs.worth result key_price_weapons ≡ specs.saturated types.types-BITS (specs.worth self.now key_price_weapons) }
+        ensures rest { pos 0 <ℤ key_price_weapons → magnitude result.weapons < magnitude key_price_weapons }
+        ensures credit { pos 0 ≤ℤ specs.worth self.now key_price_weapons → pos 0 ≤ℤ result.weapons }
+        ensures debt { specs.worth self.now key_price_weapons ≤ℤ pos 0 → result.weapons ≤ℤ pos 0 }
+    {
         Self::from_weapons(self.to_weapons(key_price_weapons), key_price_weapons)
     }
     
@@ -358,7 +397,10 @@ impl Currencies {
     /// assert!(!currencies.can_afford(&Currencies { keys: 50, weapons: ref_to_weps!(100) }));
     /// ```
     #[inline] // no change
-    pub fn can_afford(&self, other: &Self) -> bool {
+    #[total]
+    pub fn can_afford(&self, other: &Self) -> bool
+        ensures { result ≡ true ↔ other.now.keys ≤ℤ self.now.keys × other.now.weapons ≤ℤ self.now.weapons }
+    {
         self.keys >= other.keys && self.weapons >= other.weapons
     }
     
@@ -378,7 +420,10 @@ impl Currencies {
     /// assert!(currencies.checked_mul(5).is_none());
     /// ```
     #[inline] // -50.427% improvement
-    pub fn checked_mul(&self, rhs: Currency) -> Option<Self> {
+    #[total]
+    pub fn checked_mul(&self, rhs: Currency) -> Option<Self>
+        ensures { specs.SomeIf result (specs.BothFit types.types-BITS (specs.times self.now rhs)) (specs.times self.now rhs) }
+    {
         Some(Self {
             keys: self.keys.checked_mul(rhs)?,
             weapons: self.weapons.checked_mul(rhs)?,
@@ -388,7 +433,10 @@ impl Currencies {
     /// Checked integer division. Computes `self / rhs`, returning `None` if `rhs == 0` or the
     /// division results in overflow.
     #[inline] // -74.997% improvement
-    pub fn checked_div(&self, rhs: Currency) -> Option<Self> {
+    #[total]
+    pub fn checked_div(&self, rhs: Currency) -> Option<Self>
+        ensures { specs.SomeIf result (specs.BothDivide types.types-BITS self.now rhs) (specs.over self.now rhs) }
+    {
         Some(Self {
             keys: self.keys.checked_div(rhs)?,
             weapons: self.weapons.checked_div(rhs)?,
@@ -397,7 +445,10 @@ impl Currencies {
     
     /// Adds currencies. `None` if the result overflows integer bounds.
     #[inline] // -55.690% improvement
-    pub fn checked_add(&self, other: Self) -> Option<Self> {
+    #[total]
+    pub fn checked_add(&self, other: Self) -> Option<Self>
+        ensures { specs.SomeIf result (specs.BothFit types.types-BITS (specs.plus self.now other)) (specs.plus self.now other) }
+    {
         Some(Self {
             keys: self.keys.checked_add(other.keys)?,
             weapons: self.weapons.checked_add(other.weapons)?,
@@ -406,7 +457,10 @@ impl Currencies {
     
     /// Subtracts currencies. `None` if the result overflows integer bounds.
     #[inline] // -48.582% improvement
-    pub fn checked_sub(&self, other: Self) -> Option<Self> {
+    #[total]
+    pub fn checked_sub(&self, other: Self) -> Option<Self>
+        ensures { specs.SomeIf result (specs.BothFit types.types-BITS (specs.minus self.now other)) (specs.minus self.now other) }
+    {
         Some(Self {
             keys: self.keys.checked_sub(other.keys)?,
             weapons: self.weapons.checked_sub(other.weapons)?,
@@ -414,7 +468,7 @@ impl Currencies {
     }
 }
 
-impl PartialEq<FloatCurrencies> for Currencies {
+impl std::cmp::PartialEq<FloatCurrencies> for Currencies {
     /// Comparison with [`FloatCurrencies`] will fail if [`FloatCurrencies`] has a fractional key
     /// value, or a value that isn't a number or is out of bounds.
     /// 
@@ -447,33 +501,123 @@ impl Ord for Currencies {
     }
 }
 
-impl_op_ex!(+ |a: &Currencies, b: &Currencies| -> Currencies { 
-    Currencies {
-        keys: a.keys.saturating_add(b.keys),
-        weapons: a.weapons.saturating_add(b.weapons),
-    } 
-});
-
-impl_op_ex!(- |a: &Currencies, b: &Currencies| -> Currencies { 
-    Currencies {
-        keys: a.keys.saturating_sub(b.keys),
-        weapons: a.weapons.saturating_sub(b.weapons),
+impl Currencies {
+    /// What `+` does, in every form.
+    #[inline]
+    #[total]
+    fn saturating_add(self, other: Self) -> Self
+        ensures { result ≡ specs.both_saturated types.types-BITS (specs.plus self other) }
+    {
+        Self {
+            keys: self.keys.saturating_add(other.keys),
+            weapons: self.weapons.saturating_add(other.weapons),
+        }
     }
-});
-
-impl_op_ex!(* |currencies: &Currencies, num: Currency| -> Currencies {
-    Currencies {
-        keys: currencies.keys.saturating_mul(num),
-        weapons: currencies.weapons.saturating_mul(num),
+    
+    /// What `-` does, in every form.
+    #[inline]
+    #[total]
+    fn saturating_sub(self, other: Self) -> Self
+        ensures { result ≡ specs.both_saturated types.types-BITS (specs.minus self other) }
+    {
+        Self {
+            keys: self.keys.saturating_sub(other.keys),
+            weapons: self.weapons.saturating_sub(other.weapons),
+        }
     }
-});
-
-impl_op_ex!(/ |currencies: &Currencies, num: Currency| -> Currencies {
-    Currencies {
-        keys: currencies.keys.saturating_div(num),
-        weapons: currencies.weapons.saturating_div(num),
+    
+    /// What `*` does with a whole number, in every form.
+    #[inline]
+    #[total]
+    fn saturating_mul(self, num: Currency) -> Self
+        ensures { result ≡ specs.both_saturated types.types-BITS (specs.times self num) }
+    {
+        Self {
+            keys: self.keys.saturating_mul(num),
+            weapons: self.weapons.saturating_mul(num),
+        }
     }
-});
+    
+    /// What `/` does with a whole number, in every form. Like `/` on numbers, it panics if `num` is 0.
+    #[inline]
+    fn saturating_div(self, num: Currency) -> Self
+        ensures value { result ≡ specs.both_saturated types.types-BITS (specs.over self num) }
+        panics_only_if { num ≡ pos 0 }
+    {
+        Self {
+            keys: self.keys.saturating_div(num),
+            weapons: self.weapons.saturating_div(num),
+        }
+    }
+}
+
+/// Implements an operator and its assigning form on [`Currencies`], for the owned and borrowed forms
+/// of its operands. `op_ex::impl_op_ex!` does the same, but it can't say what the operator gives.
+/// 
+/// The trait's `gives` is the operator's contract: it relates the operands to the result. `$spec`
+/// names the exact result in `specs/`, which is then saturated.
+macro_rules! saturating_operator {
+    ($Trait:ident::$method:ident, $Assign:ident::$assign:ident, Currencies, $saturating:ident, $spec:path) => {
+        impl std::ops::$Trait<Currencies> for Currencies {
+            type Output = Currencies;
+            ghost gives = { λ a b result. result ≡ specs.both_saturated types.types-BITS ($spec a b) };
+            #[inline]
+            fn $method(self, other: Currencies) -> Currencies { self.$saturating(other) }
+        }
+        impl std::ops::$Trait<&Currencies> for Currencies {
+            type Output = Currencies;
+            ghost gives = { λ a b result. result ≡ specs.both_saturated types.types-BITS ($spec a b.now) };
+            #[inline]
+            fn $method(self, other: &Currencies) -> Currencies { self.$saturating(*other) }
+        }
+        impl std::ops::$Trait<Currencies> for &Currencies {
+            type Output = Currencies;
+            ghost gives = { λ a b result. result ≡ specs.both_saturated types.types-BITS ($spec a.now b) };
+            #[inline]
+            fn $method(self, other: Currencies) -> Currencies { (*self).$saturating(other) }
+        }
+        impl std::ops::$Trait<&Currencies> for &Currencies {
+            type Output = Currencies;
+            ghost gives = { λ a b result. result ≡ specs.both_saturated types.types-BITS ($spec a.now b.now) };
+            #[inline]
+            fn $method(self, other: &Currencies) -> Currencies { (*self).$saturating(*other) }
+        }
+        impl std::ops::$Assign<Currencies> for Currencies {
+            ghost gives = { λ a b after. after ≡ specs.both_saturated types.types-BITS ($spec a b) };
+            #[inline]
+            fn $assign(&mut self, other: Currencies) { *self = self.$saturating(other); }
+        }
+        impl std::ops::$Assign<&Currencies> for Currencies {
+            ghost gives = { λ a b after. after ≡ specs.both_saturated types.types-BITS ($spec a b.now) };
+            #[inline]
+            fn $assign(&mut self, other: &Currencies) { *self = self.$saturating(*other); }
+        }
+    };
+    ($Trait:ident::$method:ident, $Assign:ident::$assign:ident, Currency, $saturating:ident, $spec:path) => {
+        impl std::ops::$Trait<Currency> for Currencies {
+            type Output = Currencies;
+            ghost gives = { λ a num result. result ≡ specs.both_saturated types.types-BITS ($spec a num) };
+            #[inline]
+            fn $method(self, num: Currency) -> Currencies { self.$saturating(num) }
+        }
+        impl std::ops::$Trait<Currency> for &Currencies {
+            type Output = Currencies;
+            ghost gives = { λ a num result. result ≡ specs.both_saturated types.types-BITS ($spec a.now num) };
+            #[inline]
+            fn $method(self, num: Currency) -> Currencies { (*self).$saturating(num) }
+        }
+        impl std::ops::$Assign<Currency> for Currencies {
+            ghost gives = { λ a num after. after ≡ specs.both_saturated types.types-BITS ($spec a num) };
+            #[inline]
+            fn $assign(&mut self, num: Currency) { *self = self.$saturating(num); }
+        }
+    };
+}
+
+saturating_operator!(Add::add, AddAssign::add_assign, Currencies, saturating_add, specs::plus);
+saturating_operator!(Sub::sub, SubAssign::sub_assign, Currencies, saturating_sub, specs::minus);
+saturating_operator!(Mul::mul, MulAssign::mul_assign, Currency, saturating_mul, specs::times);
+saturating_operator!(Div::div, DivAssign::div_assign, Currency, saturating_div, specs::over);
 
 impl_op_ex!(* |currencies: &Currencies, num: f32| -> Currencies {
     Currencies { 
@@ -487,26 +631,6 @@ impl_op_ex!(/ |currencies: &Currencies, num: f32| -> Currencies {
         keys: (currencies.keys as f32 / num).round() as Currency,
         weapons: (currencies.weapons as f32 / num).round() as Currency,
     }
-});
-
-impl_op_ex!(+= |a: &mut Currencies, b: &Currencies| { 
-    a.keys = a.keys.saturating_add(b.keys);
-    a.weapons = a.weapons.saturating_add(b.weapons);
-});
-
-impl_op_ex!(-= |a: &mut Currencies, b: &Currencies| { 
-    a.keys = a.keys.saturating_sub(b.keys);
-    a.weapons = a.weapons.saturating_sub(b.weapons);
-});
-
-impl_op_ex!(*= |currencies: &mut Currencies, num: Currency| {
-    currencies.keys = currencies.keys.saturating_mul(num);
-    currencies.weapons = currencies.weapons.saturating_mul(num);
-});
-
-impl_op_ex!(/= |currencies: &mut Currencies, num: Currency| {
-    currencies.keys = currencies.keys.saturating_div(num);
-    currencies.weapons = currencies.weapons.saturating_div(num);
 });
 
 impl_op_ex!(*= |currencies: &mut Currencies, num: f32| {
@@ -1486,6 +1610,15 @@ mod tests {
         let currencies = Currencies { keys: 0, weapons: 18_000_019 };
         
         assert_eq!(currencies.to_string().parse::<Currencies>(), Ok(currencies));
+    }
+    
+    #[test]
+    fn regression_a_total_that_fits_is_exact() {
+        // The keys alone are worth 2^63, one more than fits.
+        let currencies = Currencies { keys: 1 << 62, weapons: -1 };
+        
+        assert_eq!(currencies.to_weapons(2), Currency::MAX);
+        assert_eq!(currencies.checked_to_weapons(2), Some(Currency::MAX));
     }
     
     #[test]

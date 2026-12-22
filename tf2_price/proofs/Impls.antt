@@ -1,0 +1,41 @@
+use Rattle.core.specs.Lemmas.Traits.Cmp as laws
+use Rattle.core.specs.Lemmas.Traits.PartialCmp as partial_laws
+use Rattle.core.specs.Traits.Cmp as cmp
+use Rattle.tf2_price.crate.impls as impls
+from Rattle.tf2_price.types use currencies-Currencies as Currencies
+from RattleIntegers.Proofs.Integer use integers
+from std.Bool use Bool, true, ◌&&◌
+from std.Option use some
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+-- The derived `==`.
+abbrev pub same : Currencies → Currencies → Bool
+same x y = cmp.is_eq (cmp.int_cmp x.keys y.keys) && (cmp.is_eq (cmp.int_cmp x.weapons y.weapons) && true)
+
+pub currencies-impl-Ord-for-Currencies-total : cmp.IsTotalOrder impls.currencies-impl-Ord-for-Currencies-cmp
+currencies-impl-Ord-for-Currencies-total =
+    laws.then_total
+      (laws.total_on (λ (it : Currencies). it.keys) laws.int_total)
+      (laws.total_on (λ (it : Currencies). it.weapons) laws.int_total)
+
+pub currencies-impl-Ord-for-Currencies-matches_partial_cmp :
+    (x y : Currencies)
+    → impls.currencies-impl-PartialOrd-for-Currencies-partial_cmp x y ≡ some (impls.currencies-impl-Ord-for-Currencies-cmp x y)
+currencies-impl-Ord-for-Currencies-matches_partial_cmp _ _ = refl
+
+pub currencies-impl-Ord-for-Currencies-matches_eq :
+    (x y : Currencies)
+    → same x y ≡ cmp.is_eq (impls.currencies-impl-Ord-for-Currencies-cmp x y)
+currencies-impl-Ord-for-Currencies-matches_eq x y = grind integers
+
+pub currencies-impl-PartialOrd-for-Currencies-laws :
+    cmp.IsPartialOrder same impls.currencies-impl-PartialOrd-for-Currencies-partial_cmp
+currencies-impl-PartialOrd-for-Currencies-laws =
+    let order = partial_laws.of_total currencies-impl-Ord-for-Currencies-total in
+    let agrees = currencies-impl-Ord-for-Currencies-matches_eq in
+    record {
+      antisymm = order.antisymm;
+      trans = order.trans;
+      matches_eq = agrees;
+      congr = λ x y z equal. order.congr x y z (sym (agrees x y) ∙ equal);
+    }
