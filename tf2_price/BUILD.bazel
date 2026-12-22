@@ -1,0 +1,17 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+package(default_visibility = ["//visibility:public"])
+
+rattle_library(
+    name = "tf2_price",
+    deps = [
+        "@rattle_extras//op_ex",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "tf2_price_test",
+    size = "small",
+    crate = ":tf2_price",
+)

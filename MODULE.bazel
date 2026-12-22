@@ -1,0 +1,18 @@
+"""Rattle ports of Julia Rose's Team Fortress 2 crates."""
+
+module(name = "rattle_tf2")
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    # The `rattle` folder inside a checkout of https://github.com/anthropics/rattle.
+    path = "../rattle/rattle",
+)
+
+# `op_ex`, `repr_enum` and `digest` come from here.
+bazel_dep(name = "rattle_extras")
+local_path_override(
+    module_name = "rattle_extras",
+    # A checkout of https://github.com/joekiller/rattle-extras.
+    path = "../rattle-extras",
+)

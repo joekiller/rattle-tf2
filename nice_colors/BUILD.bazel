@@ -1,0 +1,16 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+package(default_visibility = ["//visibility:public"])
+
+rattle_library(
+    name = "nice_colors",
+    deps = [
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "nice_colors_test",
+    size = "small",
+    crate = ":nice_colors",
+)

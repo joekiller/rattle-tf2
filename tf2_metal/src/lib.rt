@@ -1,0 +1,59 @@
+//! Keys, refined and weapons as whole numbers, proved correct.
+//!
+//! Every amount is a count of weapons, the smallest unit: 2 weapons make a scrap, and 18 make a
+//! refined. This is the arithmetic of `tf2_price`'s `Currencies`, and `specs/Lib.antt` says what each
+//! function returns. A contract below holds for every `i64`, so no overflow is left out.
+
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from RattleIntegers.Integer use magnitude };
+
+/// Splits a value into whole keys and the weapons left over. No number of keys is worth anything at a
+/// key price of 0, so then the whole value stays in weapons.
+pub fn from_weapons(weapons: i64, key_price: i64) -> (i64, i64)
+    requires { pos 0 ≤ℤ key_price }
+    // Nothing is lost or gained.
+    ensures value { result.0 *ℤ key_price +ℤ result.1 ≡ weapons }
+    // What is left over is worth less than one key.
+    ensures rest { pos 0 <ℤ key_price → magnitude result.1 < magnitude key_price }
+{
+    // The original divided here, which panics.
+    if key_price == 0 {
+        return (0, weapons);
+    }
+    // Both drop toward zero, so a debt splits into negative keys and negative weapons.
+    (weapons / key_price, weapons % key_price)
+}
+
+/// Rounds to the nearest whole refined. A half goes away from zero, for a debt as for a credit.
+pub fn round_to_refined(weapons: i64) -> i64
+    ensures { result ≡ specs.nearest weapons }
+{
+    // Go half a refined away from zero, then drop the remainder, which comes back toward zero.
+    // The first step can saturate at the ends of `i64`. The result is still the nearest: the last
+    // whole refined is 7 weapons below the greatest `i64`, and 8 above the least.
+    let far = if weapons < 0 { weapons.saturating_sub(9) } else { weapons.saturating_add(9) };
+    far - far % 18
+}
+
+// The contracts already say all of this. These show what they mean in numbers.
+
+#[test]
+fn a_debt_splits_like_a_credit()
+    panics_only_if { ⊤ }
+{
+    assert!(from_weapons(1500, 900) == (1, 600));
+    assert!(from_weapons(-1500, 900) == (-1, -600));
+    assert!(from_weapons(5, 0) == (0, 5));
+}
+
+#[test]
+fn a_half_goes_away_from_zero()
+    panics_only_if { ⊤ }
+{
+    assert!(round_to_refined(8) == 0 && round_to_refined(9) == 18);
+    assert!(round_to_refined(-8) == 0 && round_to_refined(-9) == -18);
+    assert!(round_to_refined(i64::MAX) == i64::MAX - 7);
+    assert!(round_to_refined(i64::MIN) == i64::MIN + 8);
+}

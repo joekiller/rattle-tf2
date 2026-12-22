@@ -1,0 +1,17 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+package(default_visibility = ["//visibility:public"])
+
+rattle_library(
+    name = "steam_machine_id",
+    deps = [
+        "@rattle_extras//digest",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "steam_machine_id_test",
+    size = "small",
+    crate = ":steam_machine_id",
+)

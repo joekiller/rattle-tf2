@@ -1,0 +1,731 @@
+//! Set for holding up to 3 strange parts.
+
+use crate::{
+    Attributes,
+    AttributeSet,
+    ItemAttribute,
+    StrangePart,
+};
+use crate::error::InsertError;
+use std::fmt;
+use std::cmp::Ordering;
+use std::hash::{Hash, Hasher};
+use std::ops::{BitAnd, Sub};
+
+const STRANGE_PART_COUNT: usize = 3;
+
+/// Contains up to 3 strange parts. Although the underlying data structure is an array, this
+/// structure behaves like a set. Most methods mimic those of
+/// [`HashSet`](std::collections::HashSet), with a few differences.
+/// 
+/// This struct solves the following problems:
+/// - An item can only hold up to 3 strange parts.
+/// - An item cannot have duplicate strange parts.
+/// - Comparing strange parts for equality is order-agnostic.
+/// - Hashing is order-agnostic.
+/// - The type is `Copy`, allowing for cheap and easy duplication.
+/// 
+/// Most methods are implemented under the [`AttributeSet`] trait, make sure to import it to make
+/// use of them.
+/// 
+/// # Examples
+/// ```
+/// use tf2_enum::{StrangePartSet, StrangePart, AttributeSet};
+/// 
+/// // Create a set for strange parts with two strange parts.
+/// let mut strange_parts = StrangePartSet::double(
+///     StrangePart::CriticalKills,
+///     StrangePart::DamageDealt,
+/// );
+/// 
+/// // Check that strange parts contains Damage Dealt.
+/// assert!(strange_parts.contains(&StrangePart::DamageDealt));
+/// assert_eq!(strange_parts.len(), 2);
+/// 
+/// // Add a strange part.
+/// strange_parts.insert(StrangePart::EngineersKilled);
+/// 
+/// assert_eq!(strange_parts.len(), 3);
+/// 
+/// // If a strange part is added when strange parts are full, the insert will fail.
+/// assert!(!strange_parts.insert(StrangePart::MedicsKilled));
+/// assert!(!strange_parts.contains(&StrangePart::MedicsKilled));
+/// 
+/// // Iterate over strange parts.
+/// for strange_part in strange_parts {
+///     println!("{}", strange_part.strange_part_name());
+/// }
+/// ```
+#[derive(Default, Clone, Copy, Eq)]
+pub struct StrangePartSet {
+    inner: [Option<StrangePart>; STRANGE_PART_COUNT],
+}
+
+impl StrangePartSet {
+    /// Creates a set for strange parts.
+    /// 
+    /// # Examples
+    /// ```
+    /// use tf2_enum::StrangePartSet;
+    /// 
+    /// let strange_parts = StrangePartSet::new();
+    /// ```
+    pub fn new() -> Self {
+        Self::default()
+    }
+    
+    /// Creates a set for strange parts with one strange part.
+    /// 
+    /// # Examples
+    /// ```
+    /// use tf2_enum::{StrangePartSet, StrangePart, AttributeSet};
+    /// 
+    /// let strange_parts = StrangePartSet::single(
+    ///     StrangePart::DamageDealt,
+    /// );
+    /// 
+    /// assert_eq!(strange_parts.len(), 1);
+    /// ```
+    pub fn single(strange_part: StrangePart) -> Self {
+        Self::from([
+            Some(strange_part),
+            None,
+            None,
+        ])
+    }
+    
+    /// Creates a set for strange parts with two strange parts.
+    /// 
+    /// If the same strange part is added multiple times, only one will be kept.
+    /// 
+    /// # Examples
+    /// ```
+    /// use tf2_enum::{StrangePartSet, StrangePart, AttributeSet};
+    /// 
+    /// let strange_parts = StrangePartSet::double(
+    ///     StrangePart::DamageDealt,
+    ///     StrangePart::CriticalKills,
+    /// );
+    /// 
+    /// assert_eq!(strange_parts.len(), 2);
+    /// ```
+    pub fn double(
+        strange_part1: StrangePart,
+        strange_part2: StrangePart,
+    ) -> Self {
+        Self::from([
+            Some(strange_part1),
+            Some(strange_part2),
+            None,
+        ])
+    }
+    
+    /// Creates a set for strange parts with two strange parts.
+    /// 
+    /// If the same strange part is added multiple times, only one will be kept.
+    /// 
+    /// # Examples
+    /// ```
+    /// use tf2_enum::{StrangePartSet, StrangePart, AttributeSet};
+    /// 
+    /// let strange_parts = StrangePartSet::triple(
+    ///     StrangePart::DamageDealt,
+    ///     StrangePart::CriticalKills,
+    ///     StrangePart::EngineersKilled,
+    /// );
+    /// 
+    /// assert_eq!(strange_parts.len(), 3);
+    /// ```
+    pub fn triple(
+        strange_part1: StrangePart,
+        strange_part2: StrangePart,
+        strange_part3: StrangePart,
+    ) -> Self {
+        Self::from([
+            Some(strange_part1),
+            Some(strange_part2),
+            Some(strange_part3),
+        ])
+    }
+}
+
+impl AttributeSet for StrangePartSet {
+    /// Max number of items.
+    const MAX_COUNT: usize = STRANGE_PART_COUNT;
+    /// An empty [`StrangePartSet`].
+    const NONE: Self = Self {
+        inner: [None, None, None],
+    };
+    /// The item type.
+    type Item = StrangePart;
+    
+    /// Clears the set, removing all strange parts.
+    /// 
+    /// # Examples
+    /// ```
+    /// use tf2_enum::{StrangePartSet, StrangePart, AttributeSet};
+    /// 
+    /// let mut strange_parts = StrangePartSet::double(
+    ///     StrangePart::CriticalKills,
+    ///     StrangePart::DamageDealt,
+    /// );
+    /// 
+    /// strange_parts.clear();
+    /// 
+    /// assert_eq!(strange_parts.len(), 0);
+    /// ```
+    fn clear(&mut self) {
+        self.inner = [None, None, None];
+    }
+    
+    /// Adds a strange part to the first available slot. If no slots are available, the new strange 
+    /// part will be ignored.
+    /// 
+    /// Returns `false` if:
+    /// - The strange part is already in the set.
+    /// - The set is full.
+    /// 
+    /// # Examples
+    /// ```
+    /// use tf2_enum::{StrangePartSet, StrangePart, AttributeSet};
+    /// 
+    /// let mut strange_parts = StrangePartSet::double(
+    ///     StrangePart::CriticalKills,
+    ///     StrangePart::DamageDealt,
+    /// );
+    /// 
+    /// assert_eq!(strange_parts.len(), 2);
+    /// 
+    /// strange_parts.insert(StrangePart::EngineersKilled);
+    /// 
+    /// assert_eq!(strange_parts.len(), 3);
+    /// 
+    /// // Strange parts are full.
+    /// assert!(!strange_parts.insert(StrangePart::MedicsKilled));
+    /// ```
+    fn insert(&mut self, strange_part: StrangePart) -> bool {
+        self.try_insert(strange_part).is_ok()
+    }
+    
+    fn try_insert(&mut self, strange_part: StrangePart) -> Result<(), InsertError> {
+        if self.contains(&strange_part) {
+            return Err(InsertError::Duplicate);
+        }
+        
+        if let Some(slot) = self.inner.iter_mut().find(|slot| slot.is_none()) {
+            *slot = Some(strange_part);
+            return Ok(());
+        }
+        
+        // full set, insertion failed
+        Err(InsertError::Full)
+    }
+    
+    fn insert_or_replace_last(&mut self, strange_part: StrangePart) -> bool {
+        if self.contains(&strange_part) {
+            return false;
+        }
+        
+        if let Some(slot) = self.inner.iter_mut().find(|slot| slot.is_none()) {
+            *slot = Some(strange_part);
+            return true;
+        }
+        
+        // replace the last item
+        self.inner[Self::MAX_COUNT - 1] = Some(strange_part);
+        true
+    }
+    
+    /// Removes a strange part.
+    /// 
+    /// # Examples
+    /// ```
+    /// use tf2_enum::{StrangePartSet, StrangePart, AttributeSet};
+    /// 
+    /// let mut strange_parts = StrangePartSet::single(StrangePart::CriticalKills);
+    /// 
+    /// assert!(strange_parts.remove(&StrangePart::CriticalKills));
+    /// assert!(!strange_parts.contains(&StrangePart::CriticalKills));
+    /// ```
+    fn remove(&mut self, strange_part: &StrangePart) -> bool {
+        for s in self.inner.iter_mut() {
+            if *s == Some(*strange_part) {
+                *s = None;
+                return true;
+            }
+        }
+        
+        false
+    }
+    
+    /// Removes and returns the strange part in the set, if any, that is equal to the given one.
+    fn take(&mut self, strange_part: &StrangePart) -> Option<StrangePart> {
+        for s in self.inner.iter_mut() {
+            if *s == Some(*strange_part) {
+                *s = None;
+                return Some(*strange_part);
+            }
+        }
+        
+        None
+    }
+    
+    /// Replaces a strange part in the set with a new strange part. `false` if the strange part was
+    /// not present.
+    /// Also `false` if another slot already holds the new strange part.
+    fn replace(&mut self, strange_part: &StrangePart, new_strange_part: StrangePart) -> bool {
+        // Without this check the set would hold the new strange part twice.
+        if *strange_part != new_strange_part && self.contains(&new_strange_part) {
+            return false;
+        }
+        
+        for s in self.inner.iter_mut() {
+            if *s == Some(*strange_part) {
+                *s = Some(new_strange_part);
+                return true;
+            }
+        }
+        
+        false
+    }
+    
+    /// Converts each element to an [`ItemAttribute`]. This doesn't include attributes for the
+    /// score counters, only the score types.
+    fn iter_attributes(&self) -> impl Iterator<Item = ItemAttribute> {
+        self
+            .into_iter()
+            .zip(StrangePart::DEFINDEX.iter())
+            .map(|(part, defindex)| ItemAttribute {
+                defindex: *defindex,
+                value: part.attribute_value(),
+                float_value: part.attribute_float_value(),
+            })
+    }
+    
+    /// Returns the inner storage as a slice.
+    fn as_slice(&self) -> &[Option<StrangePart>] {
+        &self.inner
+    }
+    
+    /// Returns the inner storage as a mutable slice.
+    fn as_mut_slice(&mut self) -> &mut [Option<StrangePart>] {
+        &mut self.inner
+    }
+}
+
+// Only Sub is implemented because Add wouldn't make much sense with strange parts being limited 
+// to 3.
+impl Sub for StrangePartSet {
+    type Output = Self;
+    
+    fn sub(self, other: Self) -> Self::Output {
+        self.difference(&other)
+    }
+}
+
+impl Sub for &StrangePartSet {
+    type Output = StrangePartSet;
+    
+    fn sub(self, other: &StrangePartSet) -> Self::Output {
+        self.difference(other)
+    }
+}
+
+impl BitAnd for StrangePartSet {
+    type Output = Self;
+    
+    fn bitand(self, other: Self) -> Self::Output {
+        self.intersection(&other)
+    }
+}
+
+impl BitAnd for &StrangePartSet {
+    type Output = StrangePartSet;
+    
+    fn bitand(self, other: &StrangePartSet) -> Self::Output {
+        self.intersection(other)
+    }
+}
+
+impl PartialEq<Self> for StrangePartSet {
+    fn eq(&self, other: &Self) -> bool {
+        let mut a = self.inner;
+        let mut b = other.inner;
+        
+        a.sort_unstable();
+        b.sort_unstable();
+        
+        a == b
+    }
+}
+
+impl Ord for StrangePartSet {
+    /// Ignores the order of the slots, as `==` does. A derived order would tell two equal sets
+    /// apart, and then a `BTreeMap` or a sort could hold both.
+    fn cmp(&self, other: &Self) -> Ordering {
+        let mut a = self.inner;
+        let mut b = other.inner;
+        
+        a.sort_unstable();
+        b.sort_unstable();
+        
+        a.cmp(&b)
+    }
+}
+
+impl PartialOrd for StrangePartSet {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Hash for StrangePartSet {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        let mut values = self.inner;
+        
+        values.sort_unstable();
+        
+        for value in values {
+            value.hash(state);
+        }
+    }
+}
+
+impl From<[Option<StrangePart>; STRANGE_PART_COUNT]> for StrangePartSet {
+    fn from(inner: [Option<StrangePart>; STRANGE_PART_COUNT]) -> Self {
+        let mut inner = inner;
+        
+        // remove duplicates
+        for i in 0..STRANGE_PART_COUNT {
+            if let Some(val_i) = inner[i] {
+                // check elements after i for duplicates
+                for j in (i + 1)..STRANGE_PART_COUNT {
+                    if inner[j] == Some(val_i) {
+                        // later occurrence exists, remove current
+                        inner[i] = None;
+                        break;
+                    }
+                }
+            }
+        }
+        
+        Self {
+            inner,
+        }
+    }
+}
+
+impl From<StrangePartSet> for Vec<StrangePart>{
+    fn from(spell_set: StrangePartSet) -> Self {
+        spell_set.into_iter().collect()
+    }
+}
+
+impl From<&StrangePartSet> for Vec<StrangePart> {
+    fn from(spell_set: &StrangePartSet) -> Self {
+        (*spell_set).into()
+    }
+}
+
+impl FromIterator<StrangePart> for StrangePartSet {
+    fn from_iter<I: IntoIterator<Item = StrangePart>>(iter: I) -> Self {
+        let mut strange_parts = Self::new();
+        
+        for strange_part in iter {
+            strange_parts.insert(strange_part);
+        }
+        
+        strange_parts
+    }
+}
+
+impl<'a> FromIterator<&'a StrangePart> for StrangePartSet {
+    fn from_iter<I: IntoIterator<Item = &'a StrangePart>>(iter: I) -> Self {
+        let mut strange_part_set = Self::new();
+        
+        for strange_part in iter {
+            strange_part_set.insert(*strange_part);
+        }
+        
+        strange_part_set
+    }
+}
+
+impl FromIterator<Option<StrangePart>> for StrangePartSet {
+    fn from_iter<I: IntoIterator<Item = Option<StrangePart>>>(iter: I) -> Self {
+        let mut set = Self::new();
+        
+        for val in iter.into_iter().flatten() {
+            set.insert(val);
+        }
+        
+        set
+    }
+}
+
+impl<'a> FromIterator<Option<&'a StrangePart>> for StrangePartSet {
+    fn from_iter<I: IntoIterator<Item = Option<&'a StrangePart>>>(iter: I) -> Self {
+        let mut set = Self::new();
+        
+        for val in iter.into_iter().flatten() {
+            set.insert(*val);
+        }
+        
+        set
+    }
+}
+
+impl IntoIterator for StrangePartSet {
+    type Item = StrangePart;
+    type IntoIter = StrangePartSetIterator;
+    
+    fn into_iter(self) -> Self::IntoIter {
+        StrangePartSetIterator {
+            inner: self.inner.into_iter(),
+        }
+    }
+}
+
+impl IntoIterator for &StrangePartSet {
+    type Item = StrangePart;
+    type IntoIter = StrangePartSetIterator;
+    
+    fn into_iter(self) -> Self::IntoIter {
+        (*self).into_iter()
+    }
+}
+
+/// Iterator for strange parts.
+#[derive(Debug, Clone)]
+pub struct StrangePartSetIterator {
+    inner: std::array::IntoIter<Option<StrangePart>, STRANGE_PART_COUNT>,
+}
+
+impl Iterator for StrangePartSetIterator {
+    type Item = StrangePart;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let iter = self.inner.by_ref();
+        
+        for opt in iter {
+            if opt.is_some() {
+                return opt;
+            }
+        }
+        
+        None
+    }
+}
+
+impl fmt::Display for StrangePartSet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut iter = self.into_iter();
+        
+        if let Some(first) = iter.next() {
+            write!(f, "{first}")?;
+            
+            for s in iter {
+                write!(f, ", {s}")?;
+            }
+        }
+        
+        Ok(())
+    }
+}
+
+impl fmt::Debug for StrangePartSet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("{")?;
+        let mut first = true;
+        for part in self {
+            if !first {
+                f.write_str(", ")?;
+            }
+            write!(f, "{:?}", part as u32)?;
+            first = false;
+        }
+        f.write_str("}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::traits::Attributes;
+    
+    #[test]
+    fn iterates_strange_parts() {
+        let strange_parts = StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            Some(StrangePart::KillsWhileExplosiveJumping),
+            Some(StrangePart::CriticalKills),
+        ]);
+        let mut iter = strange_parts.into_iter();
+        
+        assert_eq!(iter.next(), Some(StrangePart::TauntKills));
+        assert_eq!(iter.next(), Some(StrangePart::KillsWhileExplosiveJumping));
+        assert_eq!(iter.next(), Some(StrangePart::CriticalKills));
+        assert_eq!(iter.next(), None);
+        
+        let mut count = 0;
+        
+        for _strange_part in &strange_parts {
+            count += 1;
+        }
+        
+        assert_eq!(count, 3);
+    }
+    
+    #[test]
+    fn mutates_strange_parts() {
+        let mut strange_parts = StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            Some(StrangePart::KillsWhileExplosiveJumping),
+            Some(StrangePart::CriticalKills),
+        ]);
+        
+        assert_eq!(strange_parts.len(), 3);
+        assert!(strange_parts.contains(&StrangePart::CriticalKills));
+        
+        strange_parts.remove(&StrangePart::CriticalKills);
+        
+        assert!(!strange_parts.contains(&StrangePart::CriticalKills));
+        assert_eq!(strange_parts.len(), 2);
+        
+        strange_parts.insert(StrangePart::DamageDealt);
+        
+        assert!(strange_parts.contains(&StrangePart::DamageDealt));
+        assert_eq!(strange_parts.len(), 3);
+    }
+    
+    #[test]
+    fn strange_parts_no_duplicates() {
+        assert_eq!(StrangePartSet::from([
+            Some(StrangePart::CriticalKills),
+            Some(StrangePart::CriticalKills),
+            Some(StrangePart::CriticalKills),
+        ]), StrangePartSet::from([
+            Some(StrangePart::CriticalKills),
+            None,
+            None,
+        ]));
+    }
+    
+    #[test]
+    fn is_empty() {
+        assert!(StrangePartSet::from([
+            None,
+            None,
+            None,
+        ]).is_empty());
+    }
+    
+    #[test]
+    fn iter_zip() {
+        let strange_parts = StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            Some(StrangePart::KillsWhileExplosiveJumping),
+            Some(StrangePart::CriticalKills),
+        ]);
+        let with_attribute_defindex = strange_parts.into_iter()
+            .zip(StrangePart::DEFINDEX.to_owned())
+            .collect::<Vec<_>>();
+        
+        assert_eq!(with_attribute_defindex, vec![
+            (StrangePart::TauntKills, 380),
+            (StrangePart::KillsWhileExplosiveJumping, 382),
+            (StrangePart::CriticalKills, 384),
+        ]);
+    }
+    
+    #[test]
+    fn gets_first_and_last() {
+        let strange_parts = StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            Some(StrangePart::KillsWhileExplosiveJumping),
+            Some(StrangePart::CriticalKills),
+        ]);
+
+        assert_eq!(strange_parts.first(), Some(&StrangePart::TauntKills));
+        assert_eq!(strange_parts.last(), Some(&StrangePart::CriticalKills));
+    }
+    
+    #[test]
+    fn stringify() {
+        let strange_parts = StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            Some(StrangePart::KillsWhileExplosiveJumping),
+            Some(StrangePart::CriticalKills),
+        ]);
+        
+        assert_eq!(strange_parts.to_string(), "Taunt Kills, Kills While Explosive-Jumping, Critical Kills");
+    }
+    
+    #[test]
+    fn retains() {
+        let mut strange_parts = StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            Some(StrangePart::KillsWhileExplosiveJumping),
+            Some(StrangePart::Assists),
+        ]);
+        
+        strange_parts.retain(|part| part.is_cosmetic_part());
+        
+        assert_eq!(strange_parts.first(), Some(&StrangePart::Assists));
+    }
+    
+    #[test]
+    fn bit_and() {
+        let set1 = StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            Some(StrangePart::KillsWhileExplosiveJumping),
+            Some(StrangePart::CriticalKills),
+        ]);
+        let set2 = StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            Some(StrangePart::DamageDealt),
+            None,
+        ]);
+        let intersection = set1 & set2;
+        assert_eq!(intersection, StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            None,
+            None,
+        ]));
+    }
+    
+    #[test]
+    fn iterate_borrowed() {
+        let strange_parts = StrangePartSet::from([
+            Some(StrangePart::TauntKills),
+            Some(StrangePart::KillsWhileExplosiveJumping),
+            Some(StrangePart::CriticalKills),
+        ]);
+        
+        for strange_part in &strange_parts {
+            assert!(strange_parts.contains(&strange_part));
+        }
+    }
+    
+    // The tests below are new in the port. Each fails on tf2-enum 0.14.0.
+    
+    #[test]
+    fn regression_replace_makes_no_duplicate() {
+        let parts = StrangePartSet::double(StrangePart::CriticalKills, StrangePart::DamageDealt);
+        let mut replaced = parts;
+        
+        assert!(!replaced.replace(&StrangePart::CriticalKills, StrangePart::DamageDealt));
+        assert_eq!(replaced, parts);
+        assert!(replaced.replace(&StrangePart::CriticalKills, StrangePart::MedicsKilled));
+        assert_eq!(replaced, StrangePartSet::double(StrangePart::MedicsKilled, StrangePart::DamageDealt));
+    }
+    
+    #[test]
+    fn regression_order_agrees_with_equality() {
+        let a = StrangePartSet::double(StrangePart::CriticalKills, StrangePart::DamageDealt);
+        let b = StrangePartSet::double(StrangePart::DamageDealt, StrangePart::CriticalKills);
+        
+        assert_eq!(a, b);
+        assert_eq!(a.cmp(&b), Ordering::Equal);
+    }
+}

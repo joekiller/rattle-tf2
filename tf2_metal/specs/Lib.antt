@@ -1,0 +1,11 @@
+-- What rounding to a refined means.
+
+from RattleIntegers.Integer use ltb_ℤ, pos, ℤ, ◌%ℤ◌, ◌+ℤ◌, ◌-ℤ◌
+from std.Bool use cond
+
+-- Without the weapons that don't make a whole refined.
+abbrev pub toward_zero : ℤ → ℤ
+toward_zero n = n -ℤ n %ℤ pos 18
+
+abbrev pub nearest : ℤ → ℤ
+nearest n = cond (ltb_ℤ n (pos 0)) (toward_zero (n -ℤ pos 9)) (toward_zero (n +ℤ pos 9))
