@@ -1,9 +1,11 @@
 #!/bin/bash
-# Builds the six ports, and the crates of rattle-extras under them, and runs their unit and doc tests with stable rustc,
+# Builds the six ports and tf2_schema, and the crates of rattle-extras under them, and runs their unit and doc tests with stable rustc,
 # without Cargo or any crate from outside. This says nothing about Rattle, nor about contracts, which Rust can't read.
+# With the game's folder `tf`, as in `./check.sh ~/tf`, it also compares the tables of tf2_enum with the game's files.
 set -euo pipefail
 ports=$(cd "$(dirname "$0")" && pwd)
 extras=$(cd "$ports/../rattle-extras" && pwd)
+game=${1:+$(cd "$1" && pwd)}
 cd "$(mktemp -d)"
 
 # rust FOLDER CRATE: prints the crate's root as stable Rust reads it. A crate with contracts is copied without them first: each
@@ -39,9 +41,17 @@ check() {
 check "$extras" op_ex
 check "$extras" repr_enum
 check "$extras" digest
+check "$extras" keyvalues
 check "$ports" nice_colors
 check "$ports" tf2_price op_ex
 check "$ports" tf2_enum repr_enum
 check "$ports" tf2_sku repr_enum tf2_enum
 check "$ports" steam_totp digest
 check "$ports" steam_machine_id digest
+check "$ports" tf2_schema keyvalues
+
+if [ -n "$game" ]; then
+  echo "== check_game"
+  rustc -O --edition 2024 -L . "$ports/check_game.rs" --extern keyvalues --extern tf2_schema --extern tf2_enum
+  ./check_game "$game"
+fi

@@ -18,6 +18,10 @@ The tests left out need `serde_json`, but for one of `nice_colors`, whose functi
 `tf2_metal` isn't a port. It splits a value into keys and weapons, and rounds it to a refined. `tf2_price` does the same sums in
 code of its own.
 
+`tf2_schema` isn't a port either. It reads the game's own `items_game.txt` and text files as types: items with their prefabs worked
+out, effects, attributes, strange scores and their ranks. It builds on `keyvalues` from rattle-extras. None of the game's data is in this
+repository.
+
 ## What is checked
 
 | Crate | Never undefined behavior | Right answers |
@@ -25,6 +29,7 @@ code of its own.
 | `tf2_price` | Proved | Proved for the arithmetic, the texts and the conversions of decimals, as listed below. The rest is tested. |
 | `tf2_metal` | Proved | Proved |
 | `tf2_sku` | Proved | Proved for reading and writing item codes, as listed below. The rest is tested. |
+| `tf2_schema` | Proved | Proved, as listed below |
 | `tf2_enum` | Proved | Proved for the tables, the sets, colors and most attribute values, as listed below. The rest is tested. |
 | `steam_totp` | Proved | Proved, apart from the call that asks the system for the time, as listed below |
 | `steam_machine_id` | Proved | Proved, apart from `random`, as listed below |
@@ -140,6 +145,40 @@ What no contract covers, so that only tests back it:
 - The sets' `iter`, `iter_mut`, `retain`, `extend` and `collect`, and how a set is written.
 - The attribute definitions, `ItemAttribute`, and how an `AttributeValue` is written.
 
+### What is proved of `tf2_schema`
+
+`specs/` says what each function gives, in terms of the keys that `keyvalues::parse` read, whose own contract says what those are for any
+text. The contracts hold for every file, also for one that makes no sense.
+
+- **Items:** `Schema::read`, `defindexes` and `item`. An item lies on the prefabs that it names, and those on theirs. `specs/Merging.antt`
+  says how blocks lie on each other: a text replaces the text below, a block goes on top of the block below, key by key, and `a` to `z` match
+  `A` to `Z`.
+- **The item's own keys win:** `lemmas/Layers.antt` proves it of that definition. What an item or a prefab says itself stands,
+  whatever the prefabs say, and any other key is as the prefabs have it.
+- **Circles:** an item is refused just if a prefab that it leads to leads back to itself, as `lemmas/Circles.antt` proves. So a file never
+  makes this run forever.
+- **Reading an item:** `get`, `text`, `inside` and `names` of `Merged`, and `can`, `attribute` and `number` of `Item`.
+- **The other sections:** `effects`, `attributes`, `score_types`, `levels`, `values`, `string_lookup` and `section`.
+- **Names:** `Texts::get` and `named` find the text that a name such as `#TF_Weapon_Bat` stands for, `effect` the name of an effect, and
+  `war_paints` the war paints by number.
+  `utf8` turns the text files' UTF-16 into UTF-8, for every file.
+- **Comparing tables:** `differences` gives just the rows that only one of two tables has, and nothing if they have the same rows.
+- **No panics:** none of these panics or runs forever, for any file.
+
+What no contract says:
+
+- That the game reads the file this way. The rules are those of Valve's public Source SDK, where `econ_item_schema.cpp` works prefabs out. They
+  were compared with a second reader, written in Python: for all 11,615 items of build 11191711 the two agree on all 463,697 texts.
+- How long an item takes. Prefabs that name two others, which name two others, and so on, double the work at each step. The real file goes
+  a few steps deep, and all of its items take 30 milliseconds.
+
+It differs from the game in two things. The game never comes back from prefabs in a circle, and this gives an error. The game takes `0.5` or
+`-1` for a yes or no as C++'s `atoi` does, and this takes whole numbers alone. The real file has only `0` and `1`.
+
+`check_game.rs` compares the tables of `tf2_enum` with the files. With build 11191711, qualities, rarities, grades, spells, sheens,
+killstreakers, the kinds of score with their ranks, strange parts and paints are all the same. One thing differs: the Revolver is a
+secondary weapon in the game, and `StockWeapon::item_slot` says primary, as the original does.
+
 ### What is proved of `steam_totp`
 
 `specs/Lib.antt` says what a login code, a confirmation key and a device ID are. It builds on the contracts of `digest`, which say that
@@ -221,7 +260,8 @@ from 2 to 255 is out of 255.
 
 Some things lie outside of the code, so no proof about the code can show them:
 
-- **The game's data:** that the names, numbers and colors are the ones that the game uses. The proofs show that the tables fit together.
+- **The game's data:** that the names, numbers and colors are the ones that the game uses. The proofs show that the tables fit together, and
+  `check_game.rs` compares them with the game's files.
 - **Steam's side:** that Steam accepts the login codes, the confirmation keys and the machine IDs. The proofs show that they are what RFC 6238,
   RFC 2104, FIPS 180-4 and the original's own formats define.
 - **The system:** what the clock says, and that `/dev/urandom` is random.
@@ -267,8 +307,9 @@ says. Then put three folders side by side, with these names:
 In this one, run:
 
     bazel test //...    # proves every crate and runs its tests
-    ./check.sh          # tests the six ports with stable Rust, without contracts, and proves nothing
+    ./check.sh          # tests the ports and tf2_schema with stable Rust, without contracts, and proves nothing
+    ./check.sh GAME     # also compares the tables of tf2_enum with the game's files, where GAME is its folder `tf`
 
 ## Licenses
 
-Each port keeps Julia Rose's MIT license, in its `LICENSE`. `tf2_metal` is under the MIT license in its own.
+Each port keeps Julia Rose's MIT license, in its `LICENSE`. `tf2_metal` and `tf2_schema` are under the MIT license in their own.

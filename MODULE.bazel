@@ -9,7 +9,7 @@ local_path_override(
     path = "../rattle/rattle",
 )
 
-# `op_ex`, `repr_enum` and `digest` come from here.
+# `op_ex`, `repr_enum`, `digest` and `keyvalues` come from here.
 bazel_dep(name = "rattle_extras")
 local_path_override(
     module_name = "rattle_extras",
