@@ -10,7 +10,7 @@ pub mod Weapons
 pub mod Wears
 pub from Rattle.float_facts.specs use whole_number
 pub from RattleFloats.Ieee use Float
-pub from Rattle.tf2_enum.specs.Wears use nearest_wear, wear_float
+pub from Rattle.tf2_enum.specs.Wears use nearest_wear, wear_float, wear_in_game
 pub from Rattle.tf2_enum.specs.Data use
     AreNumbered, each_score, is_cosmetic, level_of, level_scores, paint_second, score_type_level, strange_part_item_name
 pub from Rattle.tf2_enum.specs.Names use kill_eater_score_type, kill_eater_score_type_all, named

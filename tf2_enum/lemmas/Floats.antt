@@ -7,7 +7,7 @@ from Rattle.tf2_enum.specs use then
 from Rattle.tf2_enum.specs.Lemmas.Names use paint_number_read, sheen_number_read, killstreaker_number_read, killstreak_tier_number_read, paint_spell_number_read, footprints_spell_number_read, strange_part_number_read, kill_eater_score_type_number_read
 from Rattle.tf2_enum.specs.Names use kill_eater_score_type, kill_eater_score_type_all
 from Rattle.tf2_enum.specs.Numbers use paint, paint_all, sheen, sheen_all, killstreaker, killstreaker_all, killstreak_tier, killstreak_tier_all, paint_spell, paint_spell_all, footprints_spell, footprints_spell_all, strange_part, strange_part_all, numbered
-from Rattle.tf2_enum.specs.Wears use nearest_wear, wear_float
+from Rattle.tf2_enum.specs.Wears use nearest_wear, wear_float, wear_in_game
 from Rattle.tf2_enum.types use paint-Paint as Paint
 from Rattle.tf2_enum.types use sheen-Sheen as Sheen
 from Rattle.tf2_enum.types use killstreaker-Killstreaker as Killstreaker
@@ -276,3 +276,11 @@ wear_float_read Wear.MinimalWear = refl
 wear_float_read Wear.FieldTested = refl
 wear_float_read Wear.WellWorn = refl
 wear_float_read Wear.BattleScarred = refl
+
+-- For the floats that the game gives out, both ways to read them agree.
+pub wear_shown : (it : Wear) → wear_in_game (wear_float it) ≡ it
+wear_shown Wear.FactoryNew = refl
+wear_shown Wear.MinimalWear = refl
+wear_shown Wear.FieldTested = refl
+wear_shown Wear.WellWorn = refl
+wear_shown Wear.BattleScarred = refl

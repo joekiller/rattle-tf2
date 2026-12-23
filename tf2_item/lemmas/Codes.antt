@@ -39,7 +39,7 @@ pub record Says (it : Item) (kind : Tree) (sku : SKU) : Type 0 where
   pub effect : effect_of it ≡ some sku.particle
   pub war_paint : sku.skin ≡ or_else (bits 834 it.attributes) (attribute_number (bytes "paintkit_proto_def_index") kind)
   pub killstreak_tier : tier_of it kind ≡ some sku.killstreak_tier
-  pub wear : wear_of it.attributes ≡ some sku.wear
+  pub wear : sku.wear ≡ wear_of (bits 725 it.attributes)
   pub target : target_of it kind ≡ some sku.target_defindex
   pub output_defindex : sku.output_defindex ≡ output_defindex_of (output it.attributes)
   pub output_quality : output_quality_of (output it.attributes) ≡ some sku.output_quality
@@ -65,15 +65,14 @@ code_says it kind is =
     let (its_quality, is_2, is) = both_there _ _ is in
     let (effect, is_3, is) = both_there _ _ is in
     let (tier, is_4, is) = both_there _ _ is in
-    let (wear, is_5, is) = both_there _ _ is in
-    let (target, is_6, is) = both_there _ _ is in
-    let (output_quality, is_7, is) = both_there _ _ is in
-    let (series, is_8, is) = both_there _ _ is in
-    let (its_paint, is_9, is) = both_there _ _ is in
-    let (its_sheen, is_10, is) = both_there _ _ is in
-    let (its_killstreaker, is_11, is) = both_there _ _ is in
-    let (spells, is_12, is) = both_there _ _ is in
-    let (strange_parts, is_13, is) = both_there _ _ is in
+    let (target, is_5, is) = both_there _ _ is in
+    let (output_quality, is_6, is) = both_there _ _ is in
+    let (series, is_7, is) = both_there _ _ is in
+    let (its_paint, is_8, is) = both_there _ _ is in
+    let (its_sheen, is_9, is) = both_there _ _ is in
+    let (its_killstreaker, is_10, is) = both_there _ _ is in
+    let (spells, is_11, is) = both_there _ _ is in
+    let (strange_parts, is_12, is) = both_there _ _ is in
     subst (Says it kind) (some_is is) (record {
       defindex = ap pos (small_is it.defindex is_1);
       quality = is_2;
@@ -85,17 +84,17 @@ code_says it kind is =
       effect = is_3;
       war_paint = refl;
       killstreak_tier = is_4;
-      wear = is_5;
-      target = is_6;
+      wear = refl;
+      target = is_5;
       output_defindex = refl;
-      output_quality = is_7;
+      output_quality = is_6;
       craft_number = refl;
-      crate_series = is_8;
-      paint = is_9;
-      sheen = is_10;
-      killstreaker = is_11;
-      spells = is_12;
-      strange_parts = is_13;
+      crate_series = is_7;
+      paint = is_8;
+      sheen = is_9;
+      killstreaker = is_10;
+      spells = is_11;
+      strange_parts = is_12;
     })
   where
     some_is : {A : Type 0} {a b : A} → some a ≡ some b → a ≡ b

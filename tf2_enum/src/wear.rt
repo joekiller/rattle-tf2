@@ -53,19 +53,35 @@ impl Wear {
         }
     }
     
-    /// The wear that is nearest to a float, or `None` if that would be below 0.1 or 1.1 and more. The game gives out just
-    /// the five floats of [`Wear::as_float`].
+    /// The wear that the game shows for a float: up to 0.2 is Factory New, up to 0.4 Minimal Wear, and so on. It shows Field-Tested for
+    /// what is above 1, or isn't a number.
+    ///
+    /// `try_from` takes the nearest fifth, as the original does, so between two fifths they differ: 0.25 is Minimal Wear in the game,
+    /// and Factory New to `try_from`. The game gives out just the five floats of [`Wear::as_float`], where the two agree.
+    ///
+    /// # Examples
+    /// ```
+    /// use tf2_enum::Wear;
+    ///
+    /// assert_eq!(Wear::in_game(0.25), Wear::MinimalWear);
+    /// assert_eq!(Wear::in_game(Wear::WellWorn.as_float()), Wear::WellWorn);
+    /// ```
     #[total]
-    pub fn nearest(value: f32) -> Option<Self>
-        ensures { result ≡ specs.nearest_wear value }
+    pub fn in_game(value: f32) -> Self
+        ensures { result ≡ specs.wear_in_game value }
     {
-        match (value * 5.0).round() as u32 {
-            1 => Some(Self::FactoryNew),
-            2 => Some(Self::MinimalWear),
-            3 => Some(Self::FieldTested),
-            4 => Some(Self::WellWorn),
-            5 => Some(Self::BattleScarred),
-            _ => None,
+        if value <= 0.2 {
+            Self::FactoryNew
+        } else if value <= 0.4 {
+            Self::MinimalWear
+        } else if value <= 0.6 {
+            Self::FieldTested
+        } else if value <= 0.8 {
+            Self::WellWorn
+        } else if value <= 1.0 {
+            Self::BattleScarred
+        } else {
+            Self::FieldTested
         }
     }
 }

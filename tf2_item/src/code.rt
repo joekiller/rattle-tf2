@@ -50,7 +50,7 @@ impl Item {
             festivized: self.has(2053),
             particle: self.effect()?,
             killstreak_tier: self.killstreak_tier(kind)?,
-            wear: self.wear()?,
+            wear: self.wear(),
             target_defindex: self.target(kind)?,
             output_quality: self.output_quality()?,
             crate_number: self.crate_series(kind)?,
@@ -171,16 +171,14 @@ impl Item {
         Err(Unreadable::Attribute(attribute))
     }
 
+    /// As the game shows it, for any float.
     #[total]
-    fn wear(&self) -> Result<Option<Wear>, Unreadable>
-        ensures { specs.Gives (specs.wear_of self.now.attributes) result }
+    fn wear(&self) -> Option<Wear>
+        ensures { result ≡ specs.wear_of (specs.bits 725 self.now.attributes) }
     {
         match self.bits(725) {
-            Some(bits) => match Wear::nearest(f32::from_bits(bits)) {
-                Some(wear) => Ok(Some(wear)),
-                None => Err(Unreadable::Attribute(725)),
-            },
-            None => Ok(None),
+            Some(bits) => Some(Wear::in_game(f32::from_bits(bits))),
+            None => None,
         }
     }
 

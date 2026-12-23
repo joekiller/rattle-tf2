@@ -405,14 +405,6 @@ wear-impl-TryFrom-f32-for-Wear-try_from-returns known =
           ∙ cast_product binary32 32 known.args.float_value five known.mul.result known.round.result known.ranges.float_value.0 refl
               known.mul.ensures.value known.round.ensures.value)
 
-pub wear-impl-Wear-nearest-returns {𝓁} : needs.wear-impl-Wear-nearest-returns-goal {𝓁}
-wear-impl-Wear-nearest-returns known =
-    let same = known.cast.ensures.value
-      ∙ cast_product binary32 32 known.args.value five known.mul.result known.round.result known.ranges.value.0 refl
-          known.mul.ensures.value known.round.ensures.value in
-    let looked_up : known.match-cast.value ≡ numbered wear wear_all known.cast.result = grind only (known.match-cast.branch) in
-    looked_up ∙ ap (numbered wear wear_all) same
-
 pub wear-impl-TryFrom-f64-for-Wear-try_from-returns {𝓁} : needs.wear-impl-TryFrom-f64-for-Wear-try_from-returns-goal {𝓁}
 wear-impl-TryFrom-f64-for-Wear-try_from-returns known =
     known.try_from.ensures.value.0

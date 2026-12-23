@@ -120,6 +120,8 @@ fn recipes_have_an_output() {
 
 #[test]
 fn small_rules() {
+    // The game shows a wear between two fifths as the higher one.
+    assert_eq!(text_of(&item(18, 15, vec![float(725, 0.25)])), "18;15;w2");
     // An Unusual taunt's effect is stored as a whole number.
     assert_eq!(text_of(&item(1, 5, vec![whole(2041, 3001)])), "1;5;u3001");
     // The game shows no craft number above 100.

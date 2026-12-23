@@ -2,9 +2,9 @@
 
 from Prim.Native.Nat use ℕ
 from Rattle.tf2_enum.specs use
-    inserted, killstreak_tier, killstreak_tier_all, killstreaker, killstreaker_all, nearest_wear, numbered, paint, paint_all,
+    inserted, killstreak_tier, killstreak_tier_all, killstreaker, killstreaker_all, numbered, paint, paint_all,
     paint_spell, paint_spell_all, painted, footprints_spell, footprints_spell_all, quality, quality_all, same_part, same_type,
-    sheen, sheen_all, stepped, strange_part, strange_part_all, whole_number
+    sheen, sheen_all, stepped, strange_part, strange_part_all, wear_in_game, whole_number
 from Rattle.tf2_enum.types use killstreak_tier-KillstreakTier as KillstreakTier
 from Rattle.tf2_enum.types use quality-Quality as Quality
 from Rattle.tf2_enum.types use spell-Spell as Spell
@@ -79,12 +79,9 @@ mod _ {A : Type 0} where
   abbrev pub variant : (by_number : ℕ → Option A) → (attribute : ℕ) → List Attribute → Option (Option A)
   variant by_number attribute all = known by_number (bits attribute all)
 
-abbrev pub wear_in : Option ℕ → Option (Option Wear)
-wear_in none = some none
-wear_in (some value) = some_known (nearest_wear (float value))
-
-abbrev pub wear_of : List Attribute → Option (Option Wear)
-wear_of all = wear_in (bits 725 all)
+abbrev pub wear_of : Option ℕ → Option Wear
+wear_of none = none
+wear_of (some value) = some (wear_in_game (float value))
 
 -- ---- Spells and strange parts
 
@@ -189,7 +186,6 @@ code it kind =
     and_then (numbered quality quality_all it.quality) λ its_quality.
     and_then (effect_of it) λ effect.
     and_then (tier_of it kind) λ tier.
-    and_then (wear_of it.attributes) λ wear.
     and_then (target_of it kind) λ target.
     and_then (output_quality_of (output it.attributes)) λ output_quality.
     and_then (series_of it kind) λ series.
@@ -209,7 +205,7 @@ code it kind =
       particle = effect;
       skin = or_else (bits 834 it.attributes) (attribute_number (bytes "paintkit_proto_def_index") kind);
       killstreak_tier = tier;
-      wear = wear;
+      wear = wear_of (bits 725 it.attributes);
       target_defindex = target;
       output_defindex = output_defindex_of (output it.attributes);
       output_quality = output_quality;
