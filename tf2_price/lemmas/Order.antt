@@ -1,0 +1,88 @@
+-- The order of floats is total, with every NaN at the end.
+
+use Rattle.core.specs.Lemmas.Traits.Cmp as laws
+use Rattle.core.specs.Traits.Cmp as cmp
+from Rattle.core.specs.Traits.Cmp use Ordering, by_tests
+from Rattle.tf2_price.specs.Floats use comes_first, float_order
+from RattleFloats.Ieee use Float, fin, inf, is_nan, lt, nan
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.Compare use lt_iff
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use IsFinite, val
+from reals.Rational.Rat use ◌<◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from std.Bool use Bool, false, true
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+-- `reversed` ties and strict steps, from a test that says which comes first.
+by_less : {A : Type 0} (less : A → A → Bool)
+    → ((x y : A) → less x y ≡ true → less y x ≡ false)
+    → ((x y z : A) → less x y ≡ false → less y z ≡ false → less x z ≡ false)
+    → cmp.IsTotalOrder λ x y. by_tests (less x y) (less y x)
+by_less less one_way passes = record {
+  antisymm = λ x y. grind only (one_way x y);
+  trans = λ x y z p q. grind only (p, q, one_way y z, passes x z y);
+  congr = λ x y z e. grind only (e, passes x y z, passes y x z, passes z x y, passes z y x);
+}
+
+not_both : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+not_both true never = absurd (never refl)
+not_both false _ = refl
+
+mod _ (x y : Float) (x_finite : IsFinite x) (y_finite : IsFinite y) where
+  below : lt x y ≡ true → val x < val y
+  below is = (lt_iff x y x_finite y_finite).0 (T_of_true _ is)
+
+  not_below : lt x y ≡ false → val y ≤ val x
+  not_below is = Q.stable _ _ λ under. absurd (grind only (is, true_of_T _ ((lt_iff x y x_finite y_finite).1 under)))
+
+one_way : (x y : Float) → comes_first x y ≡ true → comes_first y x ≡ false
+one_way (fin s m e) (fin s' m' e') is =
+    not_both _ λ other.
+      lin (below (fin s m e) (fin s' m' e') tt tt is & below (fin s' m' e') (fin s m e) tt tt other) (reify atom) unfold follows in tt
+one_way (fin _ _ _) (inf true) is = grind only is
+one_way (fin _ _ _) (inf false) is = refl
+one_way (fin _ _ _) (nan _ _ _) is = refl
+one_way (inf true) (fin _ _ _) is = refl
+one_way (inf false) (fin _ _ _) is = grind only is
+one_way (inf true) (inf true) is = refl
+one_way (inf true) (inf false) is = refl
+one_way (inf false) (inf _) is = grind only is
+one_way (inf _) (nan _ _ _) is = refl
+one_way (nan _ _ _) _ is = grind only is
+
+passes : (x y z : Float) → comes_first x y ≡ false → comes_first y z ≡ false → comes_first x z ≡ false
+passes (fin s m e) (fin s' m' e') (fin s'' m'' e'') is is' =
+    not_both _ λ other.
+      lin (not_below (fin s m e) (fin s' m' e') tt tt is & not_below (fin s' m' e') (fin s'' m'' e'') tt tt is' & below (fin s m e) (fin s'' m'' e'') tt tt other)
+        (reify atom) unfold follows in tt
+passes (nan _ _ _) _ _ _ _ = refl
+passes (fin _ _ _) (nan _ _ _) _ is _ = grind only is
+passes (inf _) (nan _ _ _) _ is _ = grind only is
+passes _ (fin _ _ _) (nan _ _ _) _ is = grind only is
+passes _ (inf _) (nan _ _ _) _ is = grind only is
+passes (inf false) _ (fin _ _ _) _ _ = refl
+passes (inf false) _ (inf _) _ _ = grind
+passes (inf true) (inf true) (inf true) _ _ = refl
+passes _ _ _ is is' = grind (is, is')
+
+pub floats_total : cmp.IsTotalOrder float_order
+floats_total = by_less comes_first one_way passes
+
+-- ---- What the code tests
+
+pub nan_first : (x y : Float) → is_nan x ≡ true → (lt x y ≡ false) × (lt y x ≡ false)
+nan_first (nan _ _ _) (fin _ _ _) _ = (refl, refl)
+nan_first (nan _ _ _) (inf _) _ = (refl, refl)
+nan_first (nan _ _ _) (nan _ _ _) _ = (refl, refl)
+nan_first (fin _ _ _) _ is = grind only is
+nan_first (inf _) _ is = grind only is
+
+pub less_so : (x y : Float) → lt x y ≡ true → float_order x y ≡ cmp.Less
+less_so x y is = grind only (is, nan_first x y, nan_first y x)
+
+pub greater_so : (x y : Float) → lt x y ≡ false → lt y x ≡ true → float_order x y ≡ cmp.Greater
+greater_so x y is is' = grind only (is, is', nan_first x y, nan_first y x)
+
+pub otherwise : (x y : Float) → lt x y ≡ false → lt y x ≡ false → float_order x y ≡ cmp.bool_cmp (is_nan x) (is_nan y)
+otherwise x y is is' = grind only (is, is')

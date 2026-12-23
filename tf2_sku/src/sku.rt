@@ -7,7 +7,7 @@ use crate::helpers::{parse_enum_u32, parse_i32, parse_u32, spell_label};
 use crate::numbers::Numbered;
 use std::convert::TryFrom;
 use std::fmt;
-use std::hash::Hash;
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use std::str::FromStr;
 use tf2_enum::{
     AttributeSet,
@@ -264,7 +264,7 @@ impl SKUString for &SKU {
 /// assert_eq!(sku.to_string(), "264;11;kt-3");
 /// ```
 impl fmt::Display for SKU {
-    /// The one text that it writes, whichever way it is asked for.
+    /// The text that a plain `{}` writes.
     ghost shows = { λ it. Some (specs.exactly (specs.written it)) };
 
     /// Writes the elements in the order of `specs.elements`, each after a semicolon.

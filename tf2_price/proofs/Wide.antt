@@ -1,0 +1,194 @@
+-- The same for `f64`, as far as reading metal from a text needs it.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, ℕ, ◌^◌
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use
+    Float, binary64, canonicalize, down, fin, inf, nan, of_int, ratio_floor, ratio_round_half_up, rounded, ties_away,
+    to_signed, to_whole, toward_zero, up
+from Rattle.tf2_price.specs use whole
+from RattleFloats.Proofs.Exact use //_pos, //_same, fl-fl
+from RattleFloats.Proofs.FloatOps use InRange, div_val, mul_val, round_gives, rounded_made
+from RattleFloats.Proofs.RoundRat use fl-nat
+from RattleFloats.Proofs.Rounding use fl-neg, fl_error_in_binade, reach
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, ◌&◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, signed, step, val
+from RattleFloats.Ordered use Within
+from RattleIntegers.Integer use magnitude, neg_ℤ, negsuc, pos, ℤ
+from RattleSep.Proofs.Ieee.Fits use down_pos
+use native.Nat as Nat
+from reals.Rational.Rat use abs, inv, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌/◌, ◌<◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use Bool, false, true
+from std.Logic use inl
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+from RattleFloats.Proofs.Compare use le_iff, lt_iff
+from RattleFloats.Proofs.Bounds use true_of_T
+from Rattle.tf2_price.crate.proofs.Decimals use nearest_near, plain, same_count, signed_abs, whole-neg
+
+pub in_range : (x : ℚ) → abs x ≤ nat (2 ^ 53) → InRange binary64 x
+in_range x small =
+    (lin (small & Ord.neg-≤-abs ℚ_algebra x) (reify atom) unfold follows in tt,
+      lin (small & Ord.≤-abs ℚ_algebra x) (reify atom) unfold follows in tt)
+
+
+-- Rounding a number below 2 ^ 53 steps of 2 ^ (j - 1074) is off by at most half a step.
+pub off_by : (j most : ℕ) (x : ℚ) → abs x ≤ nat most → nat most < reach binary64 j → Within ℚ_algebra (1 // 2 * step binary64 j) (fl binary64 x) x
+off_by j most x small room =
+    fl_error_in_binade binary64 j x λ passed. room (lin (small & passed) (reify atom) unfold follows in tt)
+
+step_16th : step binary64 1070 ≡ 1 // 16
+step_16th = //_same _ _ _ _ omega omega omega
+
+pub eighteen : HasVal (F.of_bits binary64 4625759767262920704) (nat 18)
+unfolding val
+eighteen = (tt, //_same _ _ _ _ omega omega omega)
+
+-- ---- Whole numbers
+
+abbrev count : Bool → ℕ → ℚ
+count s n = signed s (nat n)
+
+count_kept : (s : Bool) (n : ℕ) → N.◌≤◌ n (2 ^ 53) → fl binary64 (count s n) ≡ count s n
+count_kept false n few = fl-nat binary64 n few
+count_kept true n few = fl-neg binary64 _ ∙ ap neg (fl-nat binary64 n few)
+
+count_size : (s : Bool) (n : ℕ) → abs (count s n) ≡ nat n
+count_size false n = Ord.abs_of_nonneg ℚ_algebra (nat n) (Q.//_nonneg n 1)
+count_size true n = Ord.abs-neg ℚ_algebra (nat n) ∙ Ord.abs_of_nonneg ℚ_algebra (nat n) (Q.//_nonneg n 1)
+
+count_range : (s : Bool) (n : ℕ) → N.◌≤◌ n (2 ^ 53) → abs (count s n) ≤ nat (2 ^ 53)
+count_range s n few = subst (λ size. size ≤ nat (2 ^ 53)) (sym (count_size s n)) (Q.nat_mono n _ few)
+
+-- A float holds every whole number up to 2 ^ 53.
+pub count_is : (s : Bool) (n : ℕ) → N.◌≤◌ n (2 ^ 53) → HasVal (F.round binary64 s n 1) (count s n)
+count_is s n few =
+    let (finite, value) = round_gives binary64 s n 1 omega (inl (in_range _ (count_range s n few))) in
+    (finite, value ∙ count_kept s n few)
+
+-- A float that is rounded to a whole number, and how far that is from it.
+pub record Whole (x r : Float) (error : ℚ) : Type 0 where
+  pub sign : Bool
+  pub size : ℕ
+  pub few : N.◌≤◌ size (2 ^ 53)
+  pub is : HasVal r (count sign size)
+  pub near : Within ℚ_algebra error (count sign size) (val x)
+
+few_of : (n most : ℕ) (q : ℚ) → nat n ≤ q + 𝟙 → q ≤ nat most → N.◌≤◌ (suc most) (2 ^ 53) → N.◌≤◌ n (2 ^ 53)
+few_of n most q near small room =
+    Q.nat_reflects n _
+      (lin (near & small & Q.nat_mono _ _ room & Q.nat-add most 1 & ap nat (the_next most)) (reify atom) unfold follows in tt)
+  where
+    the_next : (k : ℕ) → N.◌+◌ k 1 ≡ suc k
+    the_next k = omega
+
+pub nearest_whole : (x : Float) (most : ℕ)
+    → IsFinite x
+    → abs (val x) ≤ nat most
+    → N.◌≤◌ (suc most) (2 ^ 53)
+    → Whole x (to_whole ties_away binary64 x) (1 // 2)
+unfolding val
+nearest_whole (fin false m e) most _ small room =
+    let near = nearest_near (N.◌*◌ m (up e)) (down e) (down_pos e) in
+    let q = N.◌*◌ m (up e) // down e in
+    let few = few_of (ratio_round_half_up (N.◌*◌ m (up e)) (down e)) most q
+      (lin near (reify atom) unfold follows in tt) (Q.≤_trans _ _ _ (Ord.≤-abs ℚ_algebra q) small) room in
+    record { sign = false; size = _; few = few; is = count_is false _ few; near = near }
+nearest_whole (fin true m e) most _ small room =
+    let near = nearest_near (N.◌*◌ m (up e)) (down e) (down_pos e) in
+    let q = N.◌*◌ m (up e) // down e in
+    let few = few_of (ratio_round_half_up (N.◌*◌ m (up e)) (down e)) most q
+      (lin near (reify atom) unfold follows in tt)
+      (lin (small & Ord.neg-≤-abs ℚ_algebra (neg q)) (reify atom) unfold follows in tt) room in
+    record {
+      sign = true;
+      size = _;
+      few = few;
+      is = count_is true _ few;
+      near = (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt);
+    }
+nearest_whole (inf _) _ never _ _ = absurd never
+nearest_whole (nan _ _ _) _ never _ _ = absurd never
+
+pub kept_by_cast : (bits : ℕ) (x : Float) (s : Bool) (n : ℕ)
+    → N.◌<◌ (2 ^ 53) (2 ^ bits)
+    → N.◌≤◌ n (2 ^ 53)
+    → HasVal x (count s n)
+    → whole (to_signed bits x) ≡ count s n
+unfolding val
+kept_by_cast bits (fin t m e) s n wide few (_, is) =
+    let a = N.◌*◌ m (up e) in
+    let size : a // down e ≡ nat n = sym (signed_abs t a (down e)) ∙ ap abs is ∙ count_size s n in
+    let quotient = same_count a (down e) n (down_pos e) size in
+    go t (sym (ap (signed t) size) ∙ is) quotient
+  where
+    go : (sign : Bool) → signed sign (nat n) ≡ count s n → N.◌/◌ (N.◌*◌ m (up e)) (down e) ≡ n → whole (to_signed bits (fin sign m e)) ≡ count s n
+    go false same quotient =
+        let kept : N.min (N.◌/◌ (N.◌*◌ m (up e)) (down e)) (N.◌-◌ (2 ^ bits) 1) ≡ n = omega in ap nat kept ∙ same
+    go true same quotient =
+        let kept : N.min (N.◌/◌ (N.◌*◌ m (up e)) (down e)) (2 ^ bits) ≡ n = omega in
+        ap (λ k. whole (neg_ℤ (pos k))) kept ∙ whole-neg n ∙ same
+kept_by_cast _ (inf _) _ _ _ _ (never, _) = absurd never
+kept_by_cast _ (nan _ _ _) _ _ _ _ (never, _) = absurd never
+
+-- ---- Metal as weapons
+
+pub weapons_near : (x product near_product : Float)
+    → rounded binary64 x ≡ x
+    → IsFinite x
+    → abs (val x * nat 18) ≤ nat (2 ^ 48)
+    → canonicalize product ≡ F.mul binary64 (rounded binary64 x) (rounded binary64 (F.of_bits binary64 4625759767262920704))
+    → canonicalize near_product ≡ to_whole ties_away binary64 product
+    → IsFinite near_product × (abs (val near_product) ≤ nat (2 ^ 49)) × (abs (whole (to_signed 63 near_product) - val x * nat 18) ≤ 9 // 16)
+weapons_near x product near_product same finite size product_is near_is =
+    let exact = val x * nat 18 in
+    let eighteen_same : rounded binary64 (F.of_bits binary64 4625759767262920704) ≡ F.of_bits binary64 4625759767262920704 = refl in
+    let factors : val x * val (F.of_bits binary64 4625759767262920704) ≡ exact = ap (λ v. val x * v) eighteen.1 in
+    let error = off_by 1070 (2 ^ 48) exact size (λ more. lin (more & step_16th) (reify atom) unfold follows in tt) in
+    let room : abs exact ≤ nat (2 ^ 53) = lin size (reify atom) unfold follows in tt in
+    let given : HasVal product (fl binary64 exact) =
+      plain product _ (product_is ∙ ap (λ a. F.mul binary64 a (rounded binary64 (F.of_bits binary64 4625759767262920704))) same) (
+        subst (λ q. HasVal (F.mul binary64 x (F.of_bits binary64 4625759767262920704)) (fl binary64 q)) factors
+          (mul_val binary64 _ _ finite eighteen.0 (subst (InRange binary64) (sym factors) (in_range exact room)))) in
+    let exact_up = Ord.≤-abs ℚ_algebra exact in
+    let exact_down = Ord.neg-≤-abs ℚ_algebra exact in
+    let product_size : abs (val product) ≤ nat 281474976710657 =
+      Ord.abs-≤ ℚ_algebra _ _
+        (lin (given.1 & error & step_16th & size & exact_up) (reify atom) unfold follows in tt)
+        (lin (given.1 & error & step_16th & size & exact_down) (reify atom) unfold follows in tt) in
+    let it = nearest_whole product 281474976710657 given.0 product_size omega in
+    let result = plain near_product _ near_is it.is in
+    let cast = kept_by_cast 63 near_product it.sign it.size omega it.few result in
+    let product_up = Ord.≤-abs ℚ_algebra (val product) in
+    let product_down = Ord.neg-≤-abs ℚ_algebra (val product) in
+    (result.0,
+      Ord.abs-≤ ℚ_algebra _ _
+        (lin (result.1 & it.near & product_size & product_up) (reify atom) unfold follows in tt)
+        (lin (result.1 & it.near & product_size & product_down) (reify atom) unfold follows in tt),
+      Ord.abs-≤ ℚ_algebra _ _
+        (lin (cast & it.near & given.1 & error & step_16th) (reify atom) unfold follows in tt)
+        (lin (cast & it.near & given.1 & error & step_16th) (reify atom) unfold follows in tt))
+
+-- ---- The bounds of `Currency` as floats
+
+abbrev pub lowest : Float
+lowest = of_int binary64 (neg_ℤ (pos 9223372036854775808))
+
+lowest_val : HasVal lowest (neg (nat (2 ^ 63)))
+unfolding val
+lowest_val = (tt, ap neg (//_same _ _ _ _ omega omega omega))
+
+highest_val : HasVal (F.neg lowest) (nat (2 ^ 63))
+unfolding val
+highest_val = (tt, //_same _ _ _ _ omega omega omega)
+
+pub in_bounds : (r : Float) → IsFinite r → abs (val r) ≤ nat (2 ^ 49) → (F.le lowest r ≡ true) × (F.lt r (F.neg lowest) ≡ true)
+in_bounds r finite size =
+    let up = Ord.≤-abs ℚ_algebra (val r) in
+    let down = Ord.neg-≤-abs ℚ_algebra (val r) in
+    (true_of_T _ ((le_iff lowest r lowest_val.0 finite).1 (lin (lowest_val.1 & size & down) (reify atom) unfold follows in tt)),
+      true_of_T _ ((lt_iff r (F.neg lowest) finite highest_val.0).1 (lin (highest_val.1 & size & up) (reify atom) unfold follows in tt)))

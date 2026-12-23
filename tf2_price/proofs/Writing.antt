@@ -1,0 +1,50 @@
+-- What writing currencies gives, piece by piece.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌/◌, ◌<◌
+from Rattle.core.specs.Numbers.Decimal use digit, of_integer, of_natural
+from Rattle.core.specs.Numbers.FloatText use point
+from Rattle.tf2_price.specs.Text use decimals, hundredths, metal_text, ref_name, sign_text
+from RattleIntegers.Integer use magnitude, negsuc, pos, ℤ, ◌%ℤ◌, ◌*ℤ◌, ◌/ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub whole_part : (w int : ℤ) → int ≡ pos (magnitude (w /ℤ pos 18)) → int ≡ pos (magnitude w / 18)
+whole_part (pos n) int is = grind (integers, is)
+whole_part (negsuc n) int is = grind (integers, is)
+
+pub rest_part : (w rest h : ℤ) → rest ≡ pos (magnitude (w %ℤ pos 18)) → h ≡ (rest *ℤ pos 100) /ℤ pos 18 → h ≡ pos (hundredths (magnitude w))
+rest_part (pos n) rest h is is' = grind (integers, is, is')
+rest_part (negsuc n) rest h is is' = grind (integers, is, is')
+
+pub below_100 : (n : ℕ) → hundredths n < 100
+below_100 n = omega
+
+one_digit : (n : ℕ) → n < 10 → of_natural n ≡ digit n ∷ []
+one_digit n small = grind
+
+pub no_decimals : (w int h : ℤ) (sign : List ℕ)
+    → sign ≡ sign_text w
+    → int ≡ pos (magnitude w / 18)
+    → h ≡ pos (hundredths (magnitude w))
+    → h ≡ pos 0
+    → metal_text w ≡ sign ++ (of_integer int ++ (32 ∷ ref_name))
+no_decimals w int h sign signs is is' nothing =
+    let none_left : hundredths (magnitude w) ≡ 0 = grind only (is', nothing) in
+    rw (signs, is, none_left) (grind only (append_assoc))
+
+pub two_decimals : (w int h : ℤ) (sign : List ℕ)
+    → sign ≡ sign_text w
+    → int ≡ pos (magnitude w / 18)
+    → h ≡ pos (hundredths (magnitude w))
+    → ¬ (h ≡ pos 0)
+    → metal_text w ≡ sign ++ (of_integer int ++ (point ∷ (of_integer (h /ℤ pos 10) ++ (of_integer (h %ℤ pos 10) ++ (32 ∷ ref_name)))))
+two_decimals w int h sign signs is is' some_left =
+    rw (signs, is, is') (by_size (hundredths (magnitude w)) (below_100 (magnitude w)) (λ zero. some_left (is' ∙ ap pos zero)))
+  where
+    by_size : (n : ℕ) → n < 100 → ¬ (n ≡ 0)
+        → (sign_text w ++ (of_natural (magnitude w / 18) ++ decimals n)) ++ (32 ∷ ref_name)
+          ≡ sign_text w ++ (of_natural (magnitude w / 18) ++ (point ∷ (of_natural (n / 10) ++ (of_natural (n % 10) ++ (32 ∷ ref_name)))))
+    by_size zero _ some_left = absurd (some_left refl)
+    by_size (suc n) small _ = rw (one_digit (suc n / 10) omega, one_digit (suc n % 10) omega) (grind only (append_assoc))

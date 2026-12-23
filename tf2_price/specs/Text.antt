@@ -1,0 +1,188 @@
+-- What a text such as "2 keys, 23.44 ref" says.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌/◌, ◌^◌
+use Prim.Native.Nat as N
+from Rattle.core.specs.Numbers.FloatText use binary64, float_of, point
+from Rattle.float_facts.specs use whole
+from Rattle.text_facts.specs use Gives, integer, then
+from RattleFloats.Ieee use Float, binary32, of_bits
+from RattleFloats.Value use IsFinite, val
+from RattleIntegers.Integer use eqb_ℤ, magnitude, negsuc, pos, ℤ, ◌≤ℤ◌
+from Rattle.core.specs.Numbers.Decimal use digit, minus, of_integer, of_natural
+from reals.Rational.Rat use abs, nat, ℚ, ◌*◌, ◌-◌, ◌//◌, ◌≤◌
+from Rattle.core.specs.Text.Str use in_lowercase
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.text_facts.specs.Splitting use FirstWords, HasNoWord, IsWord, parts
+from Rattle.tf2_price.types use currencies-Currencies as Currencies
+from Rattle.tf2_price.types use float_currencies-FloatCurrencies as FloatCurrencies
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleOwnership.References use RefValue
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub comma : ℕ
+comma = 44
+
+abbrev pub key_name : List ℕ
+key_name = [ 107, 101, 121 ]
+
+abbrev pub keys_name : List ℕ
+keys_name = [ 107, 101, 121, 115 ]
+
+abbrev pub ref_name : List ℕ
+ref_name = [ 114, 101, 102 ]
+
+abbrev pub Text : Type 0
+Text = RefValue (List ℕ)
+
+abbrev pub IsNextWord : (text : List ℕ) → Option (Text × Text) → Type 0
+IsNextWord text (some (word, after)) = IsWord text word.now after.now
+IsNextWord text none = HasNoWord text
+
+-- ---- Counting
+
+-- The text of each count, if there is one.
+pub record Counts : Type 0 where
+  pub keys : Option (List ℕ)
+  pub metal : Option (List ℕ)
+
+abbrev pub no_counts : Counts
+no_counts = record { keys = none; metal = none }
+
+-- The names may be in any case.
+abbrev pub names_metal : List ℕ → Bool
+names_metal name = text_eq (in_lowercase name) ref_name
+
+abbrev pub names_keys : List ℕ → Bool
+names_keys name = text_eq (in_lowercase name) keys_name || text_eq (in_lowercase name) key_name
+
+-- One more count, if there are just two words, and the second one is a name.
+abbrev pub counted : Counts → (words : List (List ℕ)) → Option Counts
+counted it (count ∷ (name ∷ [])) =
+    cond (names_metal name) (some (record it { metal = some count }))
+      (cond (names_keys name) (some (record it { keys = some count })) none)
+counted it _ = none
+
+-- `found` is what the parts come to, one after another. It is `none` if one of them isn't a count. If two parts count
+-- the same, the later one holds. Of a part's words, the third is already one too many.
+abbrev pub CountsTo : (parts : List (List ℕ)) (so_far : Counts) (found : Option Counts) → Type 0
+CountsTo [] so_far found = found ≡ some so_far
+CountsTo (part ∷ later) so_far found =
+    (words : List (List ℕ))
+      × FirstWords 3 part words
+      × elim (counted so_far words) [ some next ↦ CountsTo later next found | none ↦ found ≡ none ]
+
+abbrev pub text_of : Option Text → Option (List ℕ)
+text_of (some it) = some it.now
+text_of none = none
+
+-- This doesn't say which error it is.
+abbrev pub AreCounts : {Error : Type 0} → Option Counts → Result (Option Text × Option Text) Error → Type 0
+AreCounts found (Ok (keys, metal)) = found ≡ some (record { keys = text_of keys; metal = text_of metal })
+AreCounts found (Err _) = found ≡ none
+
+abbrev pub CountsIn : {Error : Type 0} → (text : List ℕ) → Result (Option Text × Option Text) Error → Type 0
+CountsIn text result = (found : Option Counts) × CountsTo (parts comma text) no_counts found × AreCounts found result
+
+-- ---- Numbers
+
+-- `none` stands for text that isn't a number. A count that isn't there is 0.
+abbrev pub or_zero : {A : Type 0} (nothing : A) (read : List ℕ → Option A) → Option (List ℕ) → Option A
+or_zero nothing read (some text) = read text
+or_zero nothing read none = some nothing
+
+abbrev pub positive_zero : Float
+positive_zero = of_bits binary32 0
+
+-- Both counts, if they are numbers.
+abbrev pub float_counts : Counts → Option FloatCurrencies
+float_counts it =
+    then (or_zero positive_zero (float_of binary32) it.keys) λ keys.
+      then (or_zero positive_zero (float_of binary32) it.metal) λ metal. some (record { keys = keys; metal = metal })
+
+abbrev pub ReadsFloats : {Error : Type 0} → (text : List ℕ) → Result FloatCurrencies Error → Type 0
+ReadsFloats text result = (found : Option Counts) × CountsTo (parts comma text) no_counts found × Gives (then found float_counts) result
+
+-- What refined metal is worth in weapons.
+abbrev pub in_weapons : Float → ℚ
+in_weapons metal = val metal * nat 18
+
+-- How metal becomes weapons, for up to 2^48 of them on either side of 0. It is off by at most 9/16 of a weapon, of which
+-- rounding to a whole number takes 1/2.
+abbrev pub WeaponsFrom : Float → Option ℤ → Type 0
+WeaponsFrom metal found =
+    (IsFinite metal → abs (in_weapons metal) ≤ nat (2 ^ 48) → (weapons : ℤ) × (found ≡ some weapons) × (abs (whole weapons - in_weapons metal) ≤ 9 // 16))
+    × (¬ IsFinite metal → found ≡ none)
+
+-- The metal is read as an `f64`.
+abbrev pub MetalIs : Option (List ℕ) → Option ℤ → Type 0
+MetalIs none weapons = weapons ≡ some (pos 0)
+MetalIs (some text) weapons = elim (float_of binary64 text) [ some metal ↦ WeaponsFrom metal weapons | none ↦ weapons ≡ none ]
+
+abbrev pub i64_max : ℕ
+i64_max = 9223372036854775807
+
+abbrev pub ReadsWeapons : {Error : Type 0} → (keys : ℤ) (metal : Option (List ℕ)) → Result Currencies Error → Type 0
+ReadsWeapons keys metal result =
+    (weapons : Option ℤ) × MetalIs metal weapons × Gives (then weapons λ weapons'. some (record { keys = keys; weapons = weapons' })) result
+
+abbrev pub ReadsCounts : {Error : Type 0} → Counts → Result Currencies Error → Type 0
+ReadsCounts it result = elim (or_zero (pos 0) (integer i64_max) it.keys) [
+  | some keys ↦ ReadsWeapons keys it.metal result
+  | none ↦ Gives {A = Currencies} none result
+]
+
+-- What the text says decides the result.
+abbrev pub IsReading : {Error : Type 0} → (text : List ℕ) → Result Currencies Error → Type 0
+IsReading text result =
+    (found : Option Counts)
+      × CountsTo (parts comma text) no_counts found
+      × elim found [ some it ↦ ReadsCounts it result | none ↦ Gives {A = Currencies} none result ]
+
+-- ---- Writing
+
+abbrev pub keys_text : ℤ → List ℕ
+keys_text keys = cond (eqb_ℤ keys (pos 1)) (49 ∷ (32 ∷ key_name)) (of_integer keys ++ (32 ∷ keys_name))
+
+abbrev pub sign_text : ℤ → List ℕ
+sign_text (pos _) = []
+sign_text (negsuc _) = [ minus ]
+
+-- The hundredths of a refined that some weapons are worth, without what is below them.
+abbrev pub hundredths : (weapons : ℕ) → ℕ
+hundredths weapons = N.◌*◌ (weapons % 18) 100 / 18
+
+abbrev pub decimals : (hundredths : ℕ) → List ℕ
+decimals zero = []
+decimals (suc n) = [ point, digit (suc n / 10), digit (suc n % 10) ]
+
+abbrev pub metal_number : ℤ → List ℕ
+metal_number weapons = sign_text weapons ++ (of_natural (magnitude weapons / 18) ++ decimals (hundredths (magnitude weapons)))
+
+abbrev pub metal_text : ℤ → List ℕ
+metal_text weapons = metal_number weapons ++ (32 ∷ ref_name)
+
+-- "0 keys, 0 ref" if there is nothing, and otherwise only what isn't 0.
+abbrev pub written : Currencies → List ℕ
+written it =
+    cond (eqb_ℤ it.weapons (pos 0))
+      (cond (eqb_ℤ it.keys (pos 0)) (keys_text (pos 0) ++ (comma ∷ (32 ∷ metal_text (pos 0)))) (keys_text it.keys))
+      (cond (eqb_ℤ it.keys (pos 0)) (metal_text it.weapons) (keys_text it.keys ++ (comma ∷ (32 ∷ metal_text it.weapons))))
+
+-- ---- There and back
+
+-- A text that was written reads as the same currencies. For keys, that is all that an `i64` holds. For weapons it is up to
+-- 2^47 on either side of 0, or 7.8 trillion refined, since the metal is read as an `f64`.
+abbrev pub ReadsBack : {Error : Type 0} → (text : List ℕ) → Result Currencies Error → Type 0
+ReadsBack text result =
+    (it : Currencies)
+      → negsuc i64_max ≤ℤ it.keys
+      → it.keys ≤ℤ pos i64_max
+      → N.◌≤◌ (magnitude it.weapons) (2 ^ 47)
+      → text ≡ written it
+      → result ≡ Ok it
+
+abbrev pub ReadsCurrencies : {Error : Type 0} → (text : List ℕ) → Result Currencies Error → Type 0
+ReadsCurrencies text result = IsReading text result × ReadsBack text result

@@ -1,6 +1,7 @@
 #![dialect(Rust)]
 
-ghost { from RattleIntegers.Integer use magnitude, negsuc, ◌%ℤ◌, ◌/ℤ◌ };
+ghost { from reals.Rational.Rat use ◌//◌ };
+ghost { from RattleIntegers.Integer use magnitude, negsuc, pos, ◌%ℤ◌, ◌/ℤ◌ };
 
 use crate::constants::ONE_REF;
 use crate::error::{ParseError, TryFromFloatCurrenciesError};
@@ -10,7 +11,6 @@ use crate::{FloatCurrencies, Rounding};
 use std::fmt;
 use std::cmp::Ordering;
 use std::lang::rust::native::{Eq, Ord, PartialEq, PartialOrd};
-use op_ex::impl_op_ex;
 
 /// For storing item currencies values.
 #[derive(Debug, Default, Eq, PartialEq, Clone, Copy, Hash)]
@@ -124,15 +124,20 @@ impl Currencies {
     /// assert_eq!(currencies.weapons, ref_to_weps!(30));
     /// ```
     #[inline] // -62.106% improvement
+    #[total]
     pub fn from_float_currencies_with(
         currencies: FloatCurrencies,
         key_price_weapons: Currency,
-    ) -> Self {
-        let keys_weapons = (currencies.keys.fract() * key_price_weapons as f32).round();
+    ) -> Self
+        ensures keys { specs.IsNumber currencies.keys → specs.IsUpTo (specs.rational 1048576) currencies.keys → specs.IsWithoutFraction currencies.keys result.keys }
+        // The metal and the fraction of a key are each rounded to a whole number of weapons.
+        ensures worth { specs.AreFewWithMetal currencies key_price_weapons → specs.Near (19 // 16) (specs.whole (specs.worth result key_price_weapons)) (specs.float_worth currencies key_price_weapons) }
+    {
+        let keys_weapons = helpers::fraction_in_weapons(currencies.keys, key_price_weapons);
         let weapons = helpers::get_weapons_from_metal_float(currencies.metal);
         
         Self {
-            keys: currencies.keys as Currency,
+            keys: helpers::whole_keys(currencies.keys),
             weapons: weapons.saturating_add(keys_weapons as Currency),
         }
     }
@@ -177,16 +182,20 @@ impl Currencies {
     /// assert!(currencies.is_none());
     /// ```
     #[inline] // -94.380% improvement
+    #[total]
     pub fn try_from_float_currencies_with(
         currencies: FloatCurrencies,
         key_price_weapons: Currency,
-    ) -> Option<Self> {
+    ) -> Option<Self>
+        ensures number { (it : types.currencies-Currencies) → result ≡ Some it → specs.IsNumber currencies.keys × specs.IsNumber currencies.metal }
+        ensures worth { specs.AreFewWithMetal currencies key_price_weapons → (it : types.currencies-Currencies) × (result ≡ Some it) × specs.IsWithoutFraction currencies.keys it.keys × specs.Near (19 // 16) (specs.whole (specs.worth it key_price_weapons)) (specs.float_worth currencies key_price_weapons) }
+    {
         // Convert the integer part of the keys value.
         // Using trunc() is OK here in the event that keys is Infinity or NaN, the output is the
         // same value.
         let keys = helpers::strict_f32_to_currency(currencies.keys.trunc())?;
         // Take the remainder of the keys value.
-        let keys_weapons = (currencies.keys.fract() * key_price_weapons as f32).round();
+        let keys_weapons = helpers::fraction_in_weapons(currencies.keys, key_price_weapons);
         // Convert the metal value to weapon, add the weapons from the remainder.
         let weapons = helpers::checked_get_weapons_from_metal_float(currencies.metal)?
             .checked_add(helpers::strict_f32_to_currency(keys_weapons)?)?;
@@ -211,15 +220,19 @@ impl Currencies {
     /// assert_eq!(currencies.weapons, ref_to_weps!(30));
     /// ```
     #[inline] // -86.743% improvement
+    #[total]
     pub fn from_keys_f32(
         keys: f32,
         key_price_weapons: Currency,
-    ) -> Self {
+    ) -> Self
+        ensures keys { specs.IsNumber keys → specs.IsUpTo (specs.rational 1048576) keys → specs.IsWithoutFraction keys result.keys }
+        ensures worth { specs.AreFew keys key_price_weapons → specs.Near (5 // 8) (specs.whole (specs.worth result key_price_weapons)) (specs.keys_worth keys key_price_weapons) }
+    {
         Self {
-            keys: keys as Currency,
+            keys: helpers::whole_keys(keys),
             // A fraction such as 0.3 is stored as slightly less, so a cast alone would lose a
             // weapon. Rounding also agrees with `from_float_currencies_with`.
-            weapons: (keys.fract() * key_price_weapons as f32).round() as Currency,
+            weapons: helpers::fraction_in_weapons(keys, key_price_weapons) as Currency,
         }
     }
     
@@ -619,71 +632,86 @@ saturating_operator!(Sub::sub, SubAssign::sub_assign, Currencies, saturating_sub
 saturating_operator!(Mul::mul, MulAssign::mul_assign, Currency, saturating_mul, specs::times);
 saturating_operator!(Div::div, DivAssign::div_assign, Currency, saturating_div, specs::over);
 
-impl_op_ex!(* |currencies: &Currencies, num: f32| -> Currencies {
-    Currencies { 
-        keys: (currencies.keys as f32 * num).round() as Currency,
-        weapons: (currencies.weapons as f32 * num).round() as Currency,
-    }
-});
+// Multiplying and dividing by a decimal. Each count is rounded to a whole number on its own.
+macro_rules! decimal_operator {
+    ($Trait:ident::$method:ident, $Assign:ident::$assign:ident, $scale:path, $spec:path) => {
+        impl std::ops::$Trait<f32> for Currencies {
+            type Output = Currencies;
+            ghost gives = { λ a num result. $spec a num result };
+            #[inline]
+            #[total]
+            fn $method(self, num: f32) -> Currencies {
+                Currencies { keys: $scale(self.keys, num), weapons: $scale(self.weapons, num) }
+            }
+        }
+        impl std::ops::$Trait<f32> for &Currencies {
+            type Output = Currencies;
+            ghost gives = { λ a num result. $spec a.now num result };
+            #[inline]
+            #[total]
+            fn $method(self, num: f32) -> Currencies {
+                Currencies { keys: $scale(self.keys, num), weapons: $scale(self.weapons, num) }
+            }
+        }
+        impl std::ops::$Assign<f32> for Currencies {
+            ghost gives = { λ a num after. $spec a num after };
+            #[inline]
+            #[total]
+            fn $assign(&mut self, num: f32) {
+                *self = Currencies { keys: $scale(self.keys, num), weapons: $scale(self.weapons, num) };
+            }
+        }
+    };
+}
 
-impl_op_ex!(/ |currencies: &Currencies, num: f32| -> Currencies {
-    Currencies {
-        keys: (currencies.keys as f32 / num).round() as Currency,
-        weapons: (currencies.weapons as f32 / num).round() as Currency,
-    }
-});
-
-impl_op_ex!(*= |currencies: &mut Currencies, num: f32| {
-    currencies.keys = (currencies.keys as f32 * num).round() as Currency;
-    currencies.weapons = (currencies.weapons as f32 * num).round() as Currency;
-});
-
-impl_op_ex!(/= |currencies: &mut Currencies, num: f32| {
-    currencies.keys = (currencies.keys as f32 / num).round() as Currency;
-    currencies.weapons = (currencies.weapons as f32 / num).round() as Currency;
-});
+decimal_operator!(Mul::mul, MulAssign::mul_assign, helpers::times_decimal, specs::IsTimes);
+decimal_operator!(Div::div, DivAssign::div_assign, helpers::over_decimal, specs::IsOver);
 
 impl TryFrom<&str> for Currencies {
     type Error = ParseError;
     
+    ghost try_from_gives = { λ string result. specs.ReadsCurrencies string.now result };
+    
     #[inline]
+    #[total]
     fn try_from(string: &str) -> Result<Self, Self::Error>  {
-        string.parse::<Self>()
+        helpers::parse_currencies(string)
     }
 }
 
 impl TryFrom<&String> for Currencies {
     type Error = ParseError;
     
+    ghost try_from_gives = { λ string result. specs.ReadsCurrencies string.now result };
+    
     #[inline]
+    #[total]
     fn try_from(string: &String) -> Result<Self, Self::Error> {
-        Self::try_from(string.as_str())
+        helpers::parse_currencies(string.as_str())
     }
 }
 
 impl TryFrom<String> for Currencies {
     type Error = ParseError;
     
+    ghost try_from_gives = { λ string result. specs.ReadsCurrencies string result };
+    
     #[inline]
+    #[total]
     fn try_from(string: String) -> Result<Self, Self::Error> {
-        Self::try_from(string.as_str())
+        helpers::parse_currencies(string.as_str())
     }
 }
 
 impl std::str::FromStr for Currencies {
     type Err = ParseError;
     
+    ghost from_str_gives = { specs.ReadsCurrencies };
+    
     #[inline]
+    #[total]
     fn from_str(string: &str) -> Result<Self, Self::Err> {
-        let (
-            keys,
-            weapons,
-        ) = helpers::parse_currency_from_string(string)?;
-        
-        Ok(Self {
-            keys,
-            weapons,
-        })
+        helpers::parse_currencies(string)
     }
 }
 
@@ -695,7 +723,10 @@ impl std::str::FromStr for Currencies {
 impl TryFrom<FloatCurrencies> for Currencies {
     type Error = TryFromFloatCurrenciesError;
     
+    ghost try_from_gives = { λ currencies result. specs.FromDecimals currencies result };
+    
     #[inline]
+    #[total]
     fn try_from(currencies: FloatCurrencies) -> Result<Self, Self::Error> {
         if currencies.keys.fract() != 0.0 {
             return Err(TryFromFloatCurrenciesError::Fractional {
@@ -722,52 +753,73 @@ impl TryFrom<FloatCurrencies> for Currencies {
 impl TryFrom<&FloatCurrencies> for Currencies {
     type Error = TryFromFloatCurrenciesError;
     
+    ghost try_from_gives = { λ currencies result. specs.FromDecimals currencies.now result };
+    
     /// Converts [`FloatCurrencies`] to [`Currencies`].
     /// 
     /// # Errors
     /// - [`FloatCurrencies`] contains a fractional key value.
     /// - [`FloatCurrencies`] contains a value that is out of bounds.
     #[inline]
+    #[total]
     fn try_from(currencies: &FloatCurrencies) -> Result<Self, Self::Error> {
         Self::try_from(*currencies)
     }
 }
 
+/// Writes a count of keys. Only a single one is a "key".
+#[total]
+fn write_keys(f: &mut fmt::Formatter<'_>, keys: Currency) -> fmt::Result
+    ensures { specs.Shows (specs.exactly (specs.keys_text keys)) f.old f.new result }
+{
+    if keys == 1 {
+        write!(f, "1 key")
+    } else {
+        write!(f, "{keys} keys")
+    }
+}
+
+/// Writes weapons as refined metal, with either no decimals or two.
+#[total]
+fn write_metal(f: &mut fmt::Formatter<'_>, weapons: Currency) -> fmt::Result
+    ensures { specs.Shows (specs.exactly (specs.metal_text weapons)) f.old f.new result }
+{
+    // The sign is written on its own, since the whole part of -0.33 is 0, which has none.
+    let sign = if weapons < 0 { "-" } else { "" };
+    let int = (weapons / ONE_REF).abs();
+    let hundredths = (weapons % ONE_REF).abs() * 100 / ONE_REF;
+    
+    if hundredths == 0 {
+        return write!(f, "{sign}{int} ref");
+    }
+    
+    let (tenths, rest) = (hundredths / 10, hundredths % 10);
+    
+    write!(f, "{sign}{int}.{tenths}{rest} ref")
+}
+
 impl fmt::Display for Currencies {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fn format_keys(f: &mut fmt::Formatter, keys: Currency) -> fmt::Result {
-            if keys == 1 {
-                write!(f, "1 key")
-            } else {
-                write!(f, "{keys} keys")
-            }
-        }
-        
-        fn format_metal(f: &mut fmt::Formatter, weapons: Currency) -> fmt::Result {
-            // The sign is written on its own, since the whole part of -0.33 is 0, which has none.
-            let sign = if weapons < 0 { "-" } else { "" };
-            let int = (weapons / ONE_REF).abs();
-            let frac = (weapons % ONE_REF).abs() * 100 / ONE_REF;
-            
-            if frac == 0 {
-                write!(f, "{sign}{int} ref")
-            } else {
-                write!(f, "{sign}{int}.{frac:02} ref")
-            }
-        }
-        
+    /// The text that a plain `{}` writes.
+    ghost shows = { λ it. Some (specs.exactly (specs.written it)) };
+    
+    #[total]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_empty() {
-            write!(f, "0 keys, 0 ref")
-        } else if self.keys != 0 && self.weapons != 0 {
-            format_keys(f, self.keys)?;
-            write!(f, ", ")?;
-            format_metal(f, self.weapons)
-        } else if self.keys != 0 {
-            format_keys(f, self.keys)
-        } else {
-            // It can be assumed that metal is not zero.
-            format_metal(f, self.weapons)
+            return write!(f, "0 keys, 0 ref");
         }
+        
+        // Only one of the two is 0 from here on, and that one is left out.
+        if self.keys == 0 {
+            return write_metal(f, self.weapons);
+        }
+        
+        if self.weapons == 0 {
+            return write_keys(f, self.keys);
+        }
+        
+        write_keys(f, self.keys)?;
+        write!(f, ", ")?;
+        write_metal(f, self.weapons)
     }
 }
 
@@ -776,6 +828,75 @@ mod tests {
     use super::*;
     use crate::ref_to_weps;
 
+    /// What a caller gets from the contracts of `to_string` and `try_from`: up to 2^47 weapons on
+    /// either side of 0, which is 7.8 trillion refined, no text loses anything.
+    #[total]
+    fn reread(currencies: &Currencies) -> Result<Currencies, ParseError>
+        requires { magnitude currencies.now.weapons ≤ 2 ^ 47 }
+        ensures { result ≡ Ok currencies.now }
+    {
+        Currencies::try_from(currencies.to_string().as_str())
+    }
+    
+    #[test]
+    fn rereads_what_was_written() {
+        let currencies = Currencies { keys: -3, weapons: -17 };
+        
+        assert_eq!(currencies.to_string(), "-3 keys, -0.94 ref");
+        assert_eq!(reread(&currencies), Ok(currencies));
+        
+        for (keys, weapons) in [(0, 0), (1, 0), (-1, 1), (0, -17), (Currency::MAX, 1 << 47), (Currency::MIN, -(1 << 47))] {
+            let currencies = Currencies { keys, weapons };
+            
+            assert_eq!(currencies.to_string().parse::<Currencies>(), Ok(currencies));
+        }
+    }
+    
+    /// What a caller gets from the contracts of `From` and `TryFrom`: up to 2^24 keys and 2^20 weapons, which are 58,254
+    /// refined, nothing is lost by going through decimals.
+    #[total]
+    fn through_decimals(currencies: Currencies) -> Result<Currencies, TryFromFloatCurrenciesError>
+        requires { magnitude currencies.keys ≤ 2 ^ 24 }
+        requires { magnitude currencies.weapons ≤ 2 ^ 20 }
+        ensures { result ≡ Ok currencies }
+    {
+        Currencies::try_from(FloatCurrencies::from(currencies))
+    }
+    
+    #[test]
+    fn nothing_is_lost_through_decimals() {
+        let currencies = Currencies { keys: 2, weapons: 43 };
+        
+        assert_eq!(through_decimals(currencies).unwrap(), currencies);
+        
+        for (keys, weapons) in [(0, 0), (-3, -17), (1, 1), (1 << 24, 1 << 20), (-(1 << 24), -(1 << 20))] {
+            let currencies = Currencies { keys, weapons };
+            
+            assert_eq!(Currencies::try_from(&FloatCurrencies::from(&currencies)).unwrap(), currencies);
+        }
+        
+        for weapons in -20_000..20_000 {
+            let currencies = Currencies { keys: 0, weapons };
+            
+            assert_eq!(Currencies::try_from(&FloatCurrencies::from(&currencies)).unwrap(), currencies);
+        }
+    }
+    
+    #[test]
+    fn scales_by_a_decimal() {
+        let currencies = Currencies { keys: 10, weapons: -7 };
+        
+        assert_eq!(currencies * 0.5, Currencies { keys: 5, weapons: -4 });
+        assert_eq!(&currencies / 0.5, Currencies { keys: 20, weapons: -14 });
+        
+        let mut scaled = currencies;
+        
+        scaled *= 3.0;
+        assert_eq!(scaled, Currencies { keys: 30, weapons: -21 });
+        scaled /= 3.0;
+        assert_eq!(scaled, currencies);
+    }
+    
     #[test]
     fn currencies_equal() {
         assert_eq!(

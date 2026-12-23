@@ -42,7 +42,7 @@ inputs (prices, SKUs, colors, codes and machine IDs).
 | `currencies.rs`, `from_weapons`, `neaten` | Panic if the key price is 0, though documented as saturating | Leave the value in weapons | Seen |
 | `helpers.rs`, `parse_currencies` | An error's span points at the first place where the word's text occurs, so in `2 keys, 3 ke` at `keys` | Track positions | Seen |
 | `helpers.rs`, `parse_currency_from_string` | `nan ref` is 0, and `inf ref` is the largest value | New error `MetalOutOfBounds` | Seen |
-| `helpers.rs`, `parse_currency_from_string` | Above about 932,000 ref, metal is off by a weapon or more | Parse as `f64` | Seen |
+| `helpers.rs`, `parse_currency_from_string` | Metal can be off by a weapon: from about 932,000 ref for whole weapons, and from 14,563.86 ref for any decimals | Parse as `f64` | Seen |
 | `PartialEq` between the two types | Depends on the side: NaN metal equals 0 one way only | One comparison for both | Seen |
 | `float_currencies.rs`, `Ord` | NaN is equal to everything, which isn't an order | NaN is above every number | Seen |
 

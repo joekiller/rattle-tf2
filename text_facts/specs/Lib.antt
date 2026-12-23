@@ -1,6 +1,7 @@
 -- What a text reads as. `core` says the same as a relation, which can't be computed.
 
 pub mod Lemmas
+pub mod Splitting
 
 from Prim.Native.Nat use suc, ℕ, ◌-◌, ◌^◌
 from Rattle.core.specs.Numbers.Decimal use minus, plus, value_after

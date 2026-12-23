@@ -1,0 +1,200 @@
+-- What whole numbers are worth, as exact fractions, and how the errors of the parts add up.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, ℕ, ◌^◌
+from Rattle.tf2_price.crate.proofs.Decimals use plain, same_whole, whole_size, within
+from Rattle.tf2_price.crate.proofs.Parts use Cut, cut
+from Rattle.tf2_price.crate.proofs.Strict use cast_whole, difference
+from Rattle.tf2_price.specs use
+    Fits, IsNearest, IsWhole, IsWithoutFraction, SomeIf, fraction_worth, keys_worth, metal_worth, saturated, whole, whole_part, worth
+from Rattle.tf2_price.types use currencies-Currencies as Currencies
+from RattleFloats.Ieee use Float, binary32, canonicalize, to_signed, to_whole, toward_zero
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+from RattleFloats.Value use IsFinite, val
+from RattleIntegers.Integer use magnitude, negsuc, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from reals.Rational.Rat use abs, nat, neg, ℚ, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use Bool
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Whole numbers
+
+record Split (z : ℤ) : Type 0 where
+  p : ℕ
+  n : ℕ
+  is : z ≡ pos p -ℤ pos n
+  value : whole z ≡ nat p - nat n
+
+parted : (z : ℤ) (p n : ℕ) → z ≡ pos p -ℤ pos n → whole z ≡ nat p - nat n
+parted z p n is =
+    let d = difference p n in
+    ap whole is ∙ Q.≤_antisymm _ _ (lin d (reify atom) unfold follows in tt) (lin d (reify atom) unfold follows in tt)
+
+split_of : (z : ℤ) (p n : ℕ) → z ≡ pos p -ℤ pos n → Split z
+split_of z p n is = record { p = p; n = n; is = is; value = parted z p n is }
+
+split : (z : ℤ) → Split z
+split (pos p) = split_of (pos p) p 0 (grind (integers))
+split (negsuc n) = split_of (negsuc n) 0 (suc n) (grind (integers))
+
+pub whole-add : (a b : ℤ) → whole (a +ℤ b) ≡ whole a + whole b
+whole-add a b =
+    let one = split a in
+    let two = split b in
+    let is : a +ℤ b ≡ pos (N.◌+◌ one.p two.p) -ℤ pos (N.◌+◌ one.n two.n) = grind (integers, one.is, two.is) in
+    let sum = parted (a +ℤ b) (N.◌+◌ one.p two.p) (N.◌+◌ one.n two.n) is in
+    let facts = sum & one.value & two.value & Q.nat-add one.p two.p & Q.nat-add one.n two.n in
+    Q.≤_antisymm _ _ (lin facts (reify atom) unfold follows in tt) (lin facts (reify atom) unfold follows in tt)
+
+pub whole-mul : (a b : ℤ) → whole (a *ℤ b) ≡ whole a * whole b
+whole-mul a b =
+    let one = split a in
+    let two = split b in
+    let more = N.◌+◌ (N.◌*◌ one.p two.p) (N.◌*◌ one.n two.n) in
+    let less = N.◌+◌ (N.◌*◌ one.p two.n) (N.◌*◌ one.n two.p) in
+    let is : a *ℤ b ≡ pos more -ℤ pos less = grind (integers, one.is, two.is) in
+    let product = parted (a *ℤ b) more less is in
+    let sizes = Q.nat-add (N.◌*◌ one.p two.p) (N.◌*◌ one.n two.n) & Q.nat-add (N.◌*◌ one.p two.n) (N.◌*◌ one.n two.p)
+      & Q.nat-mul one.p two.p & Q.nat-mul one.n two.n & Q.nat-mul one.p two.n & Q.nat-mul one.n two.p in
+    let exact : (nat one.p - nat one.n) * (nat two.p - nat two.n) ≡ whole a * whole b =
+      ap (λ q. q * (nat two.p - nat two.n)) (sym one.value) ∙ ap (λ q. whole a * q) (sym two.value) in
+    product ∙ Q.≤_antisymm _ _ (lin sizes (reify atom) unfold follows in tt) (lin sizes (reify atom) unfold follows in tt) ∙ exact
+
+pub whole_worth : (it : Currencies) (price : ℤ) → whole (worth it price) ≡ whole it.keys * whole price + whole it.weapons
+whole_worth it price = whole-add (it.keys *ℤ price) it.weapons ∙ ap (λ q. q + whole it.weapons) (whole-mul it.keys price)
+
+pub one_whole : (r : Float) (a b : ℤ) → IsWhole r a → IsWhole r b → a ≡ b
+one_whole r a b (_, one) (_, two) =
+    same_whole a b (lin (one & two) (reify atom) unfold follows in tt, lin (one & two) (reify atom) unfold follows in tt)
+
+-- ---- A float that is near to an exact result, as an integer
+
+few_same : (n : ℤ) → N.◌≤◌ (magnitude n) (2 ^ 25) → saturated 64 n ≡ n
+few_same n few = grind (integers, few)
+
+pub few_fit : (n : ℤ) → N.◌≤◌ (magnitude n) (2 ^ 25) → Fits 64 n
+few_fit n few = grind (integers, few)
+
+-- What `strict_f32_to_currency` says of its result.
+abbrev pub Kept : Float → Option ℤ → Type 0
+Kept r found = (k : ℤ) → found ≡ some k → (w : ℤ) × IsWhole r w × N.◌≤◌ (magnitude w) (2 ^ 63) × (k ≡ saturated 64 w)
+
+abbrev pub Lost : Float → Option ℤ → Type 0
+Lost r found = found ≡ none → (w : ℤ) → IsWhole r w → ¬ N.◌≤◌ (magnitude w) (2 ^ 63)
+
+pub strict_whole : (r : Float) (w : ℤ) → IsWhole r w → N.◌≤◌ (magnitude w) (2 ^ 25) → (found : Option ℤ) → Kept r found → Lost r found → found ≡ some w
+strict_whole r w whole_is few none _ never = absurd (never refl w whole_is (omega only few))
+strict_whole r w whole_is few (some k) there _ =
+    let (w', whole_is', _, k_is) = there k refl in
+    ap some (k_is ∙ ap (saturated 64) (one_whole r w' w whole_is' whole_is) ∙ few_same w few)
+
+mod _ (error : ℚ) (r : Float) (exact : ℚ) (nearest : IsNearest error r exact) where
+  pub cast_near : (n : ℤ) → n ≡ to_signed 63 r → N.◌≤◌ (magnitude n) (2 ^ 24) × (abs (whole n - exact) ≤ error)
+  cast_near n is =
+      let (w, (finite, whole_is), few, near) = nearest in
+      let same : n ≡ w = is ∙ cast_whole r w finite whole_is ∙ few_same w (omega only few) in
+      subst (λ k. N.◌≤◌ (magnitude k) (2 ^ 24) × (abs (whole k - exact) ≤ error)) (sym same) (few, near)
+
+  pub strict_near : (found : Option ℤ) → Kept r found → Lost r found
+      → (n : ℤ) × (found ≡ some n) × N.◌≤◌ (magnitude n) (2 ^ 24) × (abs (whole n - exact) ≤ error)
+  strict_near found there never =
+      let (w, whole_is, few, near) = nearest in
+      (w, strict_whole r w whole_is (omega only few) found there never, few, near)
+
+-- ---- The sum
+
+pub metal_few : (x : Float) (m : ℤ) → abs (val x) ≤ nat 58254 → abs (whole m - metal_worth x) ≤ 9 // 16 → N.◌≤◌ (magnitude m) (2 ^ 21)
+metal_few x m size near =
+    let near' = within _ _ _ near in
+    let up = Ord.≤-abs ℚ_algebra (val x) in
+    let down = Ord.neg-≤-abs ℚ_algebra (val x) in
+    Q.nat_reflects _ _ (subst (λ q. q ≤ nat (2 ^ 21)) (whole_size m)
+      (Ord.abs-≤ ℚ_algebra _ _ (lin (near' & size & up & down) (reify atom) unfold follows in tt) (lin (near' & size & up & down) (reify atom) unfold follows in tt)))
+
+pub sum_few : (m f : ℤ) → N.◌≤◌ (magnitude m) (2 ^ 21) → N.◌≤◌ (magnitude f) (2 ^ 24) → N.◌≤◌ (magnitude (m +ℤ f)) (2 ^ 25)
+sum_few m f few few' = grind (integers, few, few')
+
+pub sum_same : (m f : ℤ) → N.◌≤◌ (magnitude m) (2 ^ 21) → N.◌≤◌ (magnitude f) (2 ^ 24) → saturated 64 (m +ℤ f) ≡ m +ℤ f
+sum_same m f few few' = few_same (m +ℤ f) (sum_few m f few few')
+
+-- Whole keys, and the fraction in weapons.
+pub keys_near : (x : Float) (price f : ℤ) (error : ℚ)
+    → abs (whole f - fraction_worth x price) ≤ error
+    → abs (whole (worth (record { keys = whole_part x; weapons = f }) price) - keys_worth x price) ≤ error
+keys_near x price f error near =
+    let near' = within _ _ _ near in
+    let is = whole_worth (record { keys = whole_part x; weapons = f }) price in
+    Ord.abs-≤ ℚ_algebra _ _ (lin (near' & is) (reify atom) unfold follows in tt) (lin (near' & is) (reify atom) unfold follows in tt)
+
+-- The same with metal.
+pub all_near : (x metal : Float) (price m f : ℤ)
+    → abs (whole f - fraction_worth x price) ≤ 5 // 8
+    → abs (whole m - metal_worth metal) ≤ 9 // 16
+    → abs (whole (worth (record { keys = whole_part x; weapons = m +ℤ f }) price) - (keys_worth x price + metal_worth metal)) ≤ 19 // 16
+all_near x metal price m f one two =
+    let one' = within _ _ _ one in
+    let two' = within _ _ _ two in
+    let is = whole_worth (record { keys = whole_part x; weapons = m +ℤ f }) price in
+    let sum = whole-add m f in
+    Ord.abs-≤ ℚ_algebra _ _ (lin (one' & two' & is & sum) (reify atom) unfold follows in tt) (lin (one' & two' & is & sum) (reify atom) unfold follows in tt)
+
+pub both_near : (x metal : Float) (price m k : ℤ)
+    → abs (whole k - keys_worth x price) ≤ 9 // 16
+    → abs (whole m - metal_worth metal) ≤ 9 // 16
+    → abs (whole (m +ℤ k) - (keys_worth x price + metal_worth metal)) ≤ 9 // 8
+both_near x metal price m k one two =
+    let one' = within _ _ _ one in
+    let two' = within _ _ _ two in
+    let sum = whole-add m k in
+    Ord.abs-≤ ℚ_algebra _ _ (lin (one' & two' & sum) (reify atom) unfold follows in tt) (lin (one' & two' & sum) (reify atom) unfold follows in tt)
+
+-- `checked_add` gives a sum that fits.
+pub added : (n : ℤ) (found : Option ℤ) → Fits 64 n → SomeIf found (Fits 64 n) n → found ≡ some n
+added n (some k) fits is = grind only is
+added n none fits is = absurd (is fits)
+
+pub wider : (x : Float) → abs (val x) ≤ nat 58254 → abs (val x) ≤ nat 65536
+wider x size = lin size (reify atom) unfold follows in tt
+
+-- The whole part, as `trunc` and the strict cast give it.
+pub keys_there : (x t : Float) → IsFinite x → abs (val x) ≤ nat (2 ^ 20) → canonicalize t ≡ to_whole toward_zero binary32 x
+    → (found : Option ℤ) → Kept t found → Lost t found
+    → (found ≡ some (whole_part x)) × IsWithoutFraction x (whole_part x)
+keys_there x t finite size is found there never =
+    let it = cut x finite (lin size (reify atom) unfold follows in tt) in
+    (strict_whole t (whole_part x) (plain t _ is it.trunc) (omega only (it.few)) found there never, it.part)
+
+-- All of `try_from_float_currencies_with`, from what its calls gave.
+pub record Whole (x metal : Float) (price : ℤ) (keys in_metal in_keys : Option ℤ) : Type 0 where
+  pub m : ℤ
+  pub f : ℤ
+  pub keys_is : keys ≡ some (whole_part x)
+  pub part : IsWithoutFraction x (whole_part x)
+  pub metal_is : in_metal ≡ some m
+  pub fraction_is : in_keys ≡ some f
+  pub fits : Fits 64 (m +ℤ f)
+  pub near : abs (whole (worth (record { keys = whole_part x; weapons = m +ℤ f }) price) - (keys_worth x price + metal_worth metal)) ≤ 19 // 16
+
+pub whole_all : (x metal t r : Float) (price : ℤ) (keys in_metal in_keys : Option ℤ)
+    → IsFinite x → abs (val x) ≤ nat (2 ^ 20) → abs (val metal) ≤ nat 58254
+    → canonicalize t ≡ to_whole toward_zero binary32 x → Kept t keys → Lost t keys
+    → (m : ℤ) × (in_metal ≡ some m) × (abs (whole m - metal_worth metal) ≤ 9 // 16)
+    → IsNearest (5 // 8) r (fraction_worth x price) → Kept r in_keys → Lost r in_keys
+    → Whole x metal price keys in_metal in_keys
+whole_all x metal t r price keys in_metal in_keys finite size metal_size t_is t_there t_never (m, metal_is, m_near) nearest there never =
+    let (keys_is, part) = keys_there x t finite size t_is keys t_there t_never in
+    let (f, fraction_is, f_few, f_near) = strict_near (5 // 8) r (fraction_worth x price) nearest in_keys there never in
+    record {
+      m = m;
+      f = f;
+      keys_is = keys_is;
+      part = part;
+      metal_is = metal_is;
+      fraction_is = fraction_is;
+      fits = few_fit (m +ℤ f) (sum_few m f (metal_few metal m metal_size m_near) f_few);
+      near = all_near x metal price m f f_near m_near;
+    }

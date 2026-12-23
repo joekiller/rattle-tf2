@@ -1,7 +1,10 @@
--- How currencies are ordered: by keys, and by weapons where the keys are the same. No key price comes into it.
+-- How currencies are ordered: by keys, and by weapons or metal where the keys are the same. No key price comes into it.
 
 use Rattle.core.specs.Traits.Cmp as cmp
 from Rattle.tf2_price.types use currencies-Currencies as Currencies
+from Rattle.tf2_price.types use float_currencies-FloatCurrencies as FloatCurrencies
+from Rattle.tf2_price.specs.Floats use float_order
+from std.Bool use Bool
 from std.Option use Option, some
 
 abbrev pub currencies-impl-Ord-for-Currencies-cmp : Currencies → Currencies → cmp.Ordering
@@ -9,3 +12,12 @@ currencies-impl-Ord-for-Currencies-cmp x y = cmp.and_then (cmp.int_cmp x.keys y.
 
 abbrev pub currencies-impl-PartialOrd-for-Currencies-partial_cmp : Currencies → Currencies → Option cmp.Ordering
 currencies-impl-PartialOrd-for-Currencies-partial_cmp x y = some (currencies-impl-Ord-for-Currencies-cmp x y)
+
+abbrev pub float_currencies-impl-Ord-for-FloatCurrencies-cmp : FloatCurrencies → FloatCurrencies → cmp.Ordering
+float_currencies-impl-Ord-for-FloatCurrencies-cmp x y = cmp.and_then (float_order x.keys y.keys) (float_order x.metal y.metal)
+
+abbrev pub float_currencies-impl-PartialOrd-for-FloatCurrencies-partial_cmp : FloatCurrencies → FloatCurrencies → Option cmp.Ordering
+float_currencies-impl-PartialOrd-for-FloatCurrencies-partial_cmp x y = some (float_currencies-impl-Ord-for-FloatCurrencies-cmp x y)
+
+abbrev pub float_currencies-impl-PartialEq-for-FloatCurrencies-eq : FloatCurrencies → FloatCurrencies → Bool
+float_currencies-impl-PartialEq-for-FloatCurrencies-eq x y = cmp.is_eq (float_currencies-impl-Ord-for-FloatCurrencies-cmp x y)

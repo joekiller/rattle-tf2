@@ -1,8 +1,9 @@
 #![dialect(Rust)]
 
-ghost { from RattleIntegers.Integer use magnitude };
+ghost { from RattleIntegers.Integer use magnitude, pos };
 ghost { from reals.Rational.Rat use ◌//◌ };
 
+use crate::{Currencies, FloatCurrencies};
 use crate::error::ParseError;
 use crate::types::Currency;
 use std::cmp::Ordering;
@@ -95,6 +96,52 @@ pub fn get_weapons_from_metal_float(value: f32) -> Currency
     (value * ONE_REF_FLOAT).round() as Currency
 }
 
+/// A count times a decimal, rounded to a whole number.
+#[total]
+pub fn times_decimal(count: Currency, num: f32) -> Currency
+    ensures { specs.IsNumber num → specs.IsCountTimes count num result }
+{
+    (count as f32 * num).round() as Currency
+}
+
+/// A count divided by a decimal, rounded to a whole number.
+#[total]
+pub fn over_decimal(count: Currency, num: f32) -> Currency
+    ensures { specs.IsNumber num → specs.IsCountOver count num result }
+{
+    (count as f32 / num).round() as Currency
+}
+
+/// What some keys are worth, rounded to a whole number of weapons. It is still a float, since the
+/// caller decides what becomes of a value that is out of bounds.
+#[inline]
+#[total]
+pub fn keys_in_weapons(keys: f32, key_price_weapons: Currency) -> f32
+    ensures { specs.IsNumber keys → magnitude key_price_weapons ≤ 2 ^ 20 → specs.IsAtMost 1048576 (specs.keys_worth keys key_price_weapons) → specs.IsNearest (9 // 16) result (specs.keys_worth keys key_price_weapons) }
+{
+    (keys * key_price_weapons as f32).round()
+}
+
+/// What the fraction of a count of keys is worth, rounded to a whole number of weapons.
+#[inline]
+#[total]
+pub fn fraction_in_weapons(keys: f32, key_price_weapons: Currency) -> f32
+    ensures { specs.AreFew keys key_price_weapons → specs.IsNearest (5 // 8) result (specs.fraction_worth keys key_price_weapons) }
+{
+    keys_in_weapons(keys.fract(), key_price_weapons)
+}
+
+/// The whole number of keys in a count that may have a fraction.
+#[inline]
+#[total]
+pub fn whole_keys(keys: f32) -> Currency
+    ensures value { result ≡ specs.whole_part keys }
+    ensures part { specs.IsNumber keys → specs.IsUpTo (specs.rational 1048576) keys → specs.IsWithoutFraction keys result }
+{
+    // A cast drops the fraction.
+    keys as Currency
+}
+
 /// Converts a float value into a metal value.
 /// 
 /// Checks for safe conversion.
@@ -104,13 +151,25 @@ pub fn get_weapons_from_metal_float(value: f32) -> Currency
 /// assert_eq!(tf2_price::checked_get_weapons_from_metal_float(0.33), Some(6));
 /// ```
 #[inline]
-pub fn checked_get_weapons_from_metal_float(value: f32) -> Option<Currency> {
+#[total]
+pub fn checked_get_weapons_from_metal_float(value: f32) -> Option<Currency>
+    // Up to 58,254 refined, which are 2^20 weapons, this is as near as `get_weapons_from_metal_float`. A NaN or an infinity gives nothing.
+    ensures near { specs.IsNumber value → specs.IsUpTo (specs.rational 58254) value → (weapons : ℤ) × (result ≡ Some weapons) × specs.Near (9 // 16) (specs.whole weapons) (specs.metal_worth value) }
+    ensures whole { specs.IsNumber value → (weapons : ℤ) → magnitude weapons ≤ 2 ^ 20 → specs.Near (3 // 10) (specs.metal_worth value) (specs.whole weapons) → result ≡ Some weapons }
+    ensures number { (weapons : ℤ) → result ≡ Some weapons → specs.IsNumber value }
+{
     strict_f32_to_currency((value * ONE_REF_FLOAT).round())
 }
 
 /// Converts an `f32` into a `Currency` safely.
 #[inline]
-pub fn strict_f32_to_currency(value: f32) -> Option<Currency> {
+#[total]
+pub fn strict_f32_to_currency(value: f32) -> Option<Currency>
+    // It gives the whole number that the float is, from -2^63 up to 2^63. That last one is `Currency::MAX` as a float,
+    // and becomes `Currency::MAX`, which is 1 less.
+    ensures some { (n : ℤ) → result ≡ Some n → (whole : ℤ) × specs.IsWhole value whole × magnitude whole ≤ 2 ^ 63 × (n ≡ specs.saturated types.types-BITS whole) }
+    ensures none { result ≡ None → (whole : ℤ) → specs.IsWhole value whole → ¬ (magnitude whole ≤ 2 ^ 63) }
+{
     let as_currency = value as Currency;
     
     if 
@@ -127,19 +186,19 @@ pub fn strict_f32_to_currency(value: f32) -> Option<Currency> {
     None
 }
 
-/// Splits off the next word of `string` at or after byte `from`.
-/// 
-/// Returns the word and the byte that it starts at, so an error can point at this very word. A
-/// search for the word's text would find its first occurrence, which may be an earlier one.
-fn next_word(string: &str, from: usize) -> Option<(usize, &str)> {
-    let rest = &string[from..];
+/// Splits off the first word of `text`, and gives it with what comes right after it.
+#[total]
+fn next_word(text: &str) -> Option<(&str, &str)>
+    ensures { specs.IsNextWord text.now result }
+{
     // Skip the whitespace in front. What is left starts with the word, or is empty.
-    let word = rest.trim_start();
-    let start = from + (rest.len() - word.len());
-    // The word ends at the next whitespace, or with the string.
-    let word = word.split_whitespace().next()?;
+    let trimmed = text.trim_start();
+    // The word ends at the next whitespace, or with the text.
+    let word = trimmed.split_whitespace().next()?;
+    // It is in front, so this always finds it.
+    let rest = trimmed.strip_prefix(word)?;
     
-    Some((start, word))
+    Some((word, rest))
 }
 
 /// Finds the count of each currency in a string such as "2 keys, 23.44 ref".
@@ -147,39 +206,41 @@ fn next_word(string: &str, from: usize) -> Option<(usize, &str)> {
 /// Flow: each part between commas has to be a count and then a name, and nothing else. The name
 /// decides which count it is. The counts are returned as text, since keys are whole numbers for
 /// one caller and floats for the other.
-fn parse_currencies(
+#[total]
+fn find_counts(
     string: &str,
-) -> Result<(Option<&str>, Option<&str>), ParseError> {
+) -> Result<(Option<&str>, Option<&str>), ParseError>
+    ensures { specs.CountsIn string.now result }
+{
     let mut keys = None;
     let mut metal = None;
     // The byte that the current part starts at.
     let mut part_start = 0;
     
     for part in string.split(',') {
-        // Words are looked for in the string up to the part's end, so their positions are the
-        // string's own.
         let part_end = part_start + part.len();
-        let until_end = &string[..part_end];
-        let (count_start, count_str) = next_word(until_end, part_start)
-            .ok_or(ParseError::MissingCount)?;
-        let (name_start, currency_name) = next_word(until_end, count_start + count_str.len())
-            .ok_or(ParseError::MissingCurrencyName)?;
-        let name_end = name_start + currency_name.len();
+        let (count, after_count) = next_word(part).ok_or(ParseError::MissingCount)?;
+        let (name, after_name) = next_word(after_count).ok_or(ParseError::MissingCurrencyName)?;
         
-        // We don't expect another element after the currency name.
-        if let Some((start, token)) = next_word(until_end, name_end) {
+        // We don't expect another element after the currency name. The position of a word is found
+        // from what comes after it, since a search would find its first occurrence.
+        if let Some((token, after)) = next_word(after_name) {
+            let end = part_end - after.len();
+            
             return Err(ParseError::UnexpectedToken {
-                span: start..(start + token.len()),
+                span: (end - token.len())..end,
             });
         }
         
-        if currency_name.eq_ignore_ascii_case(METAL_SYMBOL) {
-            metal = Some(count_str);
-        } else if currency_name.eq_ignore_ascii_case(KEYS_SYMBOL) || currency_name.eq_ignore_ascii_case(KEY_SYMBOL) {
-            keys = Some(count_str);
+        if name.eq_ignore_ascii_case(METAL_SYMBOL) {
+            metal = Some(count);
+        } else if name.eq_ignore_ascii_case(KEYS_SYMBOL) || name.eq_ignore_ascii_case(KEY_SYMBOL) {
+            keys = Some(count);
         } else {
+            let end = part_end - after_name.len();
+            
             return Err(ParseError::InvalidCurrencyName {
-                span: name_start..name_end,
+                span: (end - name.len())..end,
             });
         }
         
@@ -195,7 +256,10 @@ fn parse_currencies(
 }
 
 /// Converts refined metal to weapons, or `None` if it is NaN, infinite or out of bounds.
-fn weapons_from_metal_f64(value: f64) -> Option<Currency> {
+#[total]
+fn weapons_from_metal_f64(value: f64) -> Option<Currency>
+    ensures { specs.WeaponsFrom value result }
+{
     let weapons = (value * ONE_REF_FLOAT_64).round();
     
     // As a float, `Currency::MAX` rounds up to the first value that doesn't fit, hence the `<`.
@@ -207,40 +271,67 @@ fn weapons_from_metal_f64(value: f64) -> Option<Currency> {
     }
 }
 
-/// Parses currencies from a string.
-pub fn parse_currency_from_string(
-    string: &str,
-) -> Result<(Currency, Currency), ParseError> {
-    let (keys, metal) = parse_currencies(string)?;
-    let keys = keys
-        .map(|text| text.parse::<Currency>())
-        .transpose()?
-        .unwrap_or_default();
-    let metal = match metal {
-        // Convert the metal value to a weapon value.
-        Some(metal) => weapons_from_metal_f64(metal.parse::<f64>()?)
-            .ok_or(ParseError::MetalOutOfBounds)?,
-        None => 0,
-    };
+/// Reads a whole number. No text means 0.
+#[total]
+fn whole_from_text(text: Option<&str>) -> Result<Currency, ParseError>
+    ensures { specs.Gives (specs.or_zero (pos 0) (specs.integer specs.i64_max) (specs.text_of text)) result }
+{
+    let Some(text) = text else { return Ok(0) };
     
-    Ok((keys, metal))
+    Ok(text.parse::<Currency>()?)
 }
 
-/// Parses currencies from a string.
-pub fn parse_float_from_string(
-    string: &str,
-) -> Result<(f32, f32), ParseError> {
-    let (keys, metal) = parse_currencies(string)?;
-    let keys = keys
-        .map(|s| s.parse::<f32>())
-        .transpose()?
-        .unwrap_or_default();
-    let metal = metal
-        .map(|s| s.parse::<f32>())
-        .transpose()?
-        .unwrap_or_default();
+/// Reads a decimal, or a NaN or an infinity. No text means 0.
+#[total]
+fn float_from_text(text: Option<&str>) -> Result<f32, ParseError>
+    ensures { specs.Gives (specs.or_zero specs.positive_zero (specs.float_of specs.binary32) (specs.text_of text)) result }
+{
+    let Some(text) = text else { return Ok(0.0) };
     
-    Ok((keys, metal))
+    Ok(text.parse::<f32>()?)
+}
+
+/// Reads refined metal as weapons. No text means 0.
+#[total]
+fn weapons_from_text(text: Option<&str>) -> Result<Currency, ParseError>
+    ensures { (weapons : Option ℤ) × specs.MetalIs (specs.text_of text) weapons × specs.Gives weapons result }
+{
+    let Some(text) = text else { return Ok(0) };
+    
+    weapons_from_metal_f64(text.parse::<f64>()?).ok_or(ParseError::MetalOutOfBounds)
+}
+
+/// Reads currencies from a text. Decimals become weapons.
+#[total]
+pub fn parse_currencies(string: &str) -> Result<Currencies, ParseError>
+    ensures value { specs.IsReading string.now result }
+    ensures back { specs.ReadsBack string.now result }
+{
+    // What reads back is proved from what this gives, whichever way it returns.
+    read_currencies(string)
+}
+
+#[total]
+fn read_currencies(string: &str) -> Result<Currencies, ParseError>
+    ensures { specs.IsReading string.now result }
+{
+    let (keys, metal) = find_counts(string)?;
+    let keys = whole_from_text(keys)?;
+    let weapons = weapons_from_text(metal)?;
+    
+    Ok(Currencies { keys, weapons })
+}
+
+/// Reads currencies from a text. Decimals are kept.
+#[total]
+pub fn parse_float_currencies(string: &str) -> Result<FloatCurrencies, ParseError>
+    ensures { specs.ReadsFloats string.now result }
+{
+    let (keys, metal) = find_counts(string)?;
+    let keys = float_from_text(keys)?;
+    let metal = float_from_text(metal)?;
+    
+    Ok(FloatCurrencies { keys, metal })
 }
 
 /// Orders two floats, with NaN above every number and equal to itself.
@@ -248,14 +339,21 @@ pub fn parse_float_from_string(
 /// `<` and `>` are both false for a NaN, so an order that is built on them alone calls it equal to
 /// everything. That isn't transitive, and sorting relies on an order that is.
 #[inline]
-pub fn order_floats(a: f32, b: f32) -> Ordering {
+#[total]
+pub fn order_floats(a: f32, b: f32) -> Ordering
+    ensures { result ≡ specs.float_order a b }
+{
     if a < b {
         Ordering::Less
     } else if a > b {
         Ordering::Greater
     } else {
-        // Two equal numbers, or at least one NaN. `false` is less than `true`.
-        a.is_nan().cmp(&b.is_nan())
+        // Two equal numbers, or at least one NaN.
+        match (a.is_nan(), b.is_nan()) {
+            (false, true) => Ordering::Less,
+            (true, false) => Ordering::Greater,
+            _ => Ordering::Equal,
+        }
     }
 }
 

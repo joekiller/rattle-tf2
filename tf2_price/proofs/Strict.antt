@@ -1,0 +1,203 @@
+-- An `f32` as a whole number, without loss.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, zero, ℕ, ◌^◌, ◌-◌, ◌≤◌
+from Rattle.core.specs.Numbers.Int use saturated
+from Rattle.core.specs.Numbers.F64.Plain use is_finite
+from Rattle.tf2_price.crate.proofs.Decimals use same_count, same_whole, signed_abs, whole-neg, whole_size
+from Rattle.tf2_price.specs use IsWhole, whole
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, down, fin, fits, inf, nan, of_int, rounded, to_signed, up
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.Compare use eq_iff, le_iff
+from RattleFloats.Proofs.ErrorFree use canonicalize_finite
+from RattleFloats.Proofs.Exact use //_same, fl-fl
+from RattleFloats.Proofs.FloatOps use InRange, round_gives, rounded_made
+from RattleFloats.Proofs.Held use Held, Multiple_above, fl_reaches
+from RattleFloats.Proofs.RoundRat use fl-nat
+from RattleFloats.Proofs.Rounding use fl-neg
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, ◌&◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, signed, step, val
+from RattleIntegers.Integer use magnitude, neg_ℤ, negsuc, pos, ℤ, ◌-ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from RattleSep.Proofs.Ieee.Fits use down_pos
+from RattleSep.Proofs.Floats use rounded_same
+use reals.Rational.Rat as R
+from reals.Rational.Rat use abs, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌//◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use Bool, cond, false, true
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Casting a float that is a whole number
+
+signed_whole : (s : Bool) (k : ℕ) (w : ℤ) → signed s (nat k) ≡ whole w → w ≡ cond s (neg_ℤ (pos k)) (pos k)
+signed_whole false k w is = same_whole w (pos k) (lin is (reify atom) unfold follows in tt, lin is (reify atom) unfold follows in tt)
+signed_whole true k w is =
+    let is' = whole-neg k in
+    same_whole w (neg_ℤ (pos k)) (lin (is & is') (reify atom) unfold follows in tt, lin (is & is') (reify atom) unfold follows in tt)
+
+pub cast_whole : (x : Float) (w : ℤ) → IsFinite x → val x ≡ whole w → to_signed 63 x ≡ saturated 64 w
+unfolding val
+cast_whole (fin s m e) w _ is = by_sign s (signed_whole s (N.◌/◌ a (down e)) w (ap (signed s) (sym size) ∙ is))
+  where
+    a : ℕ
+    a = N.◌*◌ m (up e)
+    size : a // down e ≡ nat (N.◌/◌ a (down e))
+    size =
+      let equal : a // down e ≡ nat (magnitude w) = sym (signed_abs s a (down e)) ∙ ap abs is ∙ whole_size w in
+      equal ∙ ap nat (sym (same_count a (down e) (magnitude w) (down_pos e) equal))
+    by_sign : (t : Bool) → w ≡ cond t (neg_ℤ (pos (N.◌/◌ a (down e)))) (pos (N.◌/◌ a (down e))) → to_signed 63 (fin t m e) ≡ saturated 64 w
+    by_sign false same = rw same (grind (integers))
+    by_sign true same = rw same (grind (integers))
+cast_whole (inf _) _ never _ = absurd never
+cast_whole (nan _ _ _) _ never _ = absurd never
+
+-- ---- What a float holds
+
+pub kept_so : (x : Float) → T (fits binary32 x) → IsFinite x → rounded binary32 x ≡ x
+kept_so x it finite = rounded_same binary32 x it ∙ canonicalize_finite x finite
+
+pub held : (x : Float) → T (fits binary32 x) → IsFinite x → fl binary32 (val x) ≡ val x
+held x it finite =
+    let same = rounded_same binary32 x it ∙ canonicalize_finite x finite in
+    let (s, a, c, positive, is, value) = rounded_made binary32 x finite in
+    let (_, gives) = round_gives binary32 s a c positive (inr (subst IsFinite is (subst IsFinite (sym same) finite))) in
+    ap (fl binary32) value ∙ sym gives ∙ ap val (sym is ∙ same)
+
+in_range_63 : (x : ℚ) → abs x R.≤ nat (2 ^ 63) → InRange binary32 x
+in_range_63 x small =
+    (lin (small & Ord.neg-≤-abs ℚ_algebra x) (reify atom) unfold follows in tt,
+      lin (small & Ord.≤-abs ℚ_algebra x) (reify atom) unfold follows in tt)
+
+pub from_int : (n : ℤ) → N.◌≤◌ (magnitude n) (2 ^ 63) → HasVal (of_int binary32 n) (fl binary32 (whole n))
+from_int (pos n) few =
+    round_gives binary32 false n 1 omega (inl (in_range_63 (nat n) (subst (λ q. q R.≤ nat (2 ^ 63)) (sym (whole_size (pos n))) (Q.nat_mono _ _ few))))
+from_int (negsuc n) few =
+    round_gives binary32 true (suc n) 1 omega (inl (in_range_63 (neg (nat (suc n))) (subst (λ q. q R.≤ nat (2 ^ 63)) (sym (whole_size (negsuc n))) (Q.nat_mono _ _ few))))
+
+few_kept : (n : ℤ) → N.◌≤◌ (magnitude n) (2 ^ 24) → fl binary32 (whole n) ≡ whole n
+few_kept (pos n) few = fl-nat binary32 n few
+few_kept (negsuc n) few = fl-neg binary32 _ ∙ ap neg (fl-nat binary32 (suc n) few)
+
+step_one : step binary32 149 ≡ 𝟙
+step_one = //_same _ _ _ _ omega omega omega
+
+pub difference : (p n : ℕ) → (nat p R.- nat n) * 𝟙 ≡ whole (pos p -ℤ pos n)
+difference p n = by_order (N.◌-◌ p n) (N.◌-◌ n p) refl refl
+  where
+    by_order : (more less : ℕ) → N.◌-◌ p n ≡ more → N.◌-◌ n p ≡ less → (nat p R.- nat n) * 𝟙 ≡ whole (pos p -ℤ pos n)
+    by_order more zero is is' =
+      let sum : p ≡ N.◌+◌ n more = omega in
+      let it : pos p -ℤ pos n ≡ pos more = grind (integers, sum) in
+      Q.≤_antisymm _ _
+        (lin (ap nat sum & Q.nat-add n more & ap whole it) (reify atom) unfold follows in tt)
+        (lin (ap nat sum & Q.nat-add n more & ap whole it) (reify atom) unfold follows in tt)
+    by_order more (suc less) is is' =
+      let sum : n ≡ N.◌+◌ p (suc less) = omega in
+      let it : pos p -ℤ pos n ≡ negsuc less = grind (integers, sum) in
+      Q.≤_antisymm _ _
+        (lin (ap nat sum & Q.nat-add p (suc less) & ap whole it) (reify atom) unfold follows in tt)
+        (lin (ap nat sum & Q.nat-add p (suc less) & ap whole it) (reify atom) unfold follows in tt)
+
+-- From 2^23 on, floats are whole numbers.
+large_whole : (x : Float) → T (fits binary32 x) → IsFinite x → nat (2 ^ 23) R.≤ abs (val x) → (w : ℤ) × (val x ≡ whole w)
+large_whole x it finite large =
+    let (p, n, is) = Multiple_above binary32 149 (val x) (held x it finite) (lin (large & step_one) (reify atom) unfold follows in tt) in
+    (pos p -ℤ pos n, is ∙ ap (λ q. (nat p R.- nat n) * q) step_one ∙ difference p n)
+saturated_few : (w : ℤ) → N.◌≤◌ (magnitude (saturated 64 w)) (2 ^ 63)
+saturated_few w = grind (integers)
+
+abbrev pub least_float : Float
+least_float = of_int binary32 (neg_ℤ (pos 9223372036854775808))
+
+abbrev pub greatest_float : Float
+greatest_float = of_int binary32 (pos 9223372036854775807)
+
+least_val : HasVal least_float (neg (nat (2 ^ 63)))
+unfolding val
+least_val = (tt, ap neg (//_same _ _ _ _ omega omega omega))
+
+greatest_val : HasVal greatest_float (nat (2 ^ 63))
+unfolding val
+greatest_val = (tt, //_same _ _ _ _ omega omega omega)
+
+mod _ (x : Float) (it : T (fits binary32 x)) (finite : IsFinite x) where
+  -- What passes the tests is a whole number.
+  passed_whole : (n : ℤ) → N.◌≤◌ (magnitude n) (2 ^ 63) → F.eq x (of_int binary32 n) ≡ true → (w : ℤ) × (val x ≡ whole w)
+  passed_whole n small is =
+      let (fine, value) = from_int n small in
+      let same = (eq_iff x (of_int binary32 n) finite fine).0 (T_of_true _ is) ∙ value in
+      by_size same (N.◌-◌ (magnitude n) (2 ^ 24)) refl
+    where
+      by_size : val x ≡ fl binary32 (whole n) → (over : ℕ) → N.◌-◌ (magnitude n) (2 ^ 24) ≡ over → (w : ℤ) × (val x ≡ whole w)
+      by_size same zero is = (n, same ∙ few_kept n omega)
+      by_size same (suc _) is =
+        let large : nat (2 ^ 24) R.≤ abs (whole n) = subst (λ q. nat (2 ^ 24) R.≤ q) (sym (whole_size n)) (Q.nat_mono _ _ omega) in
+        let reaches = fl_reaches binary32 (nat (2 ^ 24)) (whole n) (fl-nat binary32 (2 ^ 24) omega) large in
+        large_whole x it finite (lin (reaches & ap abs same) (reify atom) unfold follows in tt)
+
+  bounded : (w : ℤ) → val x ≡ whole w → F.le least_float x ≡ true → F.le x greatest_float ≡ true → N.◌≤◌ (magnitude w) (2 ^ 63)
+  bounded w is low high =
+      let above = (le_iff least_float x least_val.0 finite).0 (T_of_true _ low) in
+      let under = (le_iff x greatest_float finite greatest_val.0).0 (T_of_true _ high) in
+      Q.nat_reflects _ _ (subst (λ q. q R.≤ nat (2 ^ 63)) (ap abs is ∙ whole_size w)
+        (Ord.abs-≤ ℚ_algebra _ _ (lin (above & under & least_val.1 & greatest_val.1) (reify atom) unfold follows in tt)
+          (lin (above & under & least_val.1 & greatest_val.1) (reify atom) unfold follows in tt)))
+
+  pub strict_some : (n : ℤ) → n ≡ to_signed 63 x → N.◌≤◌ (magnitude n) (2 ^ 63)
+      → F.eq x (of_int binary32 n) ≡ true
+      → F.le least_float x ≡ true
+      → F.le x greatest_float ≡ true
+      → (w : ℤ) × IsWhole x w × N.◌≤◌ (magnitude w) (2 ^ 63) × (n ≡ saturated 64 w)
+  strict_some n cast small same low high =
+      let (w, is) = passed_whole n small same in
+      (w, (finite, is), bounded w is low high, cast ∙ cast_whole x w finite is)
+
+  -- A whole number that is not too large passes them.
+  pub strict_passes : (w : ℤ) → val x ≡ whole w → N.◌≤◌ (magnitude w) (2 ^ 63)
+      → (F.eq x (of_int binary32 (to_signed 63 x)) ≡ true) × (F.le least_float x ≡ true) × (F.le x greatest_float ≡ true)
+  strict_passes w is small =
+      let size : abs (val x) R.≤ nat (2 ^ 63) = subst (λ q. q R.≤ nat (2 ^ 63)) (sym (ap abs is ∙ whole_size w)) (Q.nat_mono _ _ small) in
+      let up' = Ord.≤-abs ℚ_algebra (val x) in
+      let down' = Ord.neg-≤-abs ℚ_algebra (val x) in
+      (true_of_T _ ((eq_iff x (of_int binary32 (to_signed 63 x)) finite (fine_cast w is small).0).1 (sym (fine_cast w is small).1)),
+        true_of_T _ ((le_iff least_float x least_val.0 finite).1 (lin (least_val.1 & size & down') (reify atom) unfold follows in tt)),
+        true_of_T _ ((le_iff x greatest_float finite greatest_val.0).1 (lin (greatest_val.1 & size & up') (reify atom) unfold follows in tt)))
+    where
+      fine_cast : (w : ℤ) → val x ≡ whole w → N.◌≤◌ (magnitude w) (2 ^ 63) → HasVal (of_int binary32 (to_signed 63 x)) (val x)
+      fine_cast w is small = by_end (N.◌-◌ (2 ^ 63) (magnitude w)) refl
+        where
+          here : HasVal (of_int binary32 w) (val x)
+          here = subst (λ q. HasVal (of_int binary32 w) q) (ap (fl binary32) (sym is) ∙ held x it finite) (from_int w small)
+          same : saturated 64 w ≡ w → HasVal (of_int binary32 (to_signed 63 x)) (val x)
+          same kept = subst (λ n. HasVal (of_int binary32 n) (val x)) (sym (cast_whole x w finite is ∙ kept)) here
+          by_end : (left : ℕ) → N.◌-◌ (2 ^ 63) (magnitude w) ≡ left → HasVal (of_int binary32 (to_signed 63 x)) (val x)
+          by_end (suc _) room = same (grind (integers, room))
+          by_end zero none_left = by_kind w is omega
+            where
+              by_kind : (w' : ℤ) → val x ≡ whole w' → magnitude w' ≡ 2 ^ 63 → HasVal (of_int binary32 (to_signed 63 x)) (val x)
+              by_kind (pos n) is' end =
+                let kept : saturated 64 (pos n) ≡ pos 9223372036854775807 = grind (integers, end) in
+                subst (λ k. HasVal (of_int binary32 k) (val x)) (sym (cast_whole x (pos n) finite is' ∙ kept))
+                  (greatest_val.0, greatest_val.1 ∙ sym (is' ∙ ap nat end))
+              by_kind (negsuc n) is' end =
+                let kept : saturated 64 (negsuc n) ≡ neg_ℤ (pos 9223372036854775808) = grind (integers, end) in
+                subst (λ k. HasVal (of_int binary32 k) (val x)) (sym (cast_whole x (negsuc n) finite is' ∙ kept))
+                  (least_val.0, least_val.1 ∙ sym (is' ∙ ap (λ k. neg (nat k)) end))
+
+-- ---- `is_finite`
+
+pub finite_from : (x : Float) → is_finite x ≡ true → IsFinite x
+finite_from (fin _ _ _) _ = tt
+finite_from (inf _) is = grind only is
+finite_from (nan _ _ _) is = grind only is
+
+pub is_so : (x : Float) → IsFinite x → is_finite x ≡ true
+is_so (fin _ _ _) _ = refl
+is_so (inf _) never = absurd never
+is_so (nan _ _ _) never = absurd never

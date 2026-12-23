@@ -2,21 +2,58 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Decimals
+pub mod Text
+pub mod Wide
+pub mod Writing
+pub mod RoundTrip
+pub mod Rereading
+pub mod Strict
+pub mod Nearby
+pub mod Parts
+pub mod Worth
 
 from Rattle.core.specs.Lemmas.Auto use auto
-from Rattle.tf2_price.crate.proofs.Decimals use back, metal_near, up_to, weapons_near
+from Rattle.tf2_price.crate.proofs.Decimals use cast_is as count_cast, back, metal_near, up_to, weapons_near
 use Rattle.tf2_price.crate.needs as needs
-from Prim.Native.Nat use ◌-◌
-from Rattle.tf2_price.types use types-BITS
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ◌-◌, ◌<◌, ◌^◌
+from RattleLanguage.Target use address_space
+from Rattle.tf2_price.types use types-BITS, float_currencies-FloatCurrencies as FloatCurrencies
 from Rattle.tf2_price.specs use Near, metal_worth, whole
 from RattleFloats.Proofs.ErrorFree use canonicalize_finite
 from RattleFloats.Value use IsFinite, val
 from RattleIeee.Float use binary32
-from RattleIntegers.Integer use ℤ
+from RattleFloats.Ieee use canonicalize, to_whole, toward_zero
+from RattleIntegers.Integer use magnitude, ℤ, ◌+ℤ◌
 from RattleIntegers.Proofs.Integer use integers
 from RattleSep.Proofs.Floats use rounded_same
-from reals.Rational.Rat use ◌//◌
-from std.Path use ap, subst, sym, ◌∙◌
+from reals.Rational.Rat use nat, ◌*◌, ◌/◌, ◌//◌
+from std.Path use ap, ap₂, refl, subst, subst₂, sym, ◌∙◌
+from Rattle.text_facts.specs.Lemmas.Case use names
+from std.List use [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+from Rattle.text_facts.specs.Lemmas.Splitting use at_start, next_part
+from Rattle.text_facts.specs.Splitting use IsWord, parts, parts_left
+from Rattle.tf2_price.specs.Text use Counts, IsReading, keys_text, sign_text, written, i64_max, IsNextWord, comma, counted, key_name, keys_name, ref_name, text_of
+from std.Option use Option, none, some
+from Rattle.core.specs.Numbers.FloatText use binary64, float_of
+from Rattle.text_facts.specs use Gives
+from Rattle.text_facts.specs.Lemmas.Numbers use gives_float_of, gives_integer
+from Rattle.tf2_price.crate.proofs.Wide use in_bounds
+from Rattle.tf2_price.crate.proofs.Rereading use rereads
+from Rattle.tf2_price.crate.proofs.Writing use no_decimals, rest_part, two_decimals, whole_part
+from Rattle.std.specs.Fmt use exactly
+from Rattle.std.specs.Lemmas.Fmt use HasShown, nothing_yet, then_shown
+use Rattle.tf2_price.crate.proofs.Wide as Wide
+from RattleFloats.Ieee use Float, to_signed
+from Rattle.tf2_price.specs.Lemmas.Order use greater_so, less_so, otherwise
+use Rattle.tf2_price.crate.proofs.Nearby as Nearby
+use Rattle.tf2_price.crate.proofs.Parts as Parts
+from RattleFloats.Solve.Rat use atom, follows, lin
+use Rattle.tf2_price.crate.proofs.Worth as Worth
+from Rattle.tf2_price.specs use AreFew, IsWhole, AreFewWithMetal, Fits, IsNearest, IsUpTo, IsWithoutFraction, SomeIf, fraction_worth, whole_part as exact_part, float_worth, keys_worth, worth
+from Rattle.tf2_price.crate.proofs.Strict use finite_from, kept_so, is_so, strict_passes, strict_some
+from Rattle.tf2_price.crate.proofs.Text use metal_there, fits_in, goes_on, it_was, it_was_none, named, no_count, no_name, no_such_name, onward, room, small, too_many, turn, whole_room, next_found, no_next, still_there, what_follows
 
 pub ruleset default_tactic = (auto, integers)
 
@@ -38,3 +75,420 @@ pub helpers-get_weapons_from_metal_float-returns-clause-whole {𝓁} : needs.hel
 helpers-get_weapons_from_metal_float-returns-clause-whole known finite weapons few near =
     let small = up_to known.args.value weapons few near in
     back known.args.value known.cast.result weapons (helpers-get_weapons_from_metal_float-returns-clause-near known finite small) near
+
+-- ---- Reading a text
+
+pub helpers-next_word-returns-in_err-word {𝓁} : needs.helpers-next_word-returns-in_err-word-goal {𝓁}
+helpers-next_word-returns-in_err-word known =
+    let left = known.split_whitespace.ensures.value in
+    no_next known.args.text.now known.trim_start-trimmed.result.now known.split_whitespace.result known.borrow-next.new known.next-word.result
+      left known.trim_start-trimmed.ensures.value known.next-word.ensures.value.lower known.in_err-word.is
+
+pub helpers-next_word-returns-in_err-rest {𝓁} : needs.helpers-next_word-returns-in_err-rest-goal {𝓁}
+helpers-next_word-returns-in_err-rest known =
+    let (_, same) = next_found known.args.text.now known.trim_start-trimmed.result.now known.split_whitespace.result known.borrow-next.new known.next-word.result known.in_ok-word.field-0
+      known.split_whitespace.ensures.value known.trim_start-trimmed.ensures.value known.next-word.ensures.value.lower known.in_ok-word.is in
+    absurd (still_there known.trim_start-trimmed.result.now known.in_ok-word.field-0.now known.borrow-next.new known.strip_prefix-rest.result same
+      known.strip_prefix-rest.ensures.value known.in_err-rest.is)
+
+pub helpers-next_word-returns {𝓁} : needs.helpers-next_word-returns-goal {𝓁}
+helpers-next_word-returns known =
+    let (is_word, same) = next_found known.args.text.now known.trim_start-trimmed.result.now known.split_whitespace.result known.borrow-next.new known.next-word.result known.in_ok-word.field-0
+      known.split_whitespace.ensures.value known.trim_start-trimmed.ensures.value known.next-word.ensures.value.lower known.in_ok-word.is in
+    subst (IsWord known.args.text.now known.in_ok-word.field-0.now)
+      (sym (what_follows known.trim_start-trimmed.result.now known.in_ok-word.field-0.now known.borrow-next.new known.strip_prefix-rest.result known.in_ok-rest.field-0 same
+        known.strip_prefix-rest.ensures.value known.in_ok-rest.is)) is_word
+
+pub helpers-find_counts-loop-part-init {𝓁} : needs.helpers-find_counts-loop-part-init-goal {𝓁}
+helpers-find_counts-loop-part-init known =
+    rw known.split.ensures.value (at_start comma small known.args.string.now, (λ _ counts. counts), (λ _ _. refl), omega only (whole_room known.args.string.now))
+
+pub helpers-find_counts-add-part_end-allowed {𝓁} : needs.helpers-find_counts-add-part_end-allowed-goal {𝓁}
+helpers-find_counts-add-part_end-allowed known too_long =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    absurd (omega only (too_long, fits, ap room same, known.len.ensures.value, known.ranges.string-facts))
+
+pub helpers-find_counts-add-part_start-allowed {𝓁} : needs.helpers-find_counts-add-part_start-allowed-goal {𝓁}
+helpers-find_counts-add-part_start-allowed known too_long =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let wide : 1 < address_space known.target = grind (known.target-width) in
+    absurd (omega only (too_long, wide, fits, ap room same, known.len.ensures.value, known.part_end.is, known.ranges.string-facts))
+
+pub helpers-find_counts-sub-end-allowed {𝓁} : needs.helpers-find_counts-sub-end-allowed-goal {𝓁}
+helpers-find_counts-sub-end-allowed known too_long =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let one : IsNextWord known.in-Some.field-0.now (some known.in_ok-count.field-0) = subst (IsNextWord known.in-Some.field-0.now) (it_was known.next_word.result known.ok_or-count.result _ known.in_ok-count.field-0 known.ok_or-count.ensures.value known.in_ok-count.is) known.next_word.ensures.value in
+    let two : IsNextWord known.in_ok-count.field-0.1.now (some known.in_ok-name.field-0) = subst (IsNextWord known.in_ok-count.field-0.1.now) (it_was known.next_word-2.result known.ok_or-name.result _ known.in_ok-name.field-0 known.ok_or-name.ensures.value known.in_ok-name.is) known.next_word-2.ensures.value in
+    let three : IsNextWord known.in_ok-name.field-0.1.now (some known.in-Some-next_word.field-0) = subst (IsNextWord known.in_ok-name.field-0.1.now) known.in-Some-next_word.is known.next_word-3.ensures.value in
+    absurd (omega only (too_long, fits_in known.in-Some.field-0.now known.in_ok-count.field-0.0.now known.in_ok-count.field-0.1.now one, fits_in known.in_ok-count.field-0.1.now known.in_ok-name.field-0.0.now known.in_ok-name.field-0.1.now two, fits_in known.in_ok-name.field-0.1.now known.in-Some-next_word.field-0.0.now known.in-Some-next_word.field-0.1.now three, known.len.ensures.value, known.part_end.is, known.len-in-Some.ensures.value))
+
+pub helpers-find_counts-sub-allowed {𝓁} : needs.helpers-find_counts-sub-allowed-goal {𝓁}
+helpers-find_counts-sub-allowed known too_long =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let one : IsNextWord known.in-Some.field-0.now (some known.in_ok-count.field-0) = subst (IsNextWord known.in-Some.field-0.now) (it_was known.next_word.result known.ok_or-count.result _ known.in_ok-count.field-0 known.ok_or-count.ensures.value known.in_ok-count.is) known.next_word.ensures.value in
+    let two : IsNextWord known.in_ok-count.field-0.1.now (some known.in_ok-name.field-0) = subst (IsNextWord known.in_ok-count.field-0.1.now) (it_was known.next_word-2.result known.ok_or-name.result _ known.in_ok-name.field-0 known.ok_or-name.ensures.value known.in_ok-name.is) known.next_word-2.ensures.value in
+    let three : IsNextWord known.in_ok-name.field-0.1.now (some known.in-Some-next_word.field-0) = subst (IsNextWord known.in_ok-name.field-0.1.now) known.in-Some-next_word.is known.next_word-3.ensures.value in
+    absurd (omega only (too_long, fits_in known.in-Some.field-0.now known.in_ok-count.field-0.0.now known.in_ok-count.field-0.1.now one, fits_in known.in_ok-count.field-0.1.now known.in_ok-name.field-0.0.now known.in_ok-name.field-0.1.now two, fits_in known.in_ok-name.field-0.1.now known.in-Some-next_word.field-0.0.now known.in-Some-next_word.field-0.1.now three, known.len.ensures.value, known.part_end.is, known.len-in-Some.ensures.value, known.end.is, known.len-in-Some-2.ensures.value))
+
+pub helpers-find_counts-sub-end-else-eq_ignore_ascii_case-allowed {𝓁} : needs.helpers-find_counts-sub-end-else-eq_ignore_ascii_case-allowed-goal {𝓁}
+helpers-find_counts-sub-end-else-eq_ignore_ascii_case-allowed known too_long =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let one : IsNextWord known.in-Some.field-0.now (some known.in_ok-count.field-0) = subst (IsNextWord known.in-Some.field-0.now) (it_was known.next_word.result known.ok_or-count.result _ known.in_ok-count.field-0 known.ok_or-count.ensures.value known.in_ok-count.is) known.next_word.ensures.value in
+    let two : IsNextWord known.in_ok-count.field-0.1.now (some known.in_ok-name.field-0) = subst (IsNextWord known.in_ok-count.field-0.1.now) (it_was known.next_word-2.result known.ok_or-name.result _ known.in_ok-name.field-0 known.ok_or-name.ensures.value known.in_ok-name.is) known.next_word-2.ensures.value in
+    absurd (omega only (too_long, fits_in known.in-Some.field-0.now known.in_ok-count.field-0.0.now known.in_ok-count.field-0.1.now one, fits_in known.in_ok-count.field-0.1.now known.in_ok-name.field-0.0.now known.in_ok-name.field-0.1.now two, known.len.ensures.value, known.part_end.is, known.len-else-eq_ignore_ascii_case.ensures.value))
+
+pub helpers-find_counts-sub-else-eq_ignore_ascii_case-allowed {𝓁} : needs.helpers-find_counts-sub-else-eq_ignore_ascii_case-allowed-goal {𝓁}
+helpers-find_counts-sub-else-eq_ignore_ascii_case-allowed known too_long =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let one : IsNextWord known.in-Some.field-0.now (some known.in_ok-count.field-0) = subst (IsNextWord known.in-Some.field-0.now) (it_was known.next_word.result known.ok_or-count.result _ known.in_ok-count.field-0 known.ok_or-count.ensures.value known.in_ok-count.is) known.next_word.ensures.value in
+    let two : IsNextWord known.in_ok-count.field-0.1.now (some known.in_ok-name.field-0) = subst (IsNextWord known.in_ok-count.field-0.1.now) (it_was known.next_word-2.result known.ok_or-name.result _ known.in_ok-name.field-0 known.ok_or-name.ensures.value known.in_ok-name.is) known.next_word-2.ensures.value in
+    absurd (omega only (too_long, fits_in known.in-Some.field-0.now known.in_ok-count.field-0.0.now known.in_ok-count.field-0.1.now one, fits_in known.in_ok-count.field-0.1.now known.in_ok-name.field-0.0.now known.in_ok-name.field-0.1.now two, known.len.ensures.value, known.part_end.is, known.len-else-eq_ignore_ascii_case.ensures.value, known.end.is, known.len-else-eq_ignore_ascii_case-2.ensures.value))
+
+pub helpers-find_counts-returns-in_err-count {𝓁} : needs.helpers-find_counts-returns-in_err-count-goal {𝓁}
+helpers-find_counts-returns-in_err-count known =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let on = onward (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    (none, on none (no_count known.in-Some.field-0.now (parts_left comma known.borrow-next.new) _ (subst (IsNextWord known.in-Some.field-0.now) (it_was_none known.next_word.result known.ok_or-count.result _ known.in_err-count.field-0 known.ok_or-count.ensures.value known.in_err-count.is) known.next_word.ensures.value)), refl)
+
+pub helpers-find_counts-returns-in_err-name {𝓁} : needs.helpers-find_counts-returns-in_err-name-goal {𝓁}
+helpers-find_counts-returns-in_err-name known =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let on = onward (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let one : IsNextWord known.in-Some.field-0.now (some known.in_ok-count.field-0) = subst (IsNextWord known.in-Some.field-0.now) (it_was known.next_word.result known.ok_or-count.result _ known.in_ok-count.field-0 known.ok_or-count.ensures.value known.in_ok-count.is) known.next_word.ensures.value in
+    (none, on none (no_name known.in-Some.field-0.now (parts_left comma known.borrow-next.new) _ known.in_ok-count.field-0.0 known.in_ok-count.field-0.1 one (subst (IsNextWord known.in_ok-count.field-0.1.now) (it_was_none known.next_word-2.result known.ok_or-name.result _ known.in_err-name.field-0 known.ok_or-name.ensures.value known.in_err-name.is) known.next_word-2.ensures.value)), refl)
+
+pub helpers-find_counts-returns-in-Some {𝓁} : needs.helpers-find_counts-returns-in-Some-goal {𝓁}
+helpers-find_counts-returns-in-Some known =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let on = onward (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let one : IsNextWord known.in-Some.field-0.now (some known.in_ok-count.field-0) = subst (IsNextWord known.in-Some.field-0.now) (it_was known.next_word.result known.ok_or-count.result _ known.in_ok-count.field-0 known.ok_or-count.ensures.value known.in_ok-count.is) known.next_word.ensures.value in
+    let two : IsNextWord known.in_ok-count.field-0.1.now (some known.in_ok-name.field-0) = subst (IsNextWord known.in_ok-count.field-0.1.now) (it_was known.next_word-2.result known.ok_or-name.result _ known.in_ok-name.field-0 known.ok_or-name.ensures.value known.in_ok-name.is) known.next_word-2.ensures.value in
+    let three : IsNextWord known.in_ok-name.field-0.1.now (some known.in-Some-next_word.field-0) = subst (IsNextWord known.in_ok-name.field-0.1.now) known.in-Some-next_word.is known.next_word-3.ensures.value in
+    (none, on none (too_many known.in-Some.field-0.now (parts_left comma known.borrow-next.new) _ known.in_ok-count.field-0.0 known.in_ok-count.field-0.1 known.in_ok-name.field-0.0 known.in_ok-name.field-0.1 one two known.in-Some-next_word.field-0.0 known.in-Some-next_word.field-0.1 three), refl)
+
+pub helpers-find_counts-returns-else-eq_ignore_ascii_case {𝓁} : needs.helpers-find_counts-returns-else-eq_ignore_ascii_case-goal {𝓁}
+helpers-find_counts-returns-else-eq_ignore_ascii_case known =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let on = onward (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let one : IsNextWord known.in-Some.field-0.now (some known.in_ok-count.field-0) = subst (IsNextWord known.in-Some.field-0.now) (it_was known.next_word.result known.ok_or-count.result _ known.in_ok-count.field-0 known.ok_or-count.ensures.value known.in_ok-count.is) known.next_word.ensures.value in
+    let two : IsNextWord known.in_ok-count.field-0.1.now (some known.in_ok-name.field-0) = subst (IsNextWord known.in_ok-count.field-0.1.now) (it_was known.next_word-2.result known.ok_or-name.result _ known.in_ok-name.field-0 known.ok_or-name.ensures.value known.in_ok-name.is) known.next_word-2.ensures.value in
+    let nothing : IsNextWord known.in_ok-name.field-0.1.now none = subst (IsNextWord known.in_ok-name.field-0.1.now) known.in-None.is known.next_word-3.ensures.value in
+    let names = named known.in_ok-count.field-0.0 known.in_ok-name.field-0.0 _ _ _ _ known.eq_ignore_ascii_case.ensures.value known.eq_ignore_ascii_case-else-eq_ignore_ascii_case.ensures.value known.eq_ignore_ascii_case-else-eq_ignore_ascii_case-2.ensures.value in
+    (none, on none (no_such_name known.in-Some.field-0.now (parts_left comma known.borrow-next.new) _ known.in_ok-count.field-0.0 known.in_ok-count.field-0.1 known.in_ok-name.field-0.0 known.in_ok-name.field-0.1 one two nothing
+      (names ∙ grind only (known.if-eq_ignore_ascii_case.is, known.if-eq_ignore_ascii_case-else-eq_ignore_ascii_case.is, known.if-eq_ignore_ascii_case-else-eq_ignore_ascii_case-2.is))), refl)
+
+pub helpers-find_counts-loop-part-preserved {𝓁} : needs.helpers-find_counts-loop-part-preserved-goal {𝓁}
+helpers-find_counts-loop-part-preserved known =
+    let (splits, carries, fresh, fits) = known.loop-part.invariant in
+    let follows = next_part comma small _ known.loop-part.part-iterator known.next.result known.borrow-next.new splits known.next.ensures.value.lower in
+    let (splits', same) = turn (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let on = onward (parts comma known.args.string.now) known.loop-part.part-iterator known.borrow-next.new _ known.next.result known.in-Some.field-0 splits carries follows known.in-Some.is in
+    let one : IsNextWord known.in-Some.field-0.now (some known.in_ok-count.field-0) = subst (IsNextWord known.in-Some.field-0.now) (it_was known.next_word.result known.ok_or-count.result _ known.in_ok-count.field-0 known.ok_or-count.ensures.value known.in_ok-count.is) known.next_word.ensures.value in
+    let two : IsNextWord known.in_ok-count.field-0.1.now (some known.in_ok-name.field-0) = subst (IsNextWord known.in_ok-count.field-0.1.now) (it_was known.next_word-2.result known.ok_or-name.result _ known.in_ok-name.field-0 known.ok_or-name.ensures.value known.in_ok-name.is) known.next_word-2.ensures.value in
+    let nothing : IsNextWord known.in_ok-name.field-0.1.now none = subst (IsNextWord known.in_ok-name.field-0.1.now) known.in-None.is known.next_word-3.ensures.value in
+    let next : Counts = record { keys = text_of known.if-eq_ignore_ascii_case.keys; metal = text_of known.if-eq_ignore_ascii_case.metal } in
+    let name = known.in_ok-name.field-0.0.now in
+    let counts_as : counted (record { keys = text_of known.loop-part.keys; metal = text_of known.loop-part.metal }) (known.in_ok-count.field-0.0.now ∷ (name ∷ [])) ≡ some next =
+      grind only (names name ref_name refl, names name keys_name refl, names name key_name refl, known.if-eq_ignore_ascii_case.branch, known.eq_ignore_ascii_case.ensures.value) in
+    let one_at_least : next.keys ≡ none → ¬ (next.metal ≡ none) = grind only (known.if-eq_ignore_ascii_case.branch) in
+    (splits',
+      (λ found counts. on found (goes_on known.in-Some.field-0.now (parts_left comma known.borrow-next.new) _ known.in_ok-count.field-0.0 known.in_ok-count.field-0.1 known.in_ok-name.field-0.0 known.in_ok-name.field-0.1 one two next found nothing counts_as counts)),
+      (λ no_keys no_metal. absurd (one_at_least no_keys no_metal)),
+      omega only (fits, ap room same, known.len.ensures.value, known.part_end.is))
+
+pub helpers-whole_from_text-returns-in_err-parse {𝓁} : needs.helpers-whole_from_text-returns-in_err-parse-goal {𝓁}
+helpers-whole_from_text-returns-in_err-parse known =
+    grind (auto, gives_integer i64_max known.in-Some.field-0.now known.parse.result known.parse.ensures.value)
+
+pub helpers-whole_from_text-returns {𝓁} : needs.helpers-whole_from_text-returns-goal {𝓁}
+helpers-whole_from_text-returns known =
+    grind (auto, gives_integer i64_max known.in-Some.field-0.now known.parse.result known.parse.ensures.value)
+
+pub helpers-float_from_text-returns-in_err-parse {𝓁} : needs.helpers-float_from_text-returns-in_err-parse-goal {𝓁}
+helpers-float_from_text-returns-in_err-parse known =
+    grind (auto, gives_float_of binary32 known.in-Some.field-0.now known.parse.result known.parse.ensures.value)
+
+pub helpers-float_from_text-returns {𝓁} : needs.helpers-float_from_text-returns-goal {𝓁}
+helpers-float_from_text-returns known =
+    grind (auto, gives_float_of binary32 known.in-Some.field-0.now known.parse.result known.parse.ensures.value)
+
+pub helpers-weapons_from_text-returns-in_err-parse {𝓁} : needs.helpers-weapons_from_text-returns-in_err-parse-goal {𝓁}
+helpers-weapons_from_text-returns-in_err-parse known =
+    let no_float : float_of binary64 known.in-Some.field-0.now ≡ none =
+      subst (Gives (float_of binary64 known.in-Some.field-0.now)) known.in_err-parse.is
+        (gives_float_of binary64 known.in-Some.field-0.now known.parse.result known.parse.ensures.value) in
+    (none, rw (known.in-Some.is, no_float) refl, refl)
+
+pub helpers-weapons_from_text-returns {𝓁} : needs.helpers-weapons_from_text-returns-goal {𝓁}
+helpers-weapons_from_text-returns known =
+    metal_there known.args.text known.in-Some.field-0 known.parse.result known.in-Some.is
+      (gives_float_of binary64 known.in-Some.field-0.now known.parse.result known.parse.ensures.value)
+      known.in_ok-parse.field-0 known.weapons_from_metal_f64.result known.ok_or.result _ known.in_ok-parse.is
+      known.weapons_from_metal_f64.ensures.value known.ok_or.ensures.value
+
+pub helpers-weapons_from_metal_f64-returns {𝓁} : needs.helpers-weapons_from_metal_f64-returns-goal {𝓁}
+helpers-weapons_from_metal_f64-returns known =
+    ((λ finite size.
+        let same = rounded_same binary64 known.args.value known.ranges.value.0 ∙ canonicalize_finite known.args.value finite in
+        let (finite', size', near) = Wide.weapons_near known.args.value known.mul.result known.round-weapons.result same finite size
+          known.mul.ensures.value known.round-weapons.ensures.value in
+        let (low, high) = in_bounds known.round-weapons.result finite' size' in
+        (to_signed 63 known.round-weapons.result, grind only (low, high, known.after-if-weapons-rounding_cast.branch), near)),
+      λ never. grind (known.after-if-weapons-rounding_cast.branch))
+
+-- ---- Writing
+
+pub currencies-write_metal-returns-then-hundredths-eq0 {𝓁} : needs.currencies-write_metal-returns-then-hundredths-eq0-goal {𝓁}
+currencies-write_metal-returns-then-hundredths-eq0 known =
+    let weapons = known.args.weapons in
+    let int = whole_part weapons known.abs-int.result known.abs-int.ensures.value in
+    let left = rest_part weapons known.abs.result known.hundredths.result known.abs.ensures.value known.hundredths.is in
+    let sign : known.if-weapons-lt0.sign.now ≡ sign_text weapons = grind (integers, known.if-weapons-lt0.branch) in
+    grind (auto, no_decimals weapons known.abs-int.result known.hundredths.result known.if-weapons-lt0.sign.now sign int left known.if-hundredths-eq0.is)
+
+pub currencies-write_metal-returns {𝓁} : needs.currencies-write_metal-returns-goal {𝓁}
+currencies-write_metal-returns known =
+    let weapons = known.args.weapons in
+    let int = whole_part weapons known.abs-int.result known.abs-int.ensures.value in
+    let left = rest_part weapons known.abs.result known.hundredths.result known.abs.ensures.value known.hundredths.is in
+    let sign : known.if-weapons-lt0.sign.now ≡ sign_text weapons = grind (integers, known.if-weapons-lt0.branch) in
+    grind (auto, append_assoc, append-nil, two_decimals weapons known.abs-int.result known.hundredths.result known.if-weapons-lt0.sign.now sign int left known.if-hundredths-eq0.is)
+
+pub currencies-impl-fmt-Display-for-Currencies-fmt-returns {𝓁} : needs.currencies-impl-fmt-Display-for-Currencies-fmt-returns-goal {𝓁}
+currencies-impl-fmt-Display-for-Currencies-fmt-returns known =
+    let it = known.args.self.now in
+    let one : HasShown (exactly (keys_text it.keys)) known.args.f.old known.borrow-write_keys-2.new =
+      then_shown (nothing_yet {text = exactly []} refl) known.write_keys-2.ensures.value (grind (auto)) in
+    let two : HasShown (exactly (keys_text it.keys ++ [ comma, 32 ])) known.args.f.old known.write!borrow-write_fmt-2.new =
+      then_shown one (known.write!write_fmt-2.ensures.shows refl) (grind (auto, append-nil, append_assoc)) in
+    let three : HasShown (exactly (written it)) known.args.f.old known.args.f.new =
+      then_shown two known.write_metal-2.ensures.value (grind (auto, append_assoc)) in
+    grind (auto, three)
+
+pub helpers-parse_currencies-returns-clause-back {𝓁} : needs.helpers-parse_currencies-returns-clause-back-goal {𝓁}
+helpers-parse_currencies-returns-clause-back known it low high few same =
+    rereads it _ low high few (subst (λ text. IsReading text known.read_currencies.result) same known.read_currencies.ensures.value)
+
+-- ---- The order of decimals
+
+pub helpers-order_floats-returns {𝓁} : needs.helpers-order_floats-returns-goal {𝓁}
+helpers-order_floats-returns known =
+    let (a, b) : Float × Float = (known.args.a, known.args.b) in
+    grind (auto, less_so a b, greater_so a b, otherwise a b)
+
+-- ---- Decimals that are whole numbers
+
+pub helpers-strict_f32_to_currency-returns-then-value-rounding_cast-clause-some {𝓁} : needs.helpers-strict_f32_to_currency-returns-then-value-rounding_cast-clause-some-goal {𝓁}
+helpers-strict_f32_to_currency-returns-then-value-rounding_cast-clause-some known n is =
+    let same : n ≡ known.cast-as_currency.result = grind only is in
+    let (w, whole_is, small, sat) = strict_some known.args.value known.ranges.value.0 (finite_from _ (sym known.is_finite.ensures.value ∙ known.if-is_finite.is))
+      known.cast-as_currency.result known.cast-as_currency.ensures.value (grind (integers, known.cast-as_currency.range))
+      known.if-value-rounding_cast.is known.if-value-rounding_cast-then-value-rounding_cast.is known.if-value-rounding_cast-then-value-rounding_cast-2.is in
+    (w, whole_is, small, same ∙ sat)
+
+pub helpers-strict_f32_to_currency-returns-clause-none {𝓁} : needs.helpers-strict_f32_to_currency-returns-clause-none-goal {𝓁}
+helpers-strict_f32_to_currency-returns-clause-none known _ w (finite, is) small =
+    let (same, low, high) = strict_passes known.args.value known.ranges.value.0 finite w is small in
+    let fine = is_so known.args.value finite in
+    grind (known.not-then-is_finite.branch, known.is_finite.ensures.value, known.cast-as_currency.ensures.value, same, low, high, fine)
+
+-- ---- Metal, if it is a number
+
+pub helpers-checked_get_weapons_from_metal_float-returns-clause-near {𝓁} : needs.helpers-checked_get_weapons_from_metal_float-returns-clause-near-goal {𝓁}
+helpers-checked_get_weapons_from_metal_float-returns-clause-near known finite size =
+    let n = Nearby.metal known.args.value known.mul.result known.round.result finite (kept_so known.args.value known.ranges.value.0 finite)
+      known.mul.ensures.value known.round.ensures.value (Nearby.up_to_size known.args.value size) in
+    let found = Nearby.strict_is known.round.result _ known.strict_f32_to_currency.result n known.strict_f32_to_currency.ensures.some known.strict_f32_to_currency.ensures.none in
+    (n.it, found, n.near)
+
+pub helpers-checked_get_weapons_from_metal_float-returns-clause-whole {𝓁} : needs.helpers-checked_get_weapons_from_metal_float-returns-clause-whole-goal {𝓁}
+helpers-checked_get_weapons_from_metal_float-returns-clause-whole known finite weapons few near =
+    let n = Nearby.metal known.args.value known.mul.result known.round.result finite (kept_so known.args.value known.ranges.value.0 finite)
+      known.mul.ensures.value known.round.ensures.value (Nearby.near_size known.args.value weapons few near) in
+    let found = Nearby.strict_is known.round.result _ known.strict_f32_to_currency.result n known.strict_f32_to_currency.ensures.some known.strict_f32_to_currency.ensures.none in
+    found ∙ ap some (back known.args.value n.it weapons n.near near)
+
+-- ---- Keys
+
+pub helpers-keys_in_weapons-returns {𝓁} : needs.helpers-keys_in_weapons-returns-goal {𝓁}
+helpers-keys_in_weapons-returns known finite few size =
+    Nearby.as_spec known.round.result _
+      (Nearby.keys known.args.keys known.mul.result known.round.result known.args.key_price_weapons finite (kept_so known.args.keys known.ranges.keys.0 finite)
+        few known.mul.ensures.value known.round.ensures.value size)
+
+pub helpers-fraction_in_weapons-returns {𝓁} : needs.helpers-fraction_in_weapons-returns-goal {𝓁}
+helpers-fraction_in_weapons-returns known (finite, size, few) =
+    let it = Parts.fraction known.args.keys known.fract.result known.args.key_price_weapons finite size few known.fract.ensures.value in
+    Parts.nearer known.keys_in_weapons.result known.fract.result known.args.keys known.args.key_price_weapons it.near
+      (known.keys_in_weapons.ensures.value it.finite (omega only few) it.size)
+
+pub helpers-whole_keys-returns-clause-part {𝓁} : needs.helpers-whole_keys-returns-clause-part-goal {𝓁}
+helpers-whole_keys-returns-clause-part known finite size =
+    subst (IsWithoutFraction known.args.keys) (sym known.cast.ensures.value) (Parts.cut known.args.keys finite (lin size (reify atom) unfold follows in tt)).part
+
+-- ---- Decimals as whole keys and weapons
+
+pub currencies-impl-Currencies-from_keys_f32-returns-clause-worth {𝓁} : needs.currencies-impl-Currencies-from_keys_f32-returns-clause-worth-goal {𝓁}
+currencies-impl-Currencies-from_keys_f32-returns-clause-worth known few =
+    let (_, near) = Worth.cast_near (5 // 8) known.fraction_in_weapons.result _ (known.fraction_in_weapons.ensures.value few) known.cast.result known.cast.ensures.value in
+    let price = known.args.key_price_weapons in
+    subst (λ k. Near (5 // 8) (whole (worth (record { keys = k; weapons = known.cast.result }) price)) (keys_worth known.args.keys price))
+      (sym known.whole_keys.ensures.value) (Worth.keys_near known.args.keys price known.cast.result (5 // 8) near)
+
+pub currencies-impl-Currencies-from_float_currencies_with-returns-clause-worth {𝓁} : needs.currencies-impl-Currencies-from_float_currencies_with-returns-clause-worth-goal {𝓁}
+currencies-impl-Currencies-from_float_currencies_with-returns-clause-worth known (few, finite, size) =
+    let (x, metal, price) : Float × Float × ℤ = (known.args.currencies.keys, known.args.currencies.metal, known.args.key_price_weapons) in
+    let (m, f) : ℤ × ℤ = (known.get_weapons_from_metal_float-weapons.result, known.cast.result) in
+    let (f_few, f_near) = Worth.cast_near (5 // 8) known.fraction_in_weapons-keys_weapons.result _ (known.fraction_in_weapons-keys_weapons.ensures.value few) f known.cast.ensures.value in
+    let m_near = known.get_weapons_from_metal_float-weapons.ensures.near finite (Worth.wider metal size) in
+    let sum : known.saturating_add.result ≡ m +ℤ f = known.saturating_add.ensures.value ∙ Worth.sum_same m f (Worth.metal_few metal m size m_near) f_few in
+    subst₂ (λ k w. Near (19 // 16) (whole (worth (record { keys = k; weapons = w }) price)) (float_worth known.args.currencies price))
+      (sym known.whole_keys.ensures.value) (sym sum) (Worth.all_near x metal price m f f_near m_near)
+
+pub float_currencies-impl-FloatCurrencies-to_weapons-returns {𝓁} : needs.float_currencies-impl-FloatCurrencies-to_weapons-returns-goal {𝓁}
+float_currencies-impl-FloatCurrencies-to_weapons-returns known (finite, few, size, metal_finite, metal_size) =
+    let (x, metal, price) : Float × Float × ℤ = (known.args.self.now.keys, known.args.self.now.metal, known.args.key_price_weapons) in
+    let (m, k) : ℤ × ℤ = (known.get_weapons_from_metal_float.result, known.cast-keys_weapons.result) in
+    let (k_few, k_near) = Worth.cast_near (9 // 16) known.keys_in_weapons.result _ (known.keys_in_weapons.ensures.value finite few size) k known.cast-keys_weapons.ensures.value in
+    let m_near = known.get_weapons_from_metal_float.ensures.near metal_finite (Worth.wider metal metal_size) in
+    let sum : known.saturating_add.result ≡ m +ℤ k = known.saturating_add.ensures.value ∙ Worth.sum_same m k (Worth.metal_few metal m metal_size m_near) k_few in
+    subst (λ w. Near (9 // 8) (whole w) (float_worth known.args.self.now price)) (sym sum) (Worth.both_near x metal price m k k_near m_near)
+
+pub float_currencies-impl-FloatCurrencies-checked_to_weapons-returns-clause-worth {𝓁} : needs.float_currencies-impl-FloatCurrencies-checked_to_weapons-returns-clause-worth-goal {𝓁}
+float_currencies-impl-FloatCurrencies-checked_to_weapons-returns-clause-worth known (finite, few, size, metal_finite, metal_size) =
+    let (x, metal, price) : Float × Float × ℤ = (known.args.self.now.keys, known.args.self.now.metal, known.args.key_price_weapons) in
+    let strict = known.strict_f32_to_currency-keys_weapons in
+    let (k, k_is, k_few, k_near) = Worth.strict_near (9 // 16) known.keys_in_weapons-keys_weapons_float.result _
+      (known.keys_in_weapons-keys_weapons_float.ensures.value finite few size) strict.result strict.ensures.some strict.ensures.none in
+    let (m, m_is, m_near) = known.checked_get_weapons_from_metal_float.ensures.near metal_finite metal_size in
+    let same_k : known.in_ok-keys_weapons.field-0 ≡ k = grind only (k_is, known.in_ok-keys_weapons.is) in
+    let same_m : known.in_ok-checked_get_weapons_from_metal_float.field-0 ≡ m = grind only (m_is, known.in_ok-checked_get_weapons_from_metal_float.is) in
+    let sum = ap₂ ◌+ℤ◌ same_m same_k in
+    let fits = Worth.few_fit (m +ℤ k) (Worth.sum_few m k (Worth.metal_few metal m metal_size m_near) k_few) in
+    (m +ℤ k,
+      Worth.added (m +ℤ k) known.checked_add.result fits (subst (λ n. SomeIf known.checked_add.result (Fits 64 n) n) sum known.checked_add.ensures.value),
+      Worth.both_near x metal price m k k_near m_near)
+
+mod _ (currencies : FloatCurrencies) (price : ℤ) (few : AreFewWithMetal currencies price) where
+  -- What the calls of `try_from_float_currencies_with` gave, together.
+  all_there : (t r : Float) (keys in_metal in_keys : Option ℤ)
+      → canonicalize t ≡ to_whole toward_zero binary32 currencies.keys
+      → Worth.Kept t keys → Worth.Lost t keys
+      → (IsFinite currencies.metal → IsUpTo (nat 58254) currencies.metal → (m : ℤ) × (in_metal ≡ some m) × Near (9 // 16) (whole m) (metal_worth currencies.metal))
+      → (AreFew currencies.keys price → IsNearest (5 // 8) r (fraction_worth currencies.keys price)) → Worth.Kept r in_keys → Worth.Lost r in_keys
+      → Worth.Whole currencies.keys currencies.metal price keys in_metal in_keys
+  all_there t r keys in_metal in_keys t_is t_there t_never metal nearest there never =
+      let (keys_few, metal_finite, metal_size) = few in
+      Worth.whole_all currencies.keys currencies.metal t r price keys in_metal in_keys keys_few.0 keys_few.1 metal_size t_is t_there t_never
+        (metal metal_finite metal_size) (nearest keys_few) there never
+
+pub currencies-impl-Currencies-try_from_float_currencies_with-returns-in_err-keys-clause-worth {𝓁} : needs.currencies-impl-Currencies-try_from_float_currencies_with-returns-in_err-keys-clause-worth-goal {𝓁}
+currencies-impl-Currencies-try_from_float_currencies_with-returns-in_err-keys-clause-worth known few =
+    let strict = known.strict_f32_to_currency-keys in
+    let it = Worth.keys_there known.args.currencies.keys known.trunc.result few.0.0 few.0.1 known.trunc.ensures.value strict.result strict.ensures.some strict.ensures.none in
+    grind only (it.0, known.in_err-keys.is)
+
+pub currencies-impl-Currencies-try_from_float_currencies_with-returns-in_err-weapons-clause-worth {𝓁} : needs.currencies-impl-Currencies-try_from_float_currencies_with-returns-in_err-weapons-clause-worth-goal {𝓁}
+currencies-impl-Currencies-try_from_float_currencies_with-returns-in_err-weapons-clause-worth known few =
+    let one = known.strict_f32_to_currency-keys in
+    let metal = known.checked_get_weapons_from_metal_float in
+    let two = known.strict_f32_to_currency in
+    let it = all_there known.args.currencies known.args.key_price_weapons few known.trunc.result known.fraction_in_weapons-keys_weapons.result one.result metal.result two.result
+      known.trunc.ensures.value one.ensures.some one.ensures.none metal.ensures.near known.fraction_in_weapons-keys_weapons.ensures.value two.ensures.some two.ensures.none in
+    let same_m : known.in_ok-checked_get_weapons_from_metal_float.field-0 ≡ it.m = grind only (it.metal_is, known.in_ok-checked_get_weapons_from_metal_float.is) in
+    let same_f : known.in_ok-strict_f32_to_currency.field-0 ≡ it.f = grind only (it.fraction_is, known.in_ok-strict_f32_to_currency.is) in
+    let sum = ap₂ ◌+ℤ◌ same_m same_f in
+    let is = Worth.added (it.m +ℤ it.f) known.checked_add-weapons.result it.fits
+      (subst (λ n. SomeIf known.checked_add-weapons.result (Fits 64 n) n) sum known.checked_add-weapons.ensures.value) in
+    grind only (is, known.in_err-weapons.is)
+
+pub currencies-impl-Currencies-try_from_float_currencies_with-returns-clause-worth {𝓁} : needs.currencies-impl-Currencies-try_from_float_currencies_with-returns-clause-worth-goal {𝓁}
+currencies-impl-Currencies-try_from_float_currencies_with-returns-clause-worth known few =
+    let one = known.strict_f32_to_currency-keys in
+    let metal = known.checked_get_weapons_from_metal_float in
+    let two = known.strict_f32_to_currency in
+    let price = known.args.key_price_weapons in
+    let it = all_there known.args.currencies price few known.trunc.result known.fraction_in_weapons-keys_weapons.result one.result metal.result two.result
+      known.trunc.ensures.value one.ensures.some one.ensures.none metal.ensures.near known.fraction_in_weapons-keys_weapons.ensures.value two.ensures.some two.ensures.none in
+    let same_m : known.in_ok-checked_get_weapons_from_metal_float.field-0 ≡ it.m = grind only (it.metal_is, known.in_ok-checked_get_weapons_from_metal_float.is) in
+    let same_f : known.in_ok-strict_f32_to_currency.field-0 ≡ it.f = grind only (it.fraction_is, known.in_ok-strict_f32_to_currency.is) in
+    let sum = ap₂ ◌+ℤ◌ same_m same_f in
+    let is = Worth.added (it.m +ℤ it.f) known.checked_add-weapons.result it.fits
+      (subst (λ n. SomeIf known.checked_add-weapons.result (Fits 64 n) n) sum known.checked_add-weapons.ensures.value) in
+    let same_w : known.in_ok-weapons.field-0 ≡ it.m +ℤ it.f = grind only (is, known.in_ok-weapons.is) in
+    let same_k : known.in_ok-keys.field-0 ≡ exact_part known.args.currencies.keys = grind only (it.keys_is, known.in_ok-keys.is) in
+    (record { keys = known.in_ok-keys.field-0; weapons = known.in_ok-weapons.field-0 }, refl,
+      subst (IsWithoutFraction known.args.currencies.keys) (sym same_k) it.part,
+      subst₂ (λ k w. Near (19 // 16) (whole (worth (record { keys = k; weapons = w }) price)) (float_worth known.args.currencies price)) (sym same_k) (sym same_w) it.near)
+
+pub helpers-times_decimal-returns {𝓁} : needs.helpers-times_decimal-returns-goal {𝓁}
+helpers-times_decimal-returns known finite few size =
+    let n = Nearby.counted_times known.args.num known.mul.result known.round.result known.args.count finite (kept_so known.args.num known.ranges.num.0 finite) few 
+      known.mul.ensures.value known.round.ensures.value size in
+    subst (λ k. Near (9 // 16) (whole k) (whole known.args.count * val known.args.num)) (sym (known.cast.ensures.value ∙ Nearby.cast_is known.round.result _ n)) n.near
+
+pub helpers-over_decimal-returns {𝓁} : needs.helpers-over_decimal-returns-goal {𝓁}
+helpers-over_decimal-returns known finite few nonzero size =
+    let n = Nearby.counted_over known.args.num known.div.result known.round.result known.args.count finite (kept_so known.args.num known.ranges.num.0 finite) few nonzero 
+      known.div.ensures.value known.round.ensures.value size in
+    subst (λ k. Near (9 // 16) (whole k) (whole known.args.count / val known.args.num)) (sym (known.cast.ensures.value ∙ Nearby.cast_is known.round.result _ n)) n.near
+
+-- ---- Decimals to currencies, and back
+
+pub currencies-impl-TryFrom-FloatCurrencies-for-Currencies-try_from-returns-then-fract-ne0 {𝓁} : needs.currencies-impl-TryFrom-FloatCurrencies-for-Currencies-try_from-returns-then-fract-ne0-goal {𝓁}
+currencies-impl-TryFrom-FloatCurrencies-for-Currencies-try_from-returns-then-fract-ne0 known =
+    let never : (n : ℤ) → IsWhole known.args.currencies.keys n → N.◌≤◌ (magnitude n) (2 ^ 24) → ⊥ =
+      λ n whole_is few.
+        let is = Parts.not_fractional known.args.currencies.keys known.fract.result n whole_is few known.fract.ensures.value in
+        grind only (is, known.if-fract-ne0.is) in
+    (λ _ is. grind only is, λ n whole_is few _ _. absurd (never n whole_is few), λ n whole_is few _ _ _ _. absurd (never n whole_is few))
+
+pub currencies-impl-TryFrom-FloatCurrencies-for-Currencies-try_from-returns {𝓁} : needs.currencies-impl-TryFrom-FloatCurrencies-for-Currencies-try_from-returns-goal {𝓁}
+currencies-impl-TryFrom-FloatCurrencies-for-Currencies-try_from-returns known =
+    let strict = known.strict_f32_to_currency in
+    let metal = known.checked_get_weapons_from_metal_float in
+    let (k, w) : ℤ × ℤ = (known.in_ok-keys.field-0, known.in_ok-weapons.field-0) in
+    let keys_is : strict.result ≡ some k = grind (known.ok_or-keys.ensures.value, known.in_ok-keys.is) in
+    let metal_is : metal.result ≡ some w = grind (known.ok_or-weapons.ensures.value, known.in_ok-weapons.is) in
+    let keys_same : (n : ℤ) → IsWhole known.args.currencies.keys n → N.◌≤◌ (magnitude n) (2 ^ 24) → k ≡ n =
+      λ n whole_is few.
+        let is = Worth.strict_whole known.args.currencies.keys n whole_is (omega only few) strict.result strict.ensures.some strict.ensures.none in
+        grind only (is, keys_is) in
+    (λ found is.
+        let same : found.keys ≡ k = grind only is in
+        let (n, whole_is, small, k_is) = strict.ensures.some k keys_is in
+        (metal.ensures.number w metal_is, n, whole_is, small, same ∙ k_is),
+      λ n whole_is few finite size.
+        let (m, m_is, near) = metal.ensures.near finite size in
+        let same_k = keys_same n whole_is few in
+        let same_w : w ≡ m = grind only (m_is, metal_is) in
+        (m, grind only (same_k, same_w), near),
+      λ n whole_is few finite weapons small near.
+        let m_is = metal.ensures.whole finite weapons small near in
+        let same_k = keys_same n whole_is few in
+        let same_w : w ≡ weapons = grind only (m_is, metal_is) in
+        grind only (same_k, same_w))
+
+pub float_currencies-impl-From-Currencies-for-FloatCurrencies-from-returns {𝓁} : needs.float_currencies-impl-From-Currencies-for-FloatCurrencies-from-returns-goal {𝓁}
+float_currencies-impl-From-Currencies-for-FloatCurrencies-from-returns known =
+    (λ few. count_cast known.args.currencies.keys few, known.get_metal_float_from_weapons.ensures.value)

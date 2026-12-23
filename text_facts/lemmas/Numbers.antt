@@ -5,7 +5,7 @@ from Rattle.core.specs.Lemmas.Numbers.Decimal use digits_are_all
 from Rattle.core.specs.Numbers.Decimal use IsNumeral, ParsesInteger, ParsesNatural, ReadsAs, ReadsAsInteger, minus
 from Rattle.core.specs.Numbers.FloatText use ParsesFloat, binary32, float_of
 from Rattle.text_facts.specs use Gives, digits_within, integer, natural, then
-from RattleFloats.Ieee use Float
+from RattleFloats.Ieee use Float, Format
 from RattleGenerated.Prelude use Err, Ok, Result
 from RattleIntegers.Integer use neg_ℤ, pos, ℤ
 from RattleIntegers.Proofs.Integer use integers
@@ -93,7 +93,12 @@ gives_integer max text result parses =
       let (reads', says') = parses value in
       (λ is. says' (reads is), λ is. says (reads' is))
 
+pub gives_float_of : {Error : Type 0} (format : Format) (text : List ℕ) (result : Result Float Error)
+    → ParsesFloat format text result
+    → Gives (float_of format text) result
+gives_float_of format text result parses = gives _ result λ x. ((parses x).1, (parses x).0)
+
 pub gives_float : {Error : Type 0} (text : List ℕ) (result : Result Float Error)
     → ParsesFloat binary32 text result
     → Gives (float_of binary32 text) result
-gives_float text result parses = gives _ result λ x. ((parses x).1, (parses x).0)
+gives_float = gives_float_of binary32

@@ -1,0 +1,207 @@
+-- `trim_start`, `split_whitespace` and `strip_prefix` find the word that `IsWord` says.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Text.Pattern use strips_shorten
+from Rattle.core.specs.Text.Char use is_whitespace
+from Rattle.core.specs.Text.Str.Pattern use EndIs, StartsWith, Strips, StripsAll, TrimsStart, another, nothing
+from Rattle.core.specs.Text.Utf8 use IsFirst, encode
+from Rattle.text_facts.specs.Splitting use FirstWords, HasNoWord, IsWord
+from native.List use drop, length, lengths, take
+from std.Bool use Bool, false, not, true
+from std.List use List, [], append-nil, append_cancel_right, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+mod _ (test : ℕ → Bool) where
+  -- Trimming twice is trimming once.
+  strips_on : (whole middle rest : List ℕ)
+      → Strips (EndIs IsFirst λ c. test c ≡ true) drop whole middle
+      → Strips (EndIs IsFirst λ c. test c ≡ true) drop middle rest
+      → Strips (EndIs IsFirst λ c. test c ≡ true) drop whole rest
+  strips_on whole middle _ first nothing = first
+  strips_on whole middle _ first (another text len earlier found) =
+      another text len (strips_on whole middle text first earlier) found
+
+  pub trims_on : (whole middle rest : List ℕ) → TrimsStart test whole middle → TrimsStart test middle rest → TrimsStart test whole rest
+  trims_on whole middle rest (first, _) (second, done) = (strips_on whole middle rest first second, done)
+
+  takes_some : (c : ℕ) → 0 < length (encode c)
+  takes_some c = grind
+
+  -- What is trimmed already stays as it is.
+  settled : (text rest : List ℕ)
+      → (EndIs IsFirst (λ c. test c ≡ true) text none ⊎ EndIs IsFirst (λ c. test c ≡ true) text (some 0))
+      → Strips (EndIs IsFirst λ c. test c ≡ true) drop text rest
+      → rest ≡ text
+  settled text _ _ nothing = refl
+  settled text _ (inr (c, _, _, _, empty)) (another _ _ _ _) = absurd (omega only (takes_some c, empty))
+  settled text _ (inl none_left) (another text' len earlier (c, rest, first, passes, _)) =
+      let same = settled text text' (inl none_left) earlier in
+      absurd (none_left c rest (subst (λ it. IsFirst it c rest) same first) passes)
+
+  pub trimmed : (whole text rest : List ℕ) → TrimsStart test whole text → TrimsStart test text rest → rest ≡ text
+  trimmed whole text rest (_, done) (strips, _) = settled text rest done strips
+
+after_word : (word after : List ℕ) → drop (length word) (word ++ after) ≡ after
+after_word [] after = refl
+after_word (_ ∷ word) after = after_word word after
+
+word_first : (word after : List ℕ) → take (length word) (word ++ after) ≡ word
+word_first [] after = grind
+word_first (_ ∷ word) after = grind (word_first word after)
+
+-- The word is in front of what is left after trimming, so removing it can't fail.
+pub word_found : (text trimmed' word after : List ℕ)
+    → TrimsStart is_whitespace text trimmed'
+    → IsWord trimmed' word after
+    → IsWord text word after × (trimmed' ≡ word ++ after)
+word_found text trimmed' word after trims (some_bytes, starts, ends) =
+    ((some_bytes, trims_on is_whitespace text trimmed' (word ++ after) trims starts, ends),
+      sym (trimmed is_whitespace text trimmed' (word ++ after) trims starts))
+
+pub word_removed : (word after rest : List ℕ) (len : ℕ)
+    → StartsWith word (word ++ after) (some len)
+    → rest ≡ drop len (word ++ after)
+    → rest ≡ after
+word_removed word after rest len (size, _) is = rw (is, size) (after_word word after)
+
+pub word_is_there : (word after : List ℕ) → ¬ StartsWith word (word ++ after) none
+word_is_there word after differs = differs (word_first word after)
+
+pub no_word : (text trimmed' : List ℕ) → TrimsStart is_whitespace text trimmed' → HasNoWord trimmed' → HasNoWord text
+no_word text trimmed' trims none_left = trims_on is_whitespace text trimmed' [] trims none_left
+
+pub word_fits : (text word after : List ℕ) → IsWord text word after → length word + length after ≤ length text
+word_fits text word after (_, (strips, _), _) =
+    let shorter = strips_shorten _ drop text (word ++ after) strips (λ _ _. grind lengths) in
+    grind (lengths, shorter)
+
+-- ---- Which words a text has, if it is ASCII
+
+-- An ASCII character that isn't whitespace.
+abbrev pub IsPlain : ℕ → Type 0
+IsPlain byte = byte < 128 × (is_whitespace byte ≡ false)
+
+abbrev pub ArePlain : List ℕ → Type 0
+ArePlain [] = Unit {0}
+ArePlain (byte ∷ rest) = IsPlain byte × ArePlain rest
+
+pub both_plain : (one other : List ℕ) → ArePlain one → ArePlain other → ArePlain (one ++ other)
+both_plain [] other _ plain = plain
+both_plain (_ ∷ one) other (first, rest) plain = (first, both_plain one other rest plain)
+
+bytes_of : (c : ℕ) → 0 < length (encode c)
+bytes_of c = grind
+
+first_is : (byte c : ℕ) (text rest : List ℕ) → byte < 128 → IsFirst (byte ∷ text) c rest → (c ≡ byte) × (rest ≡ text) × (length (encode c) ≡ 1)
+first_is byte c text rest small (_, is) = grind only (is, small)
+
+mod _ (test : ℕ → Bool) where
+  abbrev Passing : List ℕ → Option ℕ → Type 0
+  Passing = EndIs IsFirst λ c. test c ≡ true
+
+  -- What comes off first.
+  from_front : (whole rest : List ℕ) → Strips Passing drop whole rest
+      → (rest ≡ whole) ⊎ ((len : ℕ) × Passing whole (some len) × Strips Passing drop (drop len whole) rest)
+  from_front whole _ nothing = inl refl
+  from_front whole _ (another text len earlier found) = by_earlier (from_front whole text earlier)
+    where
+      by_earlier : (text ≡ whole) ⊎ ((len' : ℕ) × Passing whole (some len') × Strips Passing drop (drop len' whole) text)
+          → (drop len text ≡ whole) ⊎ ((len' : ℕ) × Passing whole (some len') × Strips Passing drop (drop len' whole) (drop len text))
+      by_earlier (inl same) =
+          inr (len, subst (λ it. Passing it (some len)) same found, subst (λ it. Strips Passing drop (drop len whole) (drop len it)) (sym same) nothing)
+      by_earlier (inr (len', first, later)) = inr (len', first, another text len later found)
+
+  pub none_left : (rest : List ℕ) → TrimsStart test [] rest → rest ≡ []
+  none_left rest (strips, _) = by_front (from_front [] rest strips)
+    where
+      by_front : (rest ≡ []) ⊎ ((len : ℕ) × Passing [] (some len) × Strips Passing drop (drop len []) rest) → rest ≡ []
+      by_front (inl same) = same
+      by_front (inr (_, (c, _, (_, is), _, _), _)) = absurd (grind only (is, bytes_of c))
+
+  pub steps_over : (byte : ℕ) (text rest : List ℕ) → byte < 128 → test byte ≡ true → TrimsStart test (byte ∷ text) rest → TrimsStart test text rest
+  steps_over byte text rest small passes (strips, done) = by_front (from_front (byte ∷ text) rest strips)
+    where
+      still : (Passing (byte ∷ text) none ⊎ Passing (byte ∷ text) (some 0)) → TrimsStart test text rest
+      still (inl none_there) = absurd (none_there byte text first passes)
+        where
+          first : IsFirst (byte ∷ text) byte text
+          first = (inl (omega only small), grind only small)
+      still (inr (c, _, _, _, empty)) = absurd (omega only (bytes_of c, empty))
+      by_front : (rest ≡ byte ∷ text) ⊎ ((len : ℕ) × Passing (byte ∷ text) (some len) × Strips Passing drop (drop len (byte ∷ text)) rest) → TrimsStart test text rest
+      by_front (inl same) = still (subst (λ it. Passing it none ⊎ Passing it (some 0)) same done)
+      by_front (inr (len, (c, after, first, _, long), later)) =
+          let (_, _, one) = first_is byte c text after small first in
+          (subst (λ it. Strips Passing drop it rest) (rw (long, one) refl) later, done)
+
+  pub stops_at : (byte : ℕ) (text rest : List ℕ) → byte < 128 → test byte ≡ false → TrimsStart test (byte ∷ text) rest → rest ≡ byte ∷ text
+  stops_at byte text rest small fails (strips, _) = by_front (from_front (byte ∷ text) rest strips)
+    where
+      by_front : (rest ≡ byte ∷ text) ⊎ ((len : ℕ) × Passing (byte ∷ text) (some len) × Strips Passing drop (drop len (byte ∷ text)) rest) → rest ≡ byte ∷ text
+      by_front (inl same) = same
+      by_front (inr (len, (c, after, first, passes, _), _)) =
+          let (is, _, _) = first_is byte c text after small first in
+          absurd (grind only (is, passes, fails))
+
+-- What starts right after a word: nothing, or an ASCII space.
+abbrev pub StartsApart : List ℕ → Type 0
+StartsApart [] = Unit {0}
+StartsApart (byte ∷ _) = byte ≡ 32
+
+word_ends : (word later after : List ℕ) → ArePlain word → StartsApart later → TrimsStart (λ c. not (is_whitespace c)) (word ++ later) after → after ≡ later
+word_ends (byte ∷ word) later after (plain, others) apart trims =
+    word_ends word later after others apart (steps_over (λ c. not (is_whitespace c)) byte (word ++ later) after plain.0 (ap not plain.1) trims)
+word_ends [] [] after _ _ trims = none_left (λ c. not (is_whitespace c)) after trims
+word_ends [] (byte ∷ later) after _ apart trims =
+    stops_at (λ c. not (is_whitespace c)) byte later after (omega only apart) (rw apart refl) trims
+
+same_front : (one other back : List ℕ) → one ++ back ≡ other ++ back → one ≡ other
+same_front one other back = append_cancel_right one other back
+
+-- At most one space, and then a word.
+abbrev pub spaced : Bool → List ℕ → List ℕ
+spaced true text = 32 ∷ text
+spaced false text = text
+
+unspaced : (space : Bool) (text rest : List ℕ) → TrimsStart is_whitespace (spaced space text) rest → TrimsStart is_whitespace text rest
+unspaced true text rest trims = steps_over is_whitespace 32 text rest omega refl trims
+unspaced false text rest trims = trims
+
+pub word_is : (space : Bool) (first : ℕ) (word later : List ℕ) (it after : List ℕ)
+    → ArePlain (first ∷ word)
+    → StartsApart later
+    → IsWord (spaced space ((first ∷ word) ++ later)) it after
+    → (it ≡ first ∷ word) × (after ≡ later)
+word_is space first word later it after plain apart (_, starts, ends) =
+    let whole = stops_at is_whitespace first (word ++ later) (it ++ after) plain.0.0 plain.0.1 (unspaced space _ _ starts) in
+    let same = word_ends (first ∷ word) later after plain apart (subst (λ text. TrimsStart (λ c. not (is_whitespace c)) text after) whole ends) in
+    (same_front it (first ∷ word) later (ap (λ x. it ++ x) (sym same) ∙ whole), same)
+
+pub has_word : (space : Bool) (first : ℕ) (rest : List ℕ) → IsPlain first → ¬ HasNoWord (spaced space (first ∷ rest))
+has_word space first rest plain trims =
+    grind only (stops_at is_whitespace first rest [] plain.0 plain.1 (unspaced space _ _ trims))
+
+pub no_word_left : (word after : List ℕ) → ¬ IsWord [] word after
+no_word_left word after (some_bytes, starts, _) =
+    grind only (none_left is_whitespace (word ++ after) starts, some_bytes)
+
+-- A count, a space and a name, and perhaps a space in front.
+pub two_words_are : (space : Bool) (c n : ℕ) (count name : List ℕ) (words : List (List ℕ))
+    → ArePlain (c ∷ count)
+    → ArePlain (n ∷ name)
+    → FirstWords 3 (spaced space ((c ∷ count) ++ (32 ∷ (n ∷ name)))) words
+    → words ≡ (c ∷ count) ∷ ((n ∷ name) ∷ [])
+two_words_are space c n count name [] plain _ missing = absurd (has_word space c (count ++ (32 ∷ (n ∷ name))) plain.0 missing)
+two_words_are space c n count name (one ∷ later) plain plain' (after, first, more) =
+    let (is, left) = word_is space c count (32 ∷ (n ∷ name)) one after plain refl first in
+    ap (λ it. it ∷ later) is ∙ ap (λ it. (c ∷ count) ∷ it) (second later (subst (λ it. FirstWords 2 it later) left more))
+  where
+    second : (later : List (List ℕ)) → FirstWords 2 (32 ∷ (n ∷ name)) later → later ≡ (n ∷ name) ∷ []
+    second [] missing = absurd (has_word true n name plain'.0 missing)
+    second (two ∷ []) (after, word, _) =
+        let (is, _) = word_is true n name [] two after plain' tt (subst (λ it. IsWord (32 ∷ (n ∷ it)) two after) (sym (append-nil name)) word) in
+        ap (λ it. it ∷ []) is
+    second (two ∷ (three ∷ _)) (after, word, (after', extra, _)) =
+        let (_, left) = word_is true n name [] two after plain' tt (subst (λ it. IsWord (32 ∷ (n ∷ it)) two after) (sym (append-nil name)) word) in
+        absurd (no_word_left three after' (subst (λ it. IsWord it three after') left extra))

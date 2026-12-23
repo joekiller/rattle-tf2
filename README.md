@@ -6,7 +6,7 @@ The ports are written in Rattle's Rust dialect, so stable Rust builds them too, 
 
 | Crate | Port of | At commit | Unit tests from the original | New tests |
 |---|---|---|---|---|
-| `tf2_price` | [tf2-price](https://github.com/juliarose/tf2-price) 0.14.0 | 7693be4 | 90 of 102 | 12 |
+| `tf2_price` | [tf2-price](https://github.com/juliarose/tf2-price) 0.14.0 | 7693be4 | 90 of 102 | 15 |
 | `tf2_enum` | [tf2-enum](https://github.com/juliarose/tf2-enum) 0.14.0 | cb02a71 | 58 of 76 | 13 |
 | `tf2_sku` | [tf2-sku](https://github.com/juliarose/tf2-sku) 0.7.0 | fdf3c22 | 14 of 17 | 2 |
 | `nice_colors` | [nice-colors](https://github.com/juliarose/nice-colors) 0.1.0 | 5b104d4 | 23 of 26 | 13 |
@@ -22,7 +22,7 @@ code of its own.
 
 | Crate | Never undefined behavior | Right answers |
 |---|---|---|
-| `tf2_price` | Proved | Proved for the arithmetic, as listed below. The rest is tested. |
+| `tf2_price` | Proved | Proved for the arithmetic, the texts and the conversions of decimals, as listed below. The rest is tested. |
 | `tf2_metal` | Proved | Proved |
 | `tf2_sku` | Proved | Proved for reading and writing item codes, as listed below. The rest is tested. |
 | `tf2_enum` | Proved | Proved for the tables, the sets, colors and most attribute values, as listed below. The rest is tested. |
@@ -51,15 +51,32 @@ for every input, unless a limit is named.
 - **Comparing:** `can_afford` and `is_empty` are what their names say. The order is a lawful total order that agrees with `==`.
 - **Refined as decimals:** the contracts of `get_metal_float_from_weapons` and `get_weapons_from_metal_float` bound how far off each
   one is. Together they say that weapons turned into refined and back are the same number, up to 2^20 weapons (58,254 refined) on
-  either side of 0.
+  either side of 0. `checked_get_weapons_from_metal_float` gives nothing for a NaN or an infinity.
+- **Reading text:** `try_from` and `parse` read a text such as `2 keys, 23.44 ref` as `specs/Text.antt` says, for every text, and
+  refuse any other. That holds for `Currencies` and for `FloatCurrencies`. Metal is read as the `f64` nearest to it, and up to 2^48
+  weapons it is off by at most 9/16 of a weapon, of which rounding to a whole number takes 1/2.
+- **Writing text, there and back:** `to_string` and a plain `{}` give exactly the text that `written` defines for `Currencies`. Reading that text gives the
+  same currencies, for any keys and up to 2^47 weapons (7.8 trillion refined) on either side of 0.
+- **Decimals to currencies:** `from_keys_f32`, `from_float_currencies_with`, `try_from_float_currencies_with`,
+  `FloatCurrencies::to_weapons` and `checked_to_weapons` take the whole keys exactly, and round the fraction of a key and the metal to
+  a weapon each. The contracts bound how far the result is from what the decimals are worth: 5/8 of a weapon where one thing is
+  rounded, and 19/16 or 9/8 where two are. They hold up to 2^20 keys at up to 3,640 refined each, or 2^20 weapons in all for the last
+  two, and up to 58,254 refined of metal.
+- **Between the two types, there and back:** `Currencies` turned into `FloatCurrencies` and back are the same, up to 2^24 keys and 2^20
+  weapons. `FloatCurrencies` with a fraction of a key, or with a NaN or an infinity, are refused.
+- **`*` and `/` with a decimal:** each count is at most 9/16 from the exact result, up to 2^20 in and out, and `/` with 0 aside. So a result
+  that is a whole number is exact.
+- **`FloatCurrencies` in order:** the order is a lawful total order, with NaN above every number and equal to itself, and `==` agrees
+  with it. With a NaN on either side, `can_afford` is false.
 - **No panics:** the functions named here never panic or run forever. For the operators and the order, Rattle's traits leave no place
   to say that. `/` with 0 panics, as it does on numbers.
 
 What no contract covers, so that only tests back it:
 
-- Reading and writing text, such as "2 keys, 23.44 ref".
-- `FloatCurrencies`, the conversions between it and `Currencies`, and `*` and `/` with a decimal.
-- `checked_get_weapons_from_metal_float`.
+- The operators of `FloatCurrencies`, which are one float operation for each field, and how `FloatCurrencies` are written.
+- `==` between `Currencies` and `FloatCurrencies`, and a `{}` with a width.
+- Which error a bad text or a bad decimal gives, and the position in it.
+- Decimals above the limits named here, beyond that nothing panics.
 - The macro `ref_to_weps!`.
 
 The order goes by keys and then weapons, as in the original. It knows no key price, so it doesn't say which of two is worth more.
@@ -78,12 +95,14 @@ of an item is, `specs/Reading.antt` says what any text means as a code, and `spe
   there twice. That holds of a set that `new` or `from` made and `insert` added to. `as_mut_slice` and `iter_mut` can break it.
 - **Reading what can be read:** `parse_attributes` gives what `read_leniently` defines, for every text. If `parse` gives an item, it
   gives the same one.
+- **Comparing:** `==` holds just if all the fields are the same, with the spells and the strange parts in any order of slots. The order is a
+  lawful total order that agrees with it, and equal items have the same hash.
 - **No panics:** none of these panics or runs forever, for any text or item.
 
 What no contract covers, so that only tests back it:
 
 - Which error a bad code gives, and what the errors say.
-- `==`, the order and the hash of items, and a `{}` with a width.
+- A `{}` with a width, which changes nothing, as in the original.
 
 ### What is proved of `tf2_enum`
 
@@ -183,13 +202,14 @@ Rounding to a whole number is off by up to 1/2 itself. The bounds below are what
   1/64 for turns of up to 32,768 degrees.
 - **Writing `rgb()`, `rgba()`, `hsl()` and `hsla()`:** the text is the one that `specs/Lib.antt` defines. Hues are rounded to whole
   degrees, and percentages to three places.
+- **Comparing:** the order of colors is a lawful total order that agrees with `==`, and so does the hash.
 - **No panics:** none of these panics or runs forever.
 
 What no contract covers, so that only tests back it:
 
 - Changing a color by an amount that is infinite, isn't a number or is above those limits, except in `darken` and `blend`.
 - That the text of `rgb()` and its like is read back as the same color.
-- What the errors say, and the order and the hash of colors.
+- What the errors say.
 
 `specs/Text.antt` follows the original where CSS is stricter: commas and spaces are the same, `0.5` counts as `50%`, and a whole alpha
 from 2 to 255 is out of 255.
@@ -198,6 +218,7 @@ from 2 to 255 is out of 255.
 
 - **Bugs:** [BUGS.md](BUGS.md) lists the ones fixed. Some of the fixes change results.
 - **No JSON:** Rattle has no `serde`.
+- **`tf2_price`:** Reading and writing text, and turning keys into weapons, are split into more functions, so that each has its contract.
 - **`tf2_enum`:** `TryFromIntAttributeValue` has a method `try_from_integer`, and no longer asks for `TryFrom<u32>`. Rust derives
   that from `From<u32>`, and Rattle doesn't. The traits have a few members that only contracts use. The sets change their slots
   directly, not through an iterator.

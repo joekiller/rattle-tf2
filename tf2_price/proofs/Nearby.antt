@@ -1,0 +1,181 @@
+-- A product or a quotient of `f32`s that is rounded to a whole number, for up to 2^20 + 1 on either side of 0.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌^◌
+from Rattle.tf2_price.crate.proofs.Decimals use Whole, eighteen, in_range, nearest_whole, off_by, over, plain, same_whole, step_21, whole-neg, whole_size, within, again, whole_kept
+from Rattle.tf2_price.crate.proofs.Decimals use cast_is as of_whole
+from Rattle.tf2_price.crate.proofs.Strict use cast_whole
+from Rattle.tf2_price.specs use IsNearest, IsWhole, saturated, whole
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, of_int, rounded, ties_away, to_signed, to_whole
+from RattleFloats.Proofs.FloatOps use InRange, div_val, mul_val
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use HasVal, IsFinite, fl, signed, val
+from RattleIntegers.Integer use magnitude, neg_ℤ, pos, ℤ
+from RattleIntegers.Proofs.Integer use integers
+use reals.Rational.Rat as R
+from reals.Rational.Rat use abs, nat, neg, ℚ, 𝟘, ◌*◌, ◌-◌, ◌/◌, ◌//◌, ◌≤◌
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Rational.RatLaws as Q
+use reals.Solver.Order as Ord
+from std.Bool use Bool, cond, false, true
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- The whole number that the float is, which is at most 9/16 from the exact result. Rounding takes 1/2 of that.
+pub record Nearest (r : Float) (exact : ℚ) : Type 0 where
+  pub it : ℤ
+  pub is : IsWhole r it
+  pub few : N.◌≤◌ (magnitude it) (2 ^ 24)
+  pub near : abs (whole it - exact) ≤ 9 // 16
+
+count_whole : (s : Bool) (n : ℕ) → signed s (nat n) ≡ whole (cond s (neg_ℤ (pos n)) (pos n))
+count_whole false n = refl
+count_whole true n = sym (whole-neg n)
+
+count_size : (s : Bool) (n : ℕ) → magnitude (cond s (neg_ℤ (pos n)) (pos n)) ≡ n
+count_size false n = refl
+count_size true n = grind (integers)
+
+-- The exact result, rounded to a float and then to a whole number.
+pub from_exact : (p r : Float) (exact : ℚ)
+    → HasVal p (fl binary32 exact)
+    → abs exact ≤ nat 1048577
+    → canonicalize r ≡ to_whole ties_away binary32 p
+    → Nearest r exact
+from_exact p r exact given size near_is =
+    let error = off_by 146 1048577 exact size (λ more. lin (more & step_21) (reify atom) unfold follows in tt) in
+    let up = Ord.≤-abs ℚ_algebra exact in
+    let down = Ord.neg-≤-abs ℚ_algebra exact in
+    let p_size : abs (val p) ≤ nat 1048578 =
+      Ord.abs-≤ ℚ_algebra _ _
+        (lin (given.1 & error & step_21 & size & up) (reify atom) unfold follows in tt)
+        (lin (given.1 & error & step_21 & size & down) (reify atom) unfold follows in tt) in
+    let it = nearest_whole p 1048578 given.0 p_size omega in
+    let result = plain r _ near_is it.is in
+    let as_whole = count_whole it.sign it.size in
+    record {
+      it = cond it.sign (neg_ℤ (pos it.size)) (pos it.size);
+      is = (result.0, result.1 ∙ as_whole);
+      few = subst (λ n. N.◌≤◌ n (2 ^ 24)) (sym (count_size it.sign it.size)) it.few;
+      near = Ord.abs-≤ ℚ_algebra _ _
+        (lin (as_whole & it.near & given.1 & error & step_21) (reify atom) unfold follows in tt)
+        (lin (as_whole & it.near & given.1 & error & step_21) (reify atom) unfold follows in tt);
+    }
+
+small_enough : (exact : ℚ) → abs exact ≤ nat 1048577 → InRange binary32 exact
+small_enough exact size = in_range exact (lin size (reify atom) unfold follows in tt)
+
+pub product : (x y p r : Float) (a b : ℚ) → HasVal x a → HasVal y b
+    → canonicalize p ≡ F.mul binary32 x y
+    → canonicalize r ≡ to_whole ties_away binary32 p
+    → abs (a * b) ≤ nat 1048577
+    → Nearest r (a * b)
+product x y p r a b x_is y_is is near_is size =
+    let same : val x * val y ≡ a * b = ap (λ v. v * val y) x_is.1 ∙ ap (λ v. a * v) y_is.1 in
+    let given : HasVal p (fl binary32 (a * b)) =
+      plain p _ is (subst (λ q. HasVal (F.mul binary32 x y) (fl binary32 q)) same
+        (mul_val binary32 x y x_is.0 y_is.0 (subst (InRange binary32) (sym same) (small_enough _ size)))) in
+    from_exact p r _ given size near_is
+
+pub quotient : (x y p r : Float) (a : ℚ) → HasVal x a → IsFinite y → ¬ (val y ≡ 𝟘)
+    → canonicalize p ≡ F.div binary32 x y
+    → canonicalize r ≡ to_whole ties_away binary32 p
+    → abs (a / val y) ≤ nat 1048577
+    → Nearest r (a / val y)
+quotient x y p r a x_is finite nonzero is near_is size =
+    let same : val x / val y ≡ a / val y = ap (λ v. v / val y) x_is.1 in
+    let given : HasVal p (fl binary32 (a / val y)) =
+      plain p _ is (subst (λ q. HasVal (F.div binary32 x y) (fl binary32 q)) same
+        (div_val binary32 x y x_is.0 finite nonzero (subst (InRange binary32) (sym same) (small_enough _ size)))) in
+    from_exact p r _ given size near_is
+
+pub few_same : (n : ℤ) → N.◌≤◌ (magnitude n) (2 ^ 24) → saturated 64 n ≡ n
+few_same n few = grind (integers, few)
+
+-- A cast keeps it.
+pub cast_is : (r : Float) (exact : ℚ) (n : Nearest r exact) → to_signed 63 r ≡ n.it
+cast_is r exact n = cast_whole r n.it n.is.0 n.is.1 ∙ few_same n.it n.few
+
+-- ---- Refined metal
+
+abbrev eighteen_float : Float
+eighteen_float = F.of_bits binary32 1099956224
+
+pub itself : (x : Float) → IsFinite x → rounded binary32 x ≡ x → HasVal (rounded binary32 x) (val x)
+itself x finite same = (subst IsFinite (sym same) finite, ap val same)
+
+pub metal : (x p r : Float) → IsFinite x → rounded binary32 x ≡ x
+    → canonicalize p ≡ F.mul binary32 (rounded binary32 x) (rounded binary32 eighteen_float)
+    → canonicalize r ≡ to_whole ties_away binary32 p
+    → abs (val x * nat 18) ≤ nat 1048577
+    → Nearest r (val x * nat 18)
+metal x p r finite same = product (rounded binary32 x) (rounded binary32 eighteen_float) p r (val x) (nat 18) (itself x finite same) eighteen
+
+-- ---- Keys
+
+pub price_is : (w : ℤ) → N.◌≤◌ (magnitude w) (2 ^ 24) → HasVal (rounded binary32 (of_int binary32 w)) (whole w)
+price_is w few =
+    let kept = whole_kept w few in
+    let size : abs (whole w) ≤ nat (2 ^ 24) = subst (λ q. q ≤ nat (2 ^ 24)) (sym (whole_size w)) (Q.nat_mono _ _ omega) in
+    subst (HasVal (rounded binary32 (of_int binary32 w))) kept
+      (again (of_int binary32 w) (whole w) (subst (HasVal (of_int binary32 w)) (sym kept) (of_whole w few)) (subst (λ q. abs q ≤ nat (2 ^ 24)) (sym kept) size))
+
+pub keys : (x p r : Float) (w : ℤ) → IsFinite x → rounded binary32 x ≡ x → N.◌≤◌ (magnitude w) (2 ^ 20)
+    → canonicalize p ≡ F.mul binary32 (rounded binary32 x) (rounded binary32 (of_int binary32 w))
+    → canonicalize r ≡ to_whole ties_away binary32 p
+    → abs (val x * whole w) ≤ nat 1048576
+    → Nearest r (val x * whole w)
+keys x p r w finite same few is near_is size =
+    product (rounded binary32 x) (rounded binary32 (of_int binary32 w)) p r (val x) (whole w) (itself x finite same) (price_is w (omega only few)) is near_is
+      (lin size (reify atom) unfold follows in tt)
+
+-- What `Nearest` says, as a contract says it.
+pub as_spec : (r : Float) (exact : ℚ) → Nearest r exact → IsNearest (9 // 16) r exact
+as_spec r exact n = (n.it, n.is, n.few, n.near)
+
+pub up_to_size : (x : Float) → abs (val x) ≤ nat 58254 → abs (val x * nat 18) ≤ nat 1048577
+up_to_size x size =
+    Ord.abs-≤ ℚ_algebra _ _
+      (lin (size & Ord.≤-abs ℚ_algebra (val x)) (reify atom) unfold follows in tt)
+      (lin (size & Ord.neg-≤-abs ℚ_algebra (val x)) (reify atom) unfold follows in tt)
+
+-- A float that is a whole number passes the strict cast.
+pub strict_is : (r : Float) (exact : ℚ) (found : Option ℤ) (n : Nearest r exact)
+    → ((k : ℤ) → found ≡ some k → (w : ℤ) × IsWhole r w × N.◌≤◌ (magnitude w) (2 ^ 63) × (k ≡ saturated 64 w))
+    → (found ≡ none → (w : ℤ) → IsWhole r w → ¬ N.◌≤◌ (magnitude w) (2 ^ 63))
+    → found ≡ some n.it
+strict_is r exact none n _ never = absurd (never refl n.it n.is (omega only n.few))
+strict_is r exact (some k) n there _ =
+    let (w, whole_is, _, k_is) = there k refl in
+    let same : w ≡ n.it = same_whole w n.it (lin (whole_is.1 & n.is.1) (reify atom) unfold follows in tt, lin (whole_is.1 & n.is.1) (reify atom) unfold follows in tt) in
+    ap some (k_is ∙ ap (saturated 64) same ∙ few_same n.it n.few)
+
+pub near_size : (x : Float) (w : ℤ) → N.◌≤◌ (magnitude w) (2 ^ 20) → abs (val x * nat 18 - whole w) ≤ 3 // 10 → abs (val x * nat 18) ≤ nat 1048577
+near_size x w few near =
+    let size : abs (whole w) ≤ nat 1048576 = subst (λ q. q ≤ nat 1048576) (sym (whole_size w)) (Q.nat_mono _ _ few) in
+    let close = within _ _ _ near in
+    Ord.abs-≤ ℚ_algebra _ _
+      (lin (close & size & Ord.≤-abs ℚ_algebra (whole w)) (reify atom) unfold follows in tt)
+      (lin (close & size & Ord.neg-≤-abs ℚ_algebra (whole w)) (reify atom) unfold follows in tt)
+
+-- ---- A count times a decimal, or over it
+
+pub counted_times : (x p r : Float) (w : ℤ) → IsFinite x → rounded binary32 x ≡ x → N.◌≤◌ (magnitude w) (2 ^ 20)
+    → canonicalize p ≡ F.mul binary32 (rounded binary32 (of_int binary32 w)) (rounded binary32 x)
+    → canonicalize r ≡ to_whole ties_away binary32 p
+    → abs (whole w * val x) ≤ nat 1048576
+    → Nearest r (whole w * val x)
+counted_times x p r w finite same few is near_is size =
+    product (rounded binary32 (of_int binary32 w)) (rounded binary32 x) p r (whole w) (val x) (price_is w (omega only few)) (itself x finite same) is near_is
+      (lin size (reify atom) unfold follows in tt)
+
+pub counted_over : (x p r : Float) (w : ℤ) → IsFinite x → rounded binary32 x ≡ x → N.◌≤◌ (magnitude w) (2 ^ 20) → ¬ (val x ≡ 𝟘)
+    → canonicalize p ≡ F.div binary32 (rounded binary32 (of_int binary32 w)) (rounded binary32 x)
+    → canonicalize r ≡ to_whole ties_away binary32 p
+    → abs (whole w / val x) ≤ nat 1048576
+    → Nearest r (whole w / val x)
+counted_over x p r w finite same few nonzero is near_is size =
+    let plain_is = subst (λ y. canonicalize p ≡ F.div binary32 (rounded binary32 (of_int binary32 w)) y) same is in
+    quotient (rounded binary32 (of_int binary32 w)) x p r (whole w) (price_is w (omega only few)) finite nonzero plain_is near_is
+      (lin size (reify atom) unfold follows in tt)

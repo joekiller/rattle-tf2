@@ -1,0 +1,54 @@
+-- Splitting a text at one ASCII character, such as a comma, and finding its words.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+from Rattle.core.specs.Text.Char use is_whitespace
+from Rattle.core.specs.Text.Str.Pattern use EndIs, Implies, Matcher, TrimsStart
+from Rattle.core.specs.Text.Str.Split use Splitting
+from Rattle.core.specs.Text.Utf8 use IsFirst
+from native.Bool use eqb
+from native.List use length
+from std.Bool use cond, not
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use none, some
+from std.Path use ◌≡◌
+
+abbrev pub onto_first : ℕ → List (List ℕ) → List (List ℕ)
+onto_first byte [] = [ [ byte ] ]
+onto_first byte (part ∷ later) = (byte ∷ part) ∷ later
+
+-- What is between the separators. There is always at least one part, which may be empty.
+abbrev pub parts : (separator : ℕ) → List ℕ → List (List ℕ)
+parts separator [] = [ [] ]
+parts separator (byte ∷ rest) =
+    cond (eqb byte separator) ([] ∷ parts separator rest) (onto_first byte (parts separator rest))
+
+-- The first word of a text, and what comes right after it. Whitespace is what Unicode calls so.
+abbrev pub IsWord : (text word after : List ℕ) → Type 0
+IsWord text word after =
+    0 < length word
+    × TrimsStart is_whitespace text (word ++ after)
+    × TrimsStart (λ c. not (is_whitespace c)) (word ++ after) after
+
+abbrev pub HasNoWord : List ℕ → Type 0
+HasNoWord text = TrimsStart is_whitespace text []
+
+-- The first words of a text: all of them, or `most` if there are more.
+abbrev pub FirstWords : (most : ℕ) (text : List ℕ) (words : List (List ℕ)) → Type 0
+FirstWords zero text words = words ≡ []
+FirstWords (suc most) text [] = HasNoWord text
+FirstWords (suc most) text (word ∷ later) = (after : List ℕ) × IsWord text word after × FirstWords most after later
+
+-- ---- What is left for `split` to give. A loop's invariant needs this, and no contract does.
+
+-- What the pattern `c` finds at the front of a text.
+abbrev pub starts_with : (c : ℕ) → Matcher
+starts_with c = EndIs IsFirst λ it. it ≡ c
+
+-- It still looks for the separator, and hasn't just found an empty text.
+abbrev pub IsSplitting : (separator : ℕ) → Splitting ℕ → Type 0
+IsSplitting separator none = Unit {0}
+IsSplitting separator (some it) = Implies (starts_with it.pattern) (starts_with separator) × (it.skipped ≡ 0)
+
+abbrev pub parts_left : (separator : ℕ) → Splitting ℕ → List (List ℕ)
+parts_left separator none = []
+parts_left separator (some it) = parts separator it.rest

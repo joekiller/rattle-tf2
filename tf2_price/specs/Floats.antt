@@ -1,0 +1,24 @@
+-- Comparing decimals, and turning them into whole numbers.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Traits.Cmp use Ordering, by_tests
+from RattleFloats.Ieee use Float, eq, is_nan, le, lt
+from RattleFloats.Ieee use binary32, of_bits
+from std.Bool use Bool, cond, false, true
+
+abbrev zero : Float
+zero = of_bits binary32 0
+
+-- Neither of these holds of a NaN. -0 counts as 0.
+abbrev pub is_zero : Float → Bool
+is_zero x = eq x zero
+
+abbrev pub at_most : Float → Float → Bool
+at_most = le
+
+-- A NaN comes after every number and after infinity. Two of them are equal.
+abbrev pub comes_first : Float → Float → Bool
+comes_first a b = cond (is_nan a) false (cond (is_nan b) true (lt a b))
+
+abbrev pub float_order : Float → Float → Ordering
+float_order a b = by_tests (comes_first a b) (comes_first b a)

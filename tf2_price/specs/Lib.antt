@@ -1,15 +1,31 @@
 -- What the contracts of `Currencies` mean. Everything here is exact: numbers have no bounds, until `saturated` or
 -- `Fits` says what becomes of one that `Currency` can't hold.
 
-from Prim.Native.Nat use suc, ℕ
+pub mod Floats
+pub mod Lemmas
+pub mod Text
+
+pub from Rattle.tf2_price.specs.Floats use at_most, comes_first, float_order, is_zero
+
+from Prim.Native.Nat use suc, ℕ, ◌^◌
+use Prim.Native.Nat as N
 from Rattle.tf2_price.types use currencies-Currencies as Currencies
+from Rattle.tf2_price.types use float_currencies-FloatCurrencies as FloatCurrencies
 from Rattle.tf2_price.types use rounding-Rounding as Rounding
 from Rattle.tf2_price.types.rounding-Rounding use DownRefined, DownScrap, None, Refined, UpRefined, UpScrap
-from RattleIntegers.Integer use floor_div, ltb_ℤ, neg_ℤ, negsuc, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
+from RattleIntegers.Integer use floor_div, ltb_ℤ, magnitude, neg_ℤ, negsuc, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
+from RattleFloats.Ieee use to_signed
 from RattleFloats.Value use IsFinite, val
-from reals.Rational.Rat use abs, nat, neg, ℚ, ◌*◌, ◌-◌, ◌≤◌
+from reals.Rational.Rat use abs, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌//◌, ◌<◌, ◌≤◌
 from RattleIeee.Float use Float
+from RattleGenerated.Prelude use Ok, Result
 from std.Bool use cond
+from std.Path use ◌≡◌
+pub from Rattle.core.specs.Numbers.FloatText use binary32, float_of
+pub from Rattle.text_facts.specs use Gives, integer
+pub from Rattle.tf2_price.specs.Text use
+    CountsIn, IsNextWord, IsReading, ReadsBack, MetalIs, ReadsCurrencies, ReadsFloats, WeaponsFrom, i64_max, keys_text, metal_text, or_zero, positive_zero, text_of, written
+pub from Rattle.std.specs.Fmt use Shows, exactly
 pub from Rattle.core.specs.Numbers.Int use CanDivide, Fits, SomeIf, least, saturated
 
 -- What currencies are worth in weapons, at a key price in weapons.
@@ -79,3 +95,96 @@ Near error a b = abs (a - b) ≤ error
 -- What refined metal is worth in weapons.
 abbrev pub metal_worth : Float → ℚ
 metal_worth metal = val metal * nat 18
+
+-- The float is just this whole number.
+abbrev pub IsWhole : Float → ℤ → Type 0
+IsWhole x n = IsNumber x × (val x ≡ whole n)
+
+-- ---- Keys as decimals
+
+abbrev pub IsAtMost : (most : ℕ) → ℚ → Type 0
+IsAtMost most q = abs q ≤ nat most
+
+abbrev pub keys_worth : (keys : Float) (key_price : ℤ) → ℚ
+keys_worth keys key_price = val keys * whole key_price
+
+-- What a cast gives: the whole number without the fraction, so -1 for -1.5.
+abbrev pub whole_part : Float → ℤ
+whole_part = to_signed 63
+
+-- Just one number is that.
+abbrev pub IsWithoutFraction : Float → ℤ → Type 0
+IsWithoutFraction x part = (abs (whole part) ≤ abs (val x)) × (abs (val x - whole part) < 𝟙)
+
+abbrev pub fraction_worth : (keys : Float) (key_price : ℤ) → ℚ
+fraction_worth keys key_price = (val keys - whole (whole_part keys)) * whole key_price
+
+-- The float is a whole number that is at most this far from the exact result.
+abbrev pub IsNearest : (error : ℚ) → Float → (exact : ℚ) → Type 0
+IsNearest error x exact = (n : ℤ) × IsWhole x n × N.◌≤◌ (magnitude n) (2 ^ 24) × Near error (whole n) exact
+
+-- Up to 2^20 keys, at up to 2^16 weapons or 3,640 refined for one. This is what the bounds below hold for.
+abbrev pub AreFew : (keys : Float) (key_price : ℤ) → Type 0
+AreFew keys key_price = IsNumber keys × IsUpTo (nat (2 ^ 20)) keys × N.◌≤◌ (magnitude key_price) (2 ^ 16)
+
+-- What decimals are worth in weapons, exactly.
+abbrev pub float_worth : FloatCurrencies → (key_price : ℤ) → ℚ
+float_worth it key_price = keys_worth it.keys key_price + metal_worth it.metal
+
+-- The same, with up to 58,254 refined, which are 2^20 weapons.
+abbrev pub AreFewWithMetal : FloatCurrencies → (key_price : ℤ) → Type 0
+AreFewWithMetal it key_price = AreFew it.keys key_price × IsNumber it.metal × IsUpTo (nat 58254) it.metal
+
+-- For any count of keys, as long as they are worth up to 2^20 weapons.
+abbrev pub AreModest : FloatCurrencies → (key_price : ℤ) → Type 0
+AreModest it key_price =
+    IsNumber it.keys × N.◌≤◌ (magnitude key_price) (2 ^ 20) × IsAtMost 1048576 (keys_worth it.keys key_price)
+    × IsNumber it.metal × IsUpTo (nat 58254) it.metal
+
+-- ---- Multiplying and dividing by a decimal. What is less than 1 from an exact result that is a whole number is that
+-- number itself, so there is no error then.
+
+abbrev pub IsCountTimes : (count : ℤ) → Float → (result : ℤ) → Type 0
+IsCountTimes count num result =
+    N.◌≤◌ (magnitude count) (2 ^ 20) → IsAtMost 1048576 (whole count * val num) → Near (9 // 16) (whole result) (whole count * val num)
+
+abbrev pub IsCountOver : (count : ℤ) → Float → (result : ℤ) → Type 0
+IsCountOver count num result =
+    N.◌≤◌ (magnitude count) (2 ^ 20) → ¬ (val num ≡ 𝟘) → IsAtMost 1048576 (whole count / val num)
+      → Near (9 // 16) (whole result) (whole count / val num)
+
+abbrev pub IsTimes : Currencies → Float → (result : Currencies) → Type 0
+IsTimes it num result = IsNumber num → IsCountTimes it.keys num result.keys × IsCountTimes it.weapons num result.weapons
+
+abbrev pub IsOver : Currencies → Float → (result : Currencies) → Type 0
+IsOver it num result = IsNumber num → IsCountOver it.keys num result.keys × IsCountOver it.weapons num result.weapons
+
+-- ---- Decimals to currencies, and back
+
+-- What `From<Currencies>` gives. Keys are exact, up to 2^24. Up to 2^20 weapons, metal is off by at most 3/10 of a weapon.
+abbrev pub AreDecimals : Currencies → (result : FloatCurrencies) → Type 0
+AreDecimals it result =
+    (N.◌≤◌ (magnitude it.keys) (2 ^ 24) → IsWhole result.keys it.keys)
+    × (N.◌≤◌ (magnitude it.weapons) (2 ^ 20) → IsNumber result.metal × Near (3 // 10) (metal_worth result.metal) (whole it.weapons))
+
+-- What `TryFrom<FloatCurrencies>` gives: something only for a number of whole keys, and metal that is a number.
+abbrev pub IsOnlyWhole : {Error : Type 0} → FloatCurrencies → Result Currencies Error → Type 0
+IsOnlyWhole it result =
+    (found : Currencies) → result ≡ Ok found
+      → IsNumber it.metal × (n : ℤ) × IsWhole it.keys n × N.◌≤◌ (magnitude n) (2 ^ 63) × (found.keys ≡ saturated 64 n)
+
+-- Up to 58,254 refined, the metal is rounded to the nearest number of weapons.
+abbrev pub GivesNear : {Error : Type 0} → FloatCurrencies → Result Currencies Error → Type 0
+GivesNear it result =
+    (n : ℤ) → IsWhole it.keys n → N.◌≤◌ (magnitude n) (2 ^ 24) → IsNumber it.metal → IsUpTo (nat 58254) it.metal
+      → (weapons : ℤ) × (result ≡ Ok (record { keys = n; weapons = weapons })) × Near (9 // 16) (whole weapons) (metal_worth it.metal)
+
+-- Metal that is meant as a whole number of weapons gives that number. So what `AreDecimals` describes comes back as it was.
+abbrev pub GivesBack : {Error : Type 0} → FloatCurrencies → Result Currencies Error → Type 0
+GivesBack it result =
+    (n : ℤ) → IsWhole it.keys n → N.◌≤◌ (magnitude n) (2 ^ 24) → IsNumber it.metal
+      → (weapons : ℤ) → N.◌≤◌ (magnitude weapons) (2 ^ 20) → Near (3 // 10) (metal_worth it.metal) (whole weapons)
+      → result ≡ Ok (record { keys = n; weapons = weapons })
+
+abbrev pub FromDecimals : {Error : Type 0} → FloatCurrencies → Result Currencies Error → Type 0
+FromDecimals it result = IsOnlyWhole it result × GivesNear it result × GivesBack it result

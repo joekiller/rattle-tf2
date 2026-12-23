@@ -33,28 +33,28 @@ plain (fin _ _ _) _ {q} is value = subst (λ x. HasVal x q) (sym is) value
 plain (inf _) _ {q} is value = subst (λ x. HasVal x q) (sym is) value
 plain (nan _ _ _) _ is value = absurd (subst IsFinite (sym is) value.0)
 
-in_range : (x : ℚ) → abs x ≤ nat (2 ^ 24) → InRange binary32 x
+pub in_range : (x : ℚ) → abs x ≤ nat (2 ^ 24) → InRange binary32 x
 in_range x small =
     (lin (small & Ord.neg-≤-abs ℚ_algebra x) (reify atom) unfold follows in tt,
       lin (small & Ord.≤-abs ℚ_algebra x) (reify atom) unfold follows in tt)
 
 
 -- Rounding a number below 2 ^ 24 steps of 2 ^ (j - 149) is off by at most half a step.
-off_by : (j most : ℕ) (x : ℚ) → abs x ≤ nat most → nat most < reach binary32 j → Within ℚ_algebra (1 // 2 * step binary32 j) (fl binary32 x) x
+pub off_by : (j most : ℕ) (x : ℚ) → abs x ≤ nat most → nat most < reach binary32 j → Within ℚ_algebra (1 // 2 * step binary32 j) (fl binary32 x) x
 off_by j most x small room =
     fl_error_in_binade binary32 j x λ passed. room (lin (small & passed) (reify atom) unfold follows in tt)
 
 step_16 : step binary32 141 ≡ 1 // 256
 step_16 = //_same _ _ _ _ omega omega omega
 
-step_21 : step binary32 146 ≡ 1 // 8
+pub step_21 : step binary32 146 ≡ 1 // 8
 step_21 = //_same _ _ _ _ omega omega omega
 
 step_23 : step binary32 148 ≡ 1 // 2
 step_23 = //_same _ _ _ _ omega omega omega
 
 -- The code passes each operand through one more rounding, which changes nothing.
-again : (x : Float) (q : ℚ) → HasVal x (fl binary32 q) → abs (fl binary32 q) ≤ nat (2 ^ 24) → HasVal (rounded binary32 x) (fl binary32 q)
+pub again : (x : Float) (q : ℚ) → HasVal x (fl binary32 q) → abs (fl binary32 q) ≤ nat (2 ^ 24) → HasVal (rounded binary32 x) (fl binary32 q)
 again x q (finite, value) small =
     let (s, a, c, positive, is, same) = rounded_made binary32 x finite in
     let range = subst (InRange binary32) (sym value ∙ same) (in_range _ small) in
@@ -92,11 +92,11 @@ count_is s n few =
     let (finite, value) = round_gives binary32 s n 1 omega (inl (in_range _ (count_range s n few))) in
     (finite, value ∙ count_kept s n few)
 
-pub cast_is : (w : ℤ) → N.◌≤◌ (magnitude w) (2 ^ 20) → HasVal (of_int binary32 w) (whole w)
+pub cast_is : (w : ℤ) → N.◌≤◌ (magnitude w) (2 ^ 24) → HasVal (of_int binary32 w) (whole w)
 cast_is (pos n) few = count_is false n omega
 cast_is (negsuc n) few = count_is true (suc n) omega
 
-floor_near : (a c : ℕ) → N.◌<◌ 0 c → (nat (N.◌/◌ a c) ≤ a // c) × (a // c ≤ nat (N.◌/◌ a c) + 𝟙)
+pub floor_near : (a c : ℕ) → N.◌<◌ 0 c → (nat (N.◌/◌ a c) ≤ a // c) × (a // c ≤ nat (N.◌/◌ a c) + 𝟙)
 floor_near a c positive =
     let n = N.◌/◌ a c in
     let whole_and_rest = Nat.div-add-mod' a c in
@@ -109,7 +109,7 @@ floor_near a c positive =
         (lin (high & Q.//-mul a c positive & multiple (nat c) (Q.nat-add n 1)) (reify atom) unfold follows in tt))
 
 -- Rounding half up is rounding down after adding a half.
-nearest_near : (a c : ℕ) → N.◌<◌ 0 c → Within ℚ_algebra (1 // 2) (nat (ratio_round_half_up a c)) (a // c)
+pub nearest_near : (a c : ℕ) → N.◌<◌ 0 c → Within ℚ_algebra (1 // 2) (nat (ratio_round_half_up a c)) (a // c)
 nearest_near a c positive =
     let doubled : N.◌+◌ (N.◌*◌ 2 a) c // N.◌*◌ 2 c ≡ a // c + 1 // 2 =
       let size = //_pos (N.◌*◌ 2 c) 1 omega omega in
@@ -201,7 +201,7 @@ cut_whole (inf _) _ never _ _ = absurd never
 cut_whole (nan _ _ _) _ never _ _ = absurd never
 
 -- A cast to an integer keeps a whole number.
-same_count : (a c n : ℕ) → N.◌<◌ 0 c → a // c ≡ nat n → N.◌/◌ a c ≡ n
+pub same_count : (a c n : ℕ) → N.◌<◌ 0 c → a // c ≡ nat n → N.◌/◌ a c ≡ n
 same_count a c n positive same =
     let crossed : nat a ≡ nat (N.◌*◌ n c) =
       sym (Q.//-mul a c positive) ∙ ap (λ x. x * nat c) same ∙ sym (Q.nat-mul n c) in
@@ -209,11 +209,11 @@ same_count a c n positive same =
     let equal : a ≡ N.◌*◌ n c = Nat.le_antisymm (order _ _ crossed) (order _ _ (sym crossed)) in
     ap (λ x. N.◌/◌ x c) equal ∙ Nat.mul-div_cancel n positive
 
-whole-neg : (n : ℕ) → whole (neg_ℤ (pos n)) ≡ neg (nat n)
+pub whole-neg : (n : ℕ) → whole (neg_ℤ (pos n)) ≡ neg (nat n)
 whole-neg N.zero = ring (reify atom) unfold alike in tt
 whole-neg (suc _) = refl
 
-signed_abs : (s : Bool) (a c : ℕ) → abs (signed s (a // c)) ≡ a // c
+pub signed_abs : (s : Bool) (a c : ℕ) → abs (signed s (a // c)) ≡ a // c
 signed_abs false a c = Ord.abs_of_nonneg ℚ_algebra _ (Q.//_nonneg a c)
 signed_abs true a c = Ord.abs-neg ℚ_algebra _ ∙ Ord.abs_of_nonneg ℚ_algebra _ (Q.//_nonneg a c)
 
@@ -277,16 +277,16 @@ weapons_near bits x product near_product wide _ finite small same product_is nea
       (lin (cast & it.near & given.1 & error & step_21) (reify atom) unfold follows in tt)
       (lin (cast & it.near & given.1 & error & step_21) (reify atom) unfold follows in tt)
 
-whole_size : (w : ℤ) → abs (whole w) ≡ nat (magnitude w)
+pub whole_size : (w : ℤ) → abs (whole w) ≡ nat (magnitude w)
 whole_size (pos n) = count_size false n
 whole_size (negsuc n) = count_size true (suc n)
 
-whole_kept : (w : ℤ) → N.◌≤◌ (magnitude w) (2 ^ 20) → fl binary32 (whole w) ≡ whole w
+pub whole_kept : (w : ℤ) → N.◌≤◌ (magnitude w) (2 ^ 24) → fl binary32 (whole w) ≡ whole w
 whole_kept (pos n) few = count_kept false n omega
 whole_kept (negsuc n) few = count_kept true (suc n) omega
 
 -- Dividing by `n` is multiplying by `1 // n`.
-over : (x y : Float) (a : ℚ) (n : ℕ)
+pub over : (x y : Float) (a : ℚ) (n : ℕ)
     → N.◌<◌ 0 n
     → HasVal x a
     → HasVal y (nat n)
@@ -318,11 +318,11 @@ metal_near w quotient product hundredths metal few quotient_is product_is hundre
     let up = Ord.≤-abs ℚ_algebra start in
     let down = Ord.neg-≤-abs ℚ_algebra start in
     let start_room : abs start ≤ nat (2 ^ 24) = lin start_size (reify atom) unfold follows in tt in
-    let start_kept = whole_kept w few in
+    let start_kept = whole_kept w (omega only few) in
     -- As a float, `w` is still exact.
     let start_float : HasVal (rounded binary32 (of_int binary32 w)) start =
       subst (HasVal (rounded binary32 (of_int binary32 w))) start_kept (
-        again (of_int binary32 w) start (subst (HasVal (of_int binary32 w)) (sym start_kept) (cast_is w few))
+        again (of_int binary32 w) start (subst (HasVal (of_int binary32 w)) (sym start_kept) (cast_is w (omega only few)))
           (subst (λ q. abs q ≤ nat (2 ^ 24)) (sym start_kept) start_room)) in
     -- 1. The refined: `w / 18`.
     let refined = start * 1 // 18 in
@@ -389,7 +389,7 @@ not_above a b near =
       lin (near & Q.nat_mono _ _ more & Q.nat-add b 1) (reify atom) unfold follows in tt in
     omega only no_more
 
-same_whole : (n w : ℤ) → Within ℚ_algebra (9 // 10) (whole n) (whole w) → n ≡ w
+pub same_whole : (n w : ℤ) → Within ℚ_algebra (9 // 10) (whole n) (whole w) → n ≡ w
 same_whole (pos a) (pos b) near = ap pos (Nat.le_antisymm (not_above a b near.0) (not_above b a near.1))
 same_whole (pos a) (negsuc b) near =
     absurd (lin (near & Q.nat_mono 0 a omega & Q.nat_mono 1 (suc b) omega) (reify atom) unfold follows in tt)
@@ -400,7 +400,7 @@ same_whole (negsuc a) (negsuc b) near =
     let other = not_above (suc a) (suc b) (lin near (reify atom) unfold follows in tt) in
     ap negsuc omega
 
-within : (error a b : ℚ) → abs (a - b) ≤ error → Within ℚ_algebra error a b
+pub within : (error a b : ℚ) → abs (a - b) ≤ error → Within ℚ_algebra error a b
 within error a b near =
     (lin (near & Ord.≤-abs ℚ_algebra (a - b)) (reify atom) unfold follows in tt,
       lin (near & Ord.neg-≤-abs ℚ_algebra (a - b)) (reify atom) unfold follows in tt)

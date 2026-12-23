@@ -1,0 +1,22 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, ◌+◌
+from Rattle.text_facts.specs.Splitting use IsSplitting, parts, parts_left
+from Rattle.tf2_price.crate.given use helpers-find_counts-given
+from Rattle.tf2_price.crate.proofs.Text use Carries, room
+from Rattle.tf2_price.specs.Text use comma, text_of
+from native.List use length
+from std.Option use none
+from std.Path use ◌≡◌
+
+-- What is left to split, after the counts so far, comes to what the whole text does. As long as there is no count,
+-- nothing has been read. The parts that are left take up the rest of the text.
+abbrev pub helpers-find_counts {𝓁} : helpers-find_counts-given {𝓁, _}
+helpers-find_counts = record {
+  loop-part = λ now.
+      IsSplitting comma now.part-iterator
+      × Carries (parts comma now.string.now) (parts_left comma now.part-iterator) (record { keys = text_of now.keys; metal = text_of now.metal })
+      × (text_of now.keys ≡ none → text_of now.metal ≡ none → parts_left comma now.part-iterator ≡ parts comma now.string.now)
+      × (now.part_start + room (parts_left comma now.part-iterator) ≡ suc (length now.string.now));
+}

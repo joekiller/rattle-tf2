@@ -4,6 +4,8 @@ use Rattle.core.specs.Traits.Cmp as cmp
 use Rattle.tf2_price.crate.impls as impls
 from Rattle.tf2_price.types use currencies-Currencies as Currencies
 from RattleIntegers.Proofs.Integer use integers
+from Rattle.tf2_price.types use float_currencies-FloatCurrencies as FloatCurrencies
+from Rattle.tf2_price.specs.Lemmas.Order use floats_total
 from std.Bool use Bool, true, ◌&&◌
 from std.Option use some
 from std.Path use refl, sym, ◌∙◌, ◌≡◌
@@ -39,3 +41,33 @@ currencies-impl-PartialOrd-for-Currencies-laws =
       matches_eq = agrees;
       congr = λ x y z equal. order.congr x y z (sym (agrees x y) ∙ equal);
     }
+
+-- ---- Decimals
+
+pub float_currencies-impl-Ord-for-FloatCurrencies-total : cmp.IsTotalOrder impls.float_currencies-impl-Ord-for-FloatCurrencies-cmp
+float_currencies-impl-Ord-for-FloatCurrencies-total =
+    laws.then_total
+      (laws.total_on (λ (it : FloatCurrencies). it.keys) floats_total)
+      (laws.total_on (λ (it : FloatCurrencies). it.metal) floats_total)
+
+pub float_currencies-impl-Ord-for-FloatCurrencies-matches_partial_cmp :
+    (x y : FloatCurrencies)
+    → impls.float_currencies-impl-PartialOrd-for-FloatCurrencies-partial_cmp x y ≡ some (impls.float_currencies-impl-Ord-for-FloatCurrencies-cmp x y)
+float_currencies-impl-Ord-for-FloatCurrencies-matches_partial_cmp _ _ = refl
+
+pub float_currencies-impl-Ord-for-FloatCurrencies-matches_eq :
+    (x y : FloatCurrencies)
+    → impls.float_currencies-impl-PartialEq-for-FloatCurrencies-eq x y ≡ cmp.is_eq (impls.float_currencies-impl-Ord-for-FloatCurrencies-cmp x y)
+float_currencies-impl-Ord-for-FloatCurrencies-matches_eq _ _ = refl
+
+pub float_currencies-impl-Eq-for-FloatCurrencies-laws : cmp.IsEquivalence impls.float_currencies-impl-PartialEq-for-FloatCurrencies-eq
+float_currencies-impl-Eq-for-FloatCurrencies-laws = laws.ties float_currencies-impl-Ord-for-FloatCurrencies-total
+
+pub float_currencies-impl-PartialEq-for-FloatCurrencies-laws : cmp.IsPartialEquivalence impls.float_currencies-impl-PartialEq-for-FloatCurrencies-eq
+float_currencies-impl-PartialEq-for-FloatCurrencies-laws =
+    let same = float_currencies-impl-Eq-for-FloatCurrencies-laws in
+    record { symm = same.symm; trans = λ x y z one two. same.congr x y z one ∙ two }
+
+pub float_currencies-impl-PartialOrd-for-FloatCurrencies-laws :
+    cmp.IsPartialOrder impls.float_currencies-impl-PartialEq-for-FloatCurrencies-eq impls.float_currencies-impl-PartialOrd-for-FloatCurrencies-partial_cmp
+float_currencies-impl-PartialOrd-for-FloatCurrencies-laws = partial_laws.of_total float_currencies-impl-Ord-for-FloatCurrencies-total

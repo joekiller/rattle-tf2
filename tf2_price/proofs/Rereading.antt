@@ -1,0 +1,255 @@
+-- What was written has the parts and the words that it should, so it reads as the same currencies.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌, ◌^◌, ◌/◌, ◌%◌
+from Rattle.core.specs.Lemmas.Numbers.Decimal use is_numeral
+from Rattle.core.specs.Numbers.Decimal use AreDigits, digit, minus, of_integer, of_natural
+from Rattle.core.specs.Numbers.FloatText use binary64, float_of, point
+from Rattle.core.specs.Text.Char use is_whitespace
+from Rattle.text_facts.specs use Gives, integer, then
+from Rattle.text_facts.specs.Lemmas.Numbers use integer_is
+from Rattle.text_facts.specs.Lemmas.Splitting use HasNone, parts_alone, parts_until
+from Rattle.text_facts.specs.Lemmas.Words use ArePlain, IsPlain, spaced, two_words_are
+from Rattle.text_facts.specs.Splitting use FirstWords, parts
+from Rattle.tf2_price.crate.proofs.Decimals use back, whole_size, within
+from Rattle.tf2_price.crate.proofs.RoundTrip use metal_reads
+from Rattle.tf2_price.crate.proofs.Text use small
+from Rattle.tf2_price.specs use whole
+from Rattle.tf2_price.specs.Text use
+    Counts, CountsTo, MetalIs, ReadsCounts, IsReading, ReadsWeapons, WeaponsFrom, comma, counted, decimals, hundredths, i64_max, key_name, keys_name, keys_text,
+    metal_number, metal_text, no_counts, or_zero, ref_name, sign_text, written
+from Rattle.tf2_price.types use currencies-Currencies as Currencies
+from RattleFloats.Ieee use Float
+from RattleFloats.Value use IsFinite, val
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use eqb_ℤ, magnitude, negsuc, pos, ℤ, ◌≤ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from native.Bool use eqb
+from native.List use get_elem?, length
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+use reals.Rational.Rat as R
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from reals.Rational.Rat use abs, nat, ℚ, ◌*◌, ◌-◌, ◌//◌
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- The bytes of a number or a name: from the hyphen on, and so neither a comma nor whitespace
+
+abbrev AreInWord : List ℕ → Type 0
+AreInWord [] = Unit {0}
+AreInWord (byte ∷ rest) = (44 < byte × byte < 128) × AreInWord rest
+
+abbrev IsWordly : List ℕ → Type 0
+IsWordly text = AreInWord text × ¬ (text ≡ [])
+
+both_in : (one other : List ℕ) → AreInWord one → AreInWord other → AreInWord (one ++ other)
+both_in [] other _ fine = fine
+both_in (_ ∷ one) other (first, rest) fine = (first, both_in one other rest fine)
+
+digits_in : (text : List ℕ) → AreDigits text → AreInWord text
+digits_in [] _ = tt
+digits_in (byte ∷ rest) (is_digit, later) = ((omega only is_digit, omega only is_digit), digits_in rest later)
+
+plain_in : (text : List ℕ) → AreInWord text → ArePlain text
+plain_in [] _ = tt
+plain_in (byte ∷ rest) (first, later) = ((first.1, grind only first), plain_in rest later)
+
+none_at : (text : List ℕ) → AreInWord text → HasNone comma small text
+none_at [] _ i is = grind only is
+none_at (byte ∷ rest) (first, _) zero is = grind only (is, first)
+none_at (byte ∷ rest) (_, later) (suc i) is = none_at rest later i is
+
+no_comma : (one other : List ℕ) → AreInWord one → AreInWord other → HasNone comma small (one ++ (32 ∷ other))
+no_comma [] other _ fine zero is = grind only is
+no_comma [] other _ fine (suc i) is = none_at other fine i is
+no_comma (byte ∷ one) other (first, _) fine zero is = grind only (is, first)
+no_comma (byte ∷ one) other (_, later) fine (suc i) is = no_comma one other later fine i is
+
+number_in : (n : ℕ) → IsWordly (of_natural n)
+number_in n = let (there, digits, _) = is_numeral n in (digits_in (of_natural n) digits, there)
+
+keys_in : (keys : ℤ) → IsWordly (of_integer keys)
+keys_in (pos n) = number_in n
+keys_in (negsuc n) = (((omega, omega), (number_in (suc n)).0), λ is. grind only is)
+
+sign_in : (w : ℤ) → AreInWord (sign_text w)
+sign_in (pos _) = tt
+sign_in (negsuc _) = ((omega, omega), tt)
+
+decimals_in : (h : ℕ) → h < 100 → AreInWord (decimals h)
+decimals_in zero _ = tt
+decimals_in (suc h) few = ((omega, omega), ((omega, omega only few), ((omega, omega), tt)))
+
+not_nothing : (one middle other : List ℕ) → ¬ (middle ≡ []) → ¬ (one ++ (middle ++ other) ≡ [])
+not_nothing [] [] other there _ = there refl
+not_nothing [] (_ ∷ _) other _ is = grind only is
+not_nothing (_ ∷ _) middle other _ is = grind only is
+
+metal_in : (w : ℤ) → IsWordly (metal_number w)
+metal_in w =
+    let n = magnitude w / 18 in
+    let h = hundredths (magnitude w) in
+    (both_in (sign_text w) (of_natural n ++ decimals h) (sign_in w) (both_in (of_natural n) (decimals h) (number_in n).0 (decimals_in h omega)),
+      not_nothing (sign_text w) (of_natural n) (decimals h) (number_in n).1)
+
+-- A space in front changes nothing.
+after_space : (text : List ℕ) → HasNone comma small text → HasNone comma small (32 ∷ text)
+after_space text clear zero is = grind only is
+after_space text clear (suc i) is = clear i is
+
+-- ---- One part
+
+-- A count and its name, perhaps after a space, count as they should.
+one_part : (space : Bool) (count name : List ℕ) (later : List (List ℕ)) (so_far next : Counts) (found : Option Counts)
+    → IsWordly count
+    → IsWordly name
+    → counted so_far (count ∷ (name ∷ [])) ≡ some next
+    → CountsTo (spaced space (count ++ (32 ∷ name)) ∷ later) so_far found
+    → CountsTo later next found
+one_part _ [] _ _ _ _ _ (_, there) _ _ _ = absurd (there refl)
+one_part _ (_ ∷ _) [] _ _ _ _ _ (_, there) _ _ = absurd (there refl)
+one_part space (c ∷ count) (n ∷ name) later so_far next found (fine, _) (fine', _) counts (words, first, rest) =
+    let same = two_words_are space c n count name words (plain_in (c ∷ count) fine) (plain_in (n ∷ name) fine') first in
+    let counts' : counted so_far words ≡ some next = ap (counted so_far) same ∙ counts in
+    subst (λ it. elim it [ some next' ↦ CountsTo later next' found | none ↦ found ≡ none ]) counts' rest
+
+-- Of keys, "1 key" and otherwise "keys".
+keys_count : (keys : ℤ) → (name : List ℕ) × IsWordly name × (keys_text keys ≡ of_integer keys ++ (32 ∷ name))
+    × ((so_far : Counts) → counted so_far (of_integer keys ∷ (name ∷ [])) ≡ some (record so_far { keys = some (of_integer keys) }))
+keys_count keys = by_one (eqb_ℤ keys (pos 1)) refl
+  where
+    by_one : (is_one : Bool) → eqb_ℤ keys (pos 1) ≡ is_one → (name : List ℕ) × IsWordly name × (keys_text keys ≡ of_integer keys ++ (32 ∷ name))
+        × ((so_far : Counts) → counted so_far (of_integer keys ∷ (name ∷ [])) ≡ some (record so_far { keys = some (of_integer keys) }))
+    by_one true is =
+      let one : keys ≡ pos 1 = grind (integers, is) in
+      (key_name, (((omega, omega), ((omega, omega), ((omega, omega), tt))), λ never. grind only never), rw one refl, λ _. refl)
+    by_one false is =
+      (keys_name, (((omega, omega), ((omega, omega), ((omega, omega), ((omega, omega), tt)))), λ never. grind only never), rw is refl, λ _. refl)
+
+ref_in : IsWordly ref_name
+ref_in = (((omega, omega), ((omega, omega), ((omega, omega), tt))), λ never. grind only never)
+
+-- ---- The two numbers
+
+abbrev AtMost : ℚ → ℚ → Type 0
+AtMost a b = R.◌≤◌ a b
+
+keys_back : (keys : ℤ) → negsuc i64_max ≤ℤ keys → keys ≤ℤ pos i64_max → integer i64_max (of_integer keys) ≡ some keys
+keys_back (pos n) _ high =
+    (integer_is i64_max (of_natural n) (pos n)).1 (n, inl (inl (is_numeral n), grind only (integers, high), refl))
+keys_back (negsuc n) low _ =
+    (integer_is i64_max (of_integer (negsuc n)) (negsuc n)).1 (suc n,
+      inr ((of_natural (suc n), refl, is_numeral (suc n)), grind only (integers, low), grind only integers))
+
+small_enough : (x : Float) (w : ℤ) → magnitude w ≤ 2 ^ 47 → AtMost (abs (val x * nat 18 - whole w)) (3 // 10) → AtMost (abs (val x * nat 18)) (nat (2 ^ 48))
+small_enough x w few near =
+    let size : AtMost (abs (whole w)) (nat (2 ^ 47)) = subst (λ size. AtMost (size) (nat (2 ^ 47))) (sym (whole_size w)) (Q.nat_mono _ _ few) in
+    let close = within _ _ _ near in
+    Ord.abs-≤ ℚ_algebra _ _
+      (lin (close & size & Ord.≤-abs ℚ_algebra (whole w)) (reify atom) unfold follows in tt)
+      (lin (close & size & Ord.neg-≤-abs ℚ_algebra (whole w)) (reify atom) unfold follows in tt)
+
+weapons_back : (w : ℤ) (found : Option ℤ) → magnitude w ≤ 2 ^ 47 → MetalIs (some (metal_number w)) found → found ≡ some w
+weapons_back w found few is =
+    let (x, reads, finite, near) = metal_reads w few in
+    let from : WeaponsFrom x found = subst (λ it. elim it [ some metal ↦ WeaponsFrom metal found | none ↦ found ≡ none ]) reads is in
+    let (n, found_is, near') = from.0 finite (small_enough x w few near) in
+    found_is ∙ ap some (back x n w near' near)
+
+-- ---- All of it
+
+-- Text that comes to `it`: none for a count that is 0.
+Says : Currencies → Counts → Type 0
+Says it counts =
+    (or_zero (pos 0) (integer i64_max) counts.keys ≡ some it.keys)
+    × ((found : Option ℤ) → MetalIs counts.metal found → found ≡ some it.weapons)
+
+settled : {Error : Type 0} (it : Currencies) (counts : Counts) (result : Result Currencies Error) → Says it counts → ReadsCounts counts result → result ≡ Ok it
+unfolding Says
+settled {Error = Error} it counts result (keys, metal) reads =
+    let (found, is, gives) : ReadsWeapons it.keys counts.metal result =
+      subst (λ k. elim k [ some keys' ↦ ReadsWeapons keys' counts.metal result | none ↦ Gives {A = Currencies} none result ]) keys reads in
+    given result (subst (λ w. Gives {A = Currencies} (then w λ w'. some (record { keys = it.keys; weapons = w' })) result) (metal found is) gives)
+  where
+    given : (result : Result Currencies Error) → Gives (some it) result → result ≡ Ok it
+    given (Ok _) is = grind only is
+    given (Err _) is = grind only is
+
+mod _ {Error : Type 0} (it : Currencies) (result : Result Currencies Error)
+    (low : negsuc i64_max ≤ℤ it.keys) (high : it.keys ≤ℤ pos i64_max) (few : magnitude it.weapons ≤ 2 ^ 47) where
+  both_counts : Counts
+  both_counts = record { keys = some (of_integer it.keys); metal = some (metal_number it.weapons) }
+
+  from_counts : (text : List ℕ) (counts : Counts)
+      → ((found : Option Counts) → CountsTo (parts comma text) no_counts found → found ≡ some counts)
+      → Says it counts
+      → IsReading text result
+      → result ≡ Ok it
+  from_counts text counts finds says (found, counted_so, reads) =
+      settled it counts result says
+        (subst (λ x. elim x [ some it' ↦ ReadsCounts it' result | none ↦ Gives {A = Currencies} none result ]) (finds found counted_so) reads)
+
+  -- Both, with a comma and a space between them.
+  both : IsReading (keys_text it.keys ++ (comma ∷ (32 ∷ metal_text it.weapons))) result → result ≡ Ok it
+  unfolding both_counts Says
+  both =
+      let (name, fine, text, counts) = keys_count it.keys in
+      let keys = of_integer it.keys in
+      let metal = metal_number it.weapons in
+      let front : parts comma (keys_text it.keys ++ (comma ∷ (32 ∷ metal_text it.weapons))) ≡ keys_text it.keys ∷ parts comma (32 ∷ metal_text it.weapons) =
+        parts_until comma small (keys_text it.keys) (32 ∷ metal_text it.weapons) (subst (HasNone comma small) (sym text) (no_comma keys name (keys_in it.keys).0 fine.0)) in
+      let last : parts comma (32 ∷ metal_text it.weapons) ≡ (32 ∷ metal_text it.weapons) ∷ [] =
+        parts_alone comma small (32 ∷ metal_text it.weapons) (after_space (metal_text it.weapons) (no_comma metal ref_name (metal_in it.weapons).0 ref_in.0)) in
+      from_counts (keys_text it.keys ++ (comma ∷ (32 ∷ metal_text it.weapons))) both_counts
+        (λ found so.
+          let so' = subst (λ p. CountsTo p no_counts found) (front ∙ ap (λ p. keys_text it.keys ∷ p) last) so in
+          let one = one_part false keys name ((32 ∷ metal_text it.weapons) ∷ []) no_counts (record { keys = some keys; metal = none }) found (keys_in it.keys) fine (counts no_counts) (subst (λ t. CountsTo (t ∷ ((32 ∷ metal_text it.weapons) ∷ [])) no_counts found) text so') in
+          one_part true metal ref_name [] (record { keys = some keys; metal = none }) both_counts found (metal_in it.weapons) ref_in refl one)
+        (keys_back it.keys low high, λ found. weapons_back it.weapons found few)
+
+  only_keys : it.weapons ≡ pos 0 → IsReading (keys_text it.keys) result → result ≡ Ok it
+  unfolding Says
+  only_keys nothing =
+      let (name, fine, text, counts) = keys_count it.keys in
+      let keys = of_integer it.keys in
+      let last : parts comma (keys_text it.keys) ≡ keys_text it.keys ∷ [] =
+        parts_alone comma small (keys_text it.keys) (subst (HasNone comma small) (sym text) (no_comma keys name (keys_in it.keys).0 fine.0)) in
+      from_counts (keys_text it.keys) (record { keys = some keys; metal = none })
+        (λ found so.
+          let so' = subst (λ p. CountsTo p no_counts found) last so in
+          one_part false keys name [] no_counts (record { keys = some keys; metal = none }) found (keys_in it.keys) fine (counts no_counts) (subst (λ t. CountsTo (t ∷ []) no_counts found) text so'))
+        (keys_back it.keys low high, λ found is. is ∙ ap some (sym nothing))
+
+  only_metal : it.keys ≡ pos 0 → IsReading (metal_text it.weapons) result → result ≡ Ok it
+  unfolding Says
+  only_metal nothing =
+      let metal = metal_number it.weapons in
+      let last : parts comma (metal_text it.weapons) ≡ metal_text it.weapons ∷ [] =
+        parts_alone comma small (metal_text it.weapons) (no_comma metal ref_name (metal_in it.weapons).0 ref_in.0) in
+      from_counts (metal_text it.weapons) (record { keys = none; metal = some metal })
+        (λ found so.
+          one_part false metal ref_name [] no_counts (record { keys = none; metal = some metal }) found (metal_in it.weapons) ref_in refl (subst (λ p. CountsTo p no_counts found) last so))
+        (ap some (sym nothing), λ found. weapons_back it.weapons found few)
+
+  pub rereads : IsReading (written it) result → result ≡ Ok it
+  rereads = by_zeros (eqb_ℤ it.weapons (pos 0)) (eqb_ℤ it.keys (pos 0)) refl refl
+    where
+      same_text : (text : List ℕ) → written it ≡ text → IsReading (written it) result → IsReading text result
+      same_text text same reads = subst (λ t. IsReading t result) same reads
+
+      by_zeros : (no_weapons no_keys : Bool) → eqb_ℤ it.weapons (pos 0) ≡ no_weapons → eqb_ℤ it.keys (pos 0) ≡ no_keys → IsReading (written it) result → result ≡ Ok it
+      by_zeros true true is is' reads =
+        let zero_weapons : it.weapons ≡ pos 0 = grind (integers, is) in
+        let zero_keys : it.keys ≡ pos 0 = grind (integers, is') in
+        both (same_text (keys_text it.keys ++ (comma ∷ (32 ∷ metal_text it.weapons))) (rw (is, is', zero_weapons, zero_keys) refl) reads)
+      by_zeros true false is is' reads =
+        only_keys (grind (integers, is)) (same_text (keys_text it.keys) (rw (is, is') refl) reads)
+      by_zeros false true is is' reads =
+        only_metal (grind (integers, is')) (same_text (metal_text it.weapons) (rw (is, is') refl) reads)
+      by_zeros false false is is' reads =
+        both (same_text (keys_text it.keys ++ (comma ∷ (32 ∷ metal_text it.weapons))) (rw (is, is') refl) reads)

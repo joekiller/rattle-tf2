@@ -1,0 +1,193 @@
+-- Reading a text part by part.
+
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Text.Str use SameButCase
+from Rattle.core.specs.Text.Str.Split use Splitting
+from Rattle.text_facts.specs.Lemmas.Case use is_named
+from Rattle.text_facts.specs.Lemmas.Splitting use Follows
+from Rattle.core.specs.Text.Char use is_whitespace
+from Rattle.core.specs.Text.Str.Pattern use StartsWith, TrimsStart
+from Rattle.core.specs.Text.Str.Whitespace use YieldsFirstWord
+from Rattle.text_facts.specs.Lemmas.Words use no_word, word_fits, word_found, word_is_there, word_removed
+from Rattle.text_facts.specs.Splitting use FirstWords, IsWord, HasNoWord, IsSplitting, onto_first, parts, parts_left
+from Rattle.tf2_price.specs.Text use Counts, CountsTo, IsNextWord, Text, comma, counted, key_name, keys_name, names_keys, names_metal, no_counts, ref_name, text_of, MetalIs, WeaponsFrom
+from Rattle.core.specs.Numbers.FloatText use binary64, float_of
+from Rattle.text_facts.specs use Gives
+from RattleFloats.Ieee use Float
+from RattleIntegers.Integer use ℤ
+from native.Bool use eqb
+from native.List use drop, length
+from RattleGenerated.Prelude use Err, Ok, Result
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use refl, subst, sym, ◌≡◌
+
+-- ---- One word
+
+-- What `split_whitespace` gives first.
+abbrev pub Yields : (text : List ℕ) → Option Text → (after : List ℕ) → Type 0
+Yields = YieldsFirstWord is_whitespace
+
+pub no_next : (text trimmed' left after : List ℕ) (word : Option Text)
+    → left ≡ trimmed'
+    → TrimsStart is_whitespace text trimmed'
+    → Yields left word after
+    → word ≡ none
+    → HasNoWord text
+no_next text trimmed' left after word is trims yields missing =
+    let yields' = subst (λ it. Yields it none after) is (subst (λ it. Yields left it after) missing yields) in
+    no_word text trimmed' trims yields'.0
+
+pub next_found : (text trimmed' left after : List ℕ) (word : Option Text) (it : Text)
+    → left ≡ trimmed'
+    → TrimsStart is_whitespace text trimmed'
+    → Yields left word after
+    → word ≡ some it
+    → IsWord text it.now after × (trimmed' ≡ it.now ++ after)
+next_found text trimmed' left after word it is trims yields found =
+    word_found text trimmed' it.now after trims (subst (λ x. Yields x (some it) after) is (subst (λ x. Yields left x after) found yields))
+
+abbrev pub Removes : (word text : List ℕ) → Option Text → Type 0
+Removes word text (some rest) = (len : ℕ) × StartsWith word text (some len) × (rest.now ≡ drop len text)
+Removes word text none = StartsWith word text none
+
+pub still_there : (text word after : List ℕ) (rest : Option Text) → text ≡ word ++ after → Removes word text rest → ¬ (rest ≡ none)
+still_there text word after rest same removes missing =
+    word_is_there word after (subst (λ it. StartsWith word it none) same (subst (Removes word text) missing removes))
+
+pub what_follows : (text word after : List ℕ) (rest : Option Text) (it : Text)
+    → text ≡ word ++ after
+    → Removes word text rest
+    → rest ≡ some it
+    → it.now ≡ after
+what_follows text word after rest it same removes found =
+    let (len, begins, is) = subst (Removes word text) found removes in
+    word_removed word after it.now len (subst (λ x. StartsWith word x (some len)) same begins) (rw (sym same) is)
+
+-- ---- All of the text
+
+-- What is left, after what has been read so far, gives what the whole text does.
+abbrev pub Carries : (whole left : List (List ℕ)) (so_far : Counts) → Type 0
+Carries whole left so_far = (found : Option Counts) → CountsTo left so_far found → CountsTo whole no_counts found
+
+-- ---- The parts, by where they start
+
+-- With a comma after each part.
+abbrev pub room : List (List ℕ) → ℕ
+room [] = 0
+room (part ∷ later) = suc (length part) + room later
+
+joined : (byte : ℕ) (all_parts : List (List ℕ)) → room (onto_first byte all_parts) ≡ suc (room all_parts) ⊎ (all_parts ≡ [])
+joined byte [] = inr refl
+joined byte (_ ∷ _) = inl omega
+
+pub some_parts : (text : List ℕ) → ¬ (parts comma text ≡ [])
+some_parts [] = grind
+some_parts (byte ∷ rest) = by_test (eqb byte comma) (parts comma rest) refl refl
+  where
+    by_test : (is_comma : Bool) (later : List (List ℕ)) → eqb byte comma ≡ is_comma → parts comma rest ≡ later → ¬ (parts comma (byte ∷ rest) ≡ [])
+    by_test true _ is _ = grind only is
+    by_test false [] is is' = grind only (is, is')
+    by_test false (_ ∷ _) is is' = grind only (is, is')
+
+pub whole_room : (text : List ℕ) → room (parts comma text) ≡ suc (length text)
+whole_room [] = refl
+whole_room (byte ∷ rest) = by_test (whole_room rest) (eqb byte comma) refl
+  where
+    by_test : (room (parts comma rest) ≡ suc (length rest)) → (is_comma : Bool) → eqb byte comma ≡ is_comma → room (parts comma (byte ∷ rest)) ≡ suc (length (byte ∷ rest))
+    by_test before true is = grind (is, before)
+    by_test before false is = grind (is, before, joined byte (parts comma rest), some_parts rest)
+
+-- ---- One part
+
+mod _ (part : List ℕ) (later : List (List ℕ)) (so_far : Counts) where
+  pub no_count : IsNextWord part none → CountsTo (part ∷ later) so_far none
+  no_count missing = ([], missing, refl)
+
+  pub no_name : (count after : Text) → IsNextWord part (some (count, after)) → IsNextWord after.now none → CountsTo (part ∷ later) so_far none
+  no_name count after one missing = (count.now ∷ [], (after.now, one, missing), refl)
+
+  mod _ (count after name after' : Text) (one : IsNextWord part (some (count, after))) (two : IsNextWord after.now (some (name, after'))) where
+    pub too_many : (token after'' : Text) → IsNextWord after'.now (some (token, after'')) → CountsTo (part ∷ later) so_far none
+    too_many token after'' three =
+        (count.now ∷ (name.now ∷ (token.now ∷ [])), (after.now, one, (after'.now, two, (after''.now, three, refl))), refl)
+
+    -- Two words and nothing else.
+    pub two_words : IsNextWord after'.now none → FirstWords 3 part (count.now ∷ (name.now ∷ []))
+    two_words missing = (after.now, one, (after'.now, two, missing))
+
+    pub no_such_name : IsNextWord after'.now none → counted so_far (count.now ∷ (name.now ∷ [])) ≡ none → CountsTo (part ∷ later) so_far none
+    no_such_name missing is = (count.now ∷ (name.now ∷ []), two_words missing, rw is refl)
+
+    pub goes_on : (next : Counts) (found : Option Counts)
+        → IsNextWord after'.now none
+        → counted so_far (count.now ∷ (name.now ∷ [])) ≡ some next
+        → CountsTo later next found
+        → CountsTo (part ∷ later) so_far found
+    goes_on next found missing is rest = (count.now ∷ (name.now ∷ []), two_words missing, rw is rest)
+
+-- ---- One turn of the loop
+
+pub small : comma < 128
+small = omega
+
+mod _ (whole : List (List ℕ)) (before after : Splitting ℕ) (so_far : Counts) (got : Option Text) (part : Text)
+    (splits : IsSplitting comma before)
+    (carries : Carries whole (parts_left comma before) so_far)
+    (follows : Follows comma small before got after)
+    (found : got ≡ some part) where
+
+  pub turn : IsSplitting comma after × (parts_left comma before ≡ part.now ∷ parts_left comma after)
+  turn = subst (λ it. Follows comma small before it after) found follows
+
+  -- What this part and the later ones come to is what the whole text does.
+  pub onward : (it : Option Counts) → CountsTo (part.now ∷ parts_left comma after) so_far it → CountsTo whole no_counts it
+  onward it counts = carries it (subst (λ left. CountsTo left so_far it) (sym turn.1) counts)
+
+pub fits_in : (text word after : List ℕ) → IsWord text word after → length word + length after ≤ length text
+fits_in = word_fits
+
+pub named : (count name : Text) (so_far : Counts) (is_ref is_keys is_key : Bool)
+    → (is_ref ≡ true ↔ SameButCase name.now ref_name)
+    → (is_keys ≡ true ↔ SameButCase name.now keys_name)
+    → (is_key ≡ true ↔ SameButCase name.now key_name)
+    → counted so_far (count.now ∷ (name.now ∷ []))
+        ≡ cond is_ref (some (record so_far { metal = some count.now }))
+            (cond (is_keys || is_key) (some (record so_far { keys = some count.now })) none)
+named count name so_far is_ref is_keys is_key one two three =
+    rw (is_named name.now ref_name is_ref refl one, is_named name.now keys_name is_keys refl two, is_named name.now key_name is_key refl three) refl
+
+-- What `ok_or` lets through.
+mod _ {A Error : Type 0} (found : Option A) (result : Result A Error) (error : Error) where
+  pub it_was : (it : A) → result ≡ elim found [ some value ↦ Ok value | none ↦ Err error ] → result ≡ Ok it → found ≡ some it
+  it_was it is is' = by_kind found refl
+    where
+      by_kind : (it' : Option A) → found ≡ it' → found ≡ some it
+      by_kind (some _) same = grind only (is, is', same)
+      by_kind none same = grind only (is, is', same)
+
+  pub it_was_none : (error' : Error) → result ≡ elim found [ some value ↦ Ok value | none ↦ Err error ] → result ≡ Err error' → found ≡ none
+  it_was_none error' is is' = by_kind found refl
+    where
+      by_kind : (it' : Option A) → found ≡ it' → found ≡ none
+      by_kind (some _) same = grind only (is, is', same)
+      by_kind none same = same
+
+-- ---- Metal
+
+mod _ {Error Error' : Type 0} (text : Option Text) (it : Text) (parsed : Result Float Error)
+    (is : text ≡ some it) (gives : Gives (float_of binary64 it.now) parsed) where
+  pub metal_there : (metal : Float) (weapons : Option ℤ) (result : Result ℤ Error') (error : Error')
+      → parsed ≡ Ok metal
+      → WeaponsFrom metal weapons
+      → result ≡ elim weapons [ some value ↦ Ok value | none ↦ Err error ]
+      → (weapons' : Option ℤ) × MetalIs (text_of text) weapons' × Gives weapons' result
+  metal_there metal weapons result error read from same =
+      let float_is : float_of binary64 it.now ≡ some metal = subst (Gives (float_of binary64 it.now)) read gives in
+      (weapons, rw (is, float_is) from, given weapons result same)
+    where
+      given : (weapons : Option ℤ) (result : Result ℤ Error') → result ≡ elim weapons [ some value ↦ Ok value | none ↦ Err error ] → Gives weapons result
+      given (some _) _ same = rw same refl
+      given none _ same = rw same refl

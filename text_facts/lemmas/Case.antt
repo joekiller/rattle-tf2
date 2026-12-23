@@ -1,0 +1,55 @@
+-- `eq_ignore_ascii_case` with a text that is in lowercase.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.core.specs.Text.Char use to_ascii_lowercase
+from Rattle.core.specs.Text.Str use SameButCase, SameButCaseBefore, in_lowercase
+from Rattle.core.specs.Traits.Cmp use text_eq
+from native.List use get_elem?, length
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌↔◌
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+lowered : (one other : List ℕ) → SameButCase one other → in_lowercase one ≡ in_lowercase other
+lowered [] [] _ = refl
+lowered [] (_ ∷ _) (long, _) = grind only long
+lowered (_ ∷ _) [] (long, _) = grind only long
+lowered (x ∷ one) (y ∷ other) (long, same) =
+    grind (same 0 x y omega refl refl, lowered one other (omega only long, λ i x' y' early is is'. same (suc i) x' y' (omega only early) is is'))
+
+raised : (one other : List ℕ) → in_lowercase one ≡ in_lowercase other → SameButCase one other
+raised [] [] _ = (refl, λ i _ _ _ is _. grind only is)
+raised [] (_ ∷ _) same = grind only same
+raised (_ ∷ _) [] same = grind only same
+raised (x ∷ one) (y ∷ other) same =
+    let (long, _) = raised one other (grind only same) in
+    (omega only long, there x y one other same (raised one other (grind only same)).1)
+  where
+    there : (x y : ℕ) (one other : List ℕ)
+        → in_lowercase (x ∷ one) ≡ in_lowercase (y ∷ other)
+        → SameButCaseBefore (length one) one other
+        → SameButCaseBefore (suc (length one)) (x ∷ one) (y ∷ other)
+    there x y one other same rest zero x' y' _ is is' = grind only (is, is', same)
+    there x y one other same rest (suc i) x' y' early is is' = rest i x' y' (omega only early) is is'
+
+pub is_named : (text name : List ℕ) (result : Bool)
+    → in_lowercase name ≡ name
+    → (result ≡ true ↔ SameButCase text name)
+    → text_eq (in_lowercase text) name ≡ result
+is_named text name result plain (says, holds) = by_test (text_eq (in_lowercase text) name) result refl refl
+  where
+    by_test : (one other : Bool) → text_eq (in_lowercase text) name ≡ one → result ≡ other → one ≡ other
+    by_test true true _ _ = refl
+    by_test false false _ _ = refl
+    by_test true false is is' =
+        let same = (text_eq-eq (in_lowercase text) name).0 is in
+        grind only (is', holds (raised text name (same ∙ sym plain)))
+    by_test false true is is' =
+        let same = lowered text name (says is') ∙ plain in
+        grind only (is, (text_eq-eq (in_lowercase text) name).1 same)
+
+pub names : (text name : List ℕ) → in_lowercase name ≡ name → text_eq (in_lowercase text) name ≡ true ↔ SameButCase text name
+names text name plain =
+    ((λ is. raised text name ((text_eq-eq (in_lowercase text) name).0 is ∙ sym plain)),
+      λ same. (text_eq-eq (in_lowercase text) name).1 (lowered text name same ∙ plain))

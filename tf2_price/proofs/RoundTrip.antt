@@ -1,0 +1,177 @@
+-- Reading what was written gives the same currencies.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌/◌, ◌^◌
+from Rattle.core.specs.Lemmas.Numbers.Decimal use digits_are_all, is_numeral
+from Rattle.core.specs.Numbers.Decimal use AreDigits, digit, minus, of_integer, of_natural, value_after
+from Rattle.core.specs.Numbers.FloatText use
+    Number, begins, binary64, digits_len, float_of, nearest, number, point, unsigned_float_of, without_sign
+from Rattle.tf2_price.crate.proofs.Decimals use signed_abs
+from Rattle.tf2_price.crate.proofs.Wide use in_range, off_by
+from Rattle.tf2_price.crate.proofs.Writing use below_100
+from Rattle.tf2_price.specs use whole
+from Rattle.tf2_price.specs.Text use decimals, hundredths, metal_number, sign_text
+from RattleSep.Proofs.Ieee.Signs use with_sign-round
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, fin, inf, nan, with_sign
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.FloatOps use abs_val, round_gives
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, ◌&◌
+from RattleFloats.Value use HasVal, IsFinite, fl, signed, step, val
+from RattleFloats.Proofs.Exact use //_same
+from RattleIntegers.Integer use magnitude, negsuc, pos, ℤ
+from native.List use drop, length, take
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Rational.Rat use abs, nat, neg, ℚ, 𝟘, ◌*◌, ◌-◌, ◌//◌, ◌≤◌
+use reals.Solver.Order as Ord
+from std.Bool use Bool, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- The digits of a decimal
+
+more_digits : (earlier : ℕ) (one other : List ℕ) → value_after earlier (one ++ other) ≡ value_after (value_after earlier one) other
+more_digits earlier [] other = refl
+more_digits earlier (byte ∷ one) other = more_digits (N.◌+◌ (N.◌*◌ earlier 10) (N.◌-◌ byte (digit 0))) one other
+
+-- No digit comes next.
+abbrev Ends : List ℕ → Type 0
+Ends [] = Unit {0}
+Ends (byte ∷ _) = byte ≡ point
+
+cuts : (digits later : List ℕ) → AreDigits digits → Ends later
+    → (digits_len (digits ++ later) ≡ length digits)
+      × (take (length digits) (digits ++ later) ≡ digits)
+      × (drop (length digits) (digits ++ later) ≡ later)
+cuts [] [] _ _ = (refl, refl, refl)
+cuts [] (byte ∷ later) _ is = (rw is refl, grind, refl)
+cuts (byte ∷ digits) later (is_digit, rest) ends =
+    let (long, front, back) = cuts digits later rest ends in
+    (grind (is_digit, long), ap (λ it. byte ∷ it) front, back)
+
+some_digits : (digits : List ℕ) → ¬ (digits ≡ []) → N.◌<◌ 0 (length digits)
+some_digits [] missing = absurd (missing refl)
+some_digits (_ ∷ _) _ = omega
+
+abbrev whole_only : ℕ → Number
+whole_only n = record { digits = n; up = 0; down = 0 }
+
+abbrev with_hundredths : (n h : ℕ) → Number
+with_hundredths n h = record { digits = N.◌+◌ (N.◌*◌ n 100) h; up = 0; down = 2 }
+
+reads_whole : (n : ℕ) → number (of_natural n) ≡ some (whole_only n)
+reads_whole n =
+    let (there, digits, value) = is_numeral n in
+    let (long, front, back) = cuts (of_natural n) [] digits tt in
+    let size = some_digits (of_natural n) there in
+    grind (append-nil, long, front, back, value, size)
+
+reads_decimal : (n h : ℕ) → N.◌<◌ h 100 → number (of_natural n ++ [ point, digit (h / 10), digit (h % 10) ]) ≡ some (with_hundredths n h)
+reads_decimal n h small =
+    let (there, digits, value) = is_numeral n in
+    let (long, front, back) = cuts (of_natural n) [ point, digit (h / 10), digit (h % 10) ] digits refl in
+    let size = some_digits (of_natural n) there in
+    let sum : value_after 0 (of_natural n ++ [ digit (h / 10), digit (h % 10) ]) ≡ N.◌+◌ (N.◌*◌ n 100) h =
+      more_digits 0 (of_natural n) _ ∙ omega only value in
+    grind (long, front, back, sum, size)
+
+-- ---- The float that it reads as
+
+unsigned_text : (digits later : List ℕ) → AreDigits digits → ¬ (digits ≡ [])
+    → (without_sign (digits ++ later) ≡ digits ++ later) × (begins minus (digits ++ later) ≡ false)
+unsigned_text [] _ _ missing = absurd (missing refl)
+unsigned_text (byte ∷ digits) later (is_digit, _) _ = (grind only is_digit, grind only is_digit)
+
+abbrev pub negative : ℤ → Bool
+negative (pos _) = false
+negative (negsuc _) = true
+
+mod _ (w : ℤ) (text : List ℕ) (a c : ℕ) where
+  signed_float : (without_sign text ≡ text) × (begins minus text ≡ false)
+      → unsigned_float_of binary64 text ≡ some (F.round binary64 false a c)
+      → float_of binary64 (sign_text w ++ text) ≡ some (F.round binary64 (negative w) a c)
+  unfolding float_of
+  signed_float (plain, no_minus) reads = by_sign w
+    where
+      by_sign : (it : ℤ) → float_of binary64 (sign_text it ++ text) ≡ some (F.round binary64 (negative it) a c)
+      by_sign (pos _) = rw (plain, reads, no_minus) (ap some (with_sign-round false binary64 false a c))
+      by_sign (negsuc _) = rw reads (ap some (with_sign-round true binary64 false a c))
+
+-- The number that is written, as a fraction.
+pub record Written (w : ℤ) : Type 0 where
+  pub a : ℕ
+  pub c : ℕ
+  pub positive : N.◌<◌ 0 c
+  pub reads : float_of binary64 (metal_number w) ≡ some (F.round binary64 (negative w) a c)
+  pub hundred_times : a // c * nat 100 ≡ nat (N.◌+◌ (N.◌*◌ (magnitude w / 18) 100) (hundredths (magnitude w)))
+
+pub written_as : (w : ℤ) → Written w
+unfolding nearest
+written_as w = by_size (hundredths (magnitude w)) refl
+  where
+    n : ℕ
+    n = magnitude w / 18
+
+    by_size : (h : ℕ) → hundredths (magnitude w) ≡ h → Written w
+    by_size zero is =
+      let (there, digits, _) = is_numeral n in
+      let text : metal_number w ≡ sign_text w ++ of_natural n = rw is (ap (λ it. sign_text w ++ it) (append-nil (of_natural n))) in
+      let bare = subst (λ it. (without_sign it ≡ it) × (begins minus it ≡ false)) (append-nil (of_natural n)) (unsigned_text (of_natural n) [] digits there) in
+      record {
+        a = N.◌*◌ n (10 ^ 0);
+        c = 10 ^ 0;
+        positive = omega;
+        reads = ap (float_of binary64) text ∙ signed_float w (of_natural n) (N.◌*◌ n (10 ^ 0)) (10 ^ 0) bare (rw (reads_whole n) refl);
+        hundred_times = rw is (sym (Q.nat-mul (N.◌*◌ n (10 ^ 0)) 100) ∙ ap nat omega);
+      }
+    by_size (suc h) is =
+      let (there, digits, _) = is_numeral n in
+      let small : N.◌<◌ (suc h) 100 = subst (λ it. N.◌<◌ it 100) is (below_100 (magnitude w)) in
+      let text : metal_number w ≡ sign_text w ++ (of_natural n ++ decimals (suc h)) = rw is refl in
+      let a = N.◌*◌ (N.◌+◌ (N.◌*◌ n 100) (suc h)) (10 ^ 0) in
+      record {
+        a = a;
+        c = 10 ^ 2;
+        positive = omega;
+        reads = ap (float_of binary64) text ∙ signed_float w (of_natural n ++ decimals (suc h)) a (10 ^ 2) (unsigned_text (of_natural n) (decimals (suc h)) digits there) (rw (reads_decimal n (suc h) small) refl);
+        hundred_times = rw is (Q.//-mul a 100 omega ∙ ap nat omega);
+      }
+
+-- The float is nearer than 3/10 of a weapon to what was written. What is below 0.01 refined is less than 0.18 of one.
+pub metal_reads : (w : ℤ) → N.◌≤◌ (magnitude w) (2 ^ 47)
+    → (x : Float) × (float_of binary64 (metal_number w) ≡ some x) × IsFinite x × (abs (val x * nat 18 - whole w) ≤ 3 // 10)
+metal_reads w few =
+    let it = written_as w in
+    let q = it.a // it.c in
+    let m = magnitude w in
+    let written = it.hundred_times in
+    let low : N.◌≤◌ (N.◌*◌ (N.◌+◌ (N.◌*◌ (m / 18) 100) (hundredths m)) 18) (N.◌*◌ m 100) = omega in
+    let high : N.◌≤◌ (N.◌*◌ m 100) (N.◌+◌ (N.◌*◌ (N.◌+◌ (N.◌*◌ (m / 18) 100) (hundredths m)) 18) 18) = omega in
+    let sum = N.◌+◌ (N.◌*◌ (m / 18) 100) (hundredths m) in
+    let below = Q.nat_mono _ _ low in
+    let above = Q.nat_mono _ _ high in
+    let facts = below & above & Q.nat-mul sum 18 & Q.nat-mul m 100 & Q.nat-add (N.◌*◌ sum 18) 18 & written in
+    let under : q * nat 18 ≤ nat m = lin facts (reify atom) unfold follows in tt in
+    let over : nat m - 18 // 100 ≤ q * nat 18 = lin facts (reify atom) unfold follows in tt in
+    let few' : nat m ≤ nat (2 ^ 47) = Q.nat_mono _ _ few in
+    let size : abs (signed (negative w) q) ≤ nat (2 ^ 43) =
+      rw (signed_abs (negative w) it.a it.c) (lin (under & few') (reify atom) unfold follows in tt) in
+    let room : abs (signed (negative w) q) ≤ nat (2 ^ 53) = lin size (reify atom) unfold follows in tt in
+    let (finite, value) = round_gives binary64 (negative w) it.a it.c it.positive (inl (in_range _ room)) in
+    let error = off_by 1065 (2 ^ 43) (signed (negative w) q) size (λ more. lin (more & step_512th) (reify atom) unfold follows in tt) in
+    (F.round binary64 (negative w) it.a it.c, it.reads, finite,
+      by_sign w q under over (val (F.round binary64 (negative w) it.a it.c)) (lin (error & value & step_512th) (reify atom) unfold follows in tt, lin (error & value & step_512th) (reify atom) unfold follows in tt))
+  where
+    step_512th : step binary64 1065 ≡ 1 // 512
+    step_512th = //_same _ _ _ _ omega omega omega
+
+    by_sign : (w : ℤ) (q : ℚ) → q * nat 18 ≤ nat (magnitude w) → nat (magnitude w) - 18 // 100 ≤ q * nat 18
+        → (v : ℚ) → Within ℚ_algebra (1 // 1024) v (signed (negative w) q)
+        → abs (v * nat 18 - whole w) ≤ 3 // 10
+    by_sign (pos n) q under over v near =
+      Ord.abs-≤ ℚ_algebra _ _ (lin (under & over & near) (reify atom) unfold follows in tt) (lin (under & over & near) (reify atom) unfold follows in tt)
+    by_sign (negsuc n) q under over v near =
+      Ord.abs-≤ ℚ_algebra _ _ (lin (under & over & near) (reify atom) unfold follows in tt) (lin (under & over & near) (reify atom) unfold follows in tt)

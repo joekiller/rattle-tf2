@@ -1,0 +1,187 @@
+-- A decimal's whole part and its fraction.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, ℕ, ◌^◌
+from Rattle.tf2_price.crate.proofs.Decimals use in_range, count_is, floor_near, off_by, plain, signed_abs, whole-neg, whole_size, within
+from Rattle.float_facts.specs.Lemmas.Whole use Up, product_near, product_up
+from RattleFloats.Ordered use Within
+from Rattle.tf2_price.specs use IsNearest, IsWhole, IsWithoutFraction, fraction_worth, keys_worth, whole, whole_part
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, down, fin, inf, nan, to_signed, to_whole, toward_zero, up
+from RattleFloats.Proofs.Bounds use true_of_T
+from RattleFloats.Proofs.Compare use eq_iff
+from RattleFloats.Proofs.Exact use //_same
+from RattleFloats.Proofs.RoundRat use fl-nat
+from Rattle.tf2_price.crate.proofs.Strict use cast_whole
+from Rattle.tf2_price.crate.proofs.Nearby use few_same
+from RattleFloats.Proofs.FloatOps use InRange, sub_val
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from RattleFloats.Value use HasVal, IsFinite, fl, signed, step, val
+from RattleIntegers.Integer use magnitude, neg_ℤ, pos, ℤ
+from RattleIntegers.Proofs.Integer use integers
+from RattleSep.Proofs.Ieee.Fits use down_pos
+use native.Nat as Nat
+use reals.Rational.Rat as R
+from reals.Rational.Rat use abs, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌<◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use Bool, cond, false, true
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- A number from 0 up to 1 but without it, or down to -1.
+smaller : (q : ℚ) → 𝟘 ≤ q → q < 𝟙 → abs q < 𝟙
+smaller q low high = subst (λ x. x < 𝟙) (sym (Ord.abs_of_nonneg ℚ_algebra q low)) high
+
+smaller' : (q : ℚ) → q ≤ 𝟘 → neg q < 𝟙 → abs q < 𝟙
+smaller' q low high =
+    subst (λ x. x < 𝟙) (sym (sym (Ord.abs-neg ℚ_algebra q) ∙ Ord.abs_of_nonneg ℚ_algebra (neg q) (lin low (reify atom) unfold follows in tt))) high
+
+-- Rounding down keeps less than 1 back.
+floor_strict : (a c : ℕ) → N.◌<◌ 0 c → (nat (N.◌/◌ a c) ≤ a // c) × (a // c < nat (N.◌/◌ a c) + 𝟙)
+floor_strict a c positive =
+    let n = N.◌/◌ a c in
+    let whole_and_rest = Nat.div-add-mod' a c in
+    let rest = Nat.mod-lt a positive in
+    let size : 𝟘 ≤ nat c = Q.nat_mono 0 c omega in
+    let is = Q.//-mul a c positive in
+    let high = Q.nat_mono (N.◌+◌ a 1) (N.◌*◌ (N.◌+◌ n 1) c) omega in
+    let product = Q.nat-mul (N.◌+◌ n 1) c in
+    let sum = Q.nat-add a 1 in
+    let next = Q.nat-add n 1 in
+    ((floor_near a c positive).0,
+      λ over. lin (high & sum & product & is & multiple (nat c) next & (over ✕ size)) (reify atom) unfold follows in tt)
+
+-- The whole part of a float, as `trunc` and as a cast give it.
+pub record Cut (x : Float) : Type 0 where
+  pub trunc : IsWhole (to_whole toward_zero binary32 x) (whole_part x)
+  pub part : IsWithoutFraction x (whole_part x)
+  pub few : N.◌≤◌ (magnitude (whole_part x)) (2 ^ 24)
+
+pub cut : (x : Float) → IsFinite x → abs (val x) ≤ nat (2 ^ 24) → Cut x
+unfolding val
+cut (fin s m e) _ size =
+    let a = N.◌*◌ m (up e) in
+    let c = down e in
+    let k = N.◌/◌ a c in
+    let near = floor_strict a c (down_pos e) in
+    let small : nat k ≤ nat (2 ^ 24) = Q.≤_trans _ _ _ near.0 (subst (λ q. q ≤ nat (2 ^ 24)) (signed_abs s a c) size) in
+    let few : N.◌≤◌ k (2 ^ 24) = Q.nat_reflects _ _ small in
+    by_sign s near few
+  where
+    by_sign : (s : Bool) → (nat (N.◌/◌ (N.◌*◌ m (up e)) (down e)) ≤ N.◌*◌ m (up e) // down e) × (N.◌*◌ m (up e) // down e < nat (N.◌/◌ (N.◌*◌ m (up e)) (down e)) + 𝟙)
+        → N.◌≤◌ (N.◌/◌ (N.◌*◌ m (up e)) (down e)) (2 ^ 24) → Cut (fin s m e)
+    by_sign false near few =
+      let a = N.◌*◌ m (up e) in
+      let k = N.◌/◌ a (down e) in
+      let is : whole_part (fin false m e) ≡ pos k = ap pos omega in
+      record {
+        trunc = subst (IsWhole (to_whole toward_zero binary32 (fin false m e))) (sym is) (count_is false k omega);
+        part = subst (IsWithoutFraction (fin false m e)) (sym is)
+          (Q.≤_trans _ _ _ (subst (λ q. q ≤ a // down e) (sym (whole_size (pos k))) near.0) (Ord.≤-abs ℚ_algebra (a // down e)),
+            smaller _ (lin near (reify atom) unfold follows in tt) (λ over. near.1 (lin over (reify atom) unfold follows in tt)));
+        few = subst (λ w. N.◌≤◌ (magnitude w) (2 ^ 24)) (sym is) few;
+      }
+    by_sign true near few =
+      let a = N.◌*◌ m (up e) in
+      let k = N.◌/◌ a (down e) in
+      let is : whole_part (fin true m e) ≡ neg_ℤ (pos k) = ap (λ n. neg_ℤ (pos n)) omega in
+      let negative = whole-neg k in
+      let (fine, value) = count_is true k omega in
+      record {
+        trunc = subst (IsWhole (to_whole toward_zero binary32 (fin true m e))) (sym is) (fine, value ∙ sym negative);
+        part = subst (IsWithoutFraction (fin true m e)) (sym is)
+          (Q.≤_trans _ _ _ (subst (λ q. abs q ≤ a // down e) (sym negative) (subst (λ q. q ≤ a // down e) (sym (signed_abs true k 1)) near.0))
+              (subst (λ q. a // down e ≤ q) (sym (signed_abs true a (down e))) (lin near.0 (reify atom) unfold follows in tt)),
+            smaller' _ (lin (near & negative) (reify atom) unfold follows in tt) (λ over. near.1 (lin (over & negative) (reify atom) unfold follows in tt)));
+        few = subst (λ w. N.◌≤◌ (magnitude w) (2 ^ 24)) (sym is) (grind (integers, few));
+      }
+cut (inf _) never _ = absurd never
+cut (nan _ _ _) never _ = absurd never
+
+-- ---- The fraction
+
+step_126 : step binary32 126 ≡ 1 // 8388608
+step_126 = //_same _ _ _ _ omega omega omega
+
+within_one : (q : ℚ) → abs q < 𝟙 → Up 𝟙 q
+within_one q small =
+    (Q.stable _ _ λ over. small (lin (over & Ord.neg-≤-abs ℚ_algebra q) (reify atom) unfold follows in tt),
+      Q.stable _ _ λ over. small (lin (over & Ord.≤-abs ℚ_algebra q) (reify atom) unfold follows in tt))
+
+pub price_up : (w : ℤ) → N.◌≤◌ (magnitude w) (2 ^ 16) → Up (nat (2 ^ 16)) (whole w)
+price_up w few =
+    let size : abs (whole w) ≤ nat (2 ^ 16) = subst (λ q. q ≤ nat (2 ^ 16)) (sym (whole_size w)) (Q.nat_mono _ _ few) in
+    (lin (size & Ord.neg-≤-abs ℚ_algebra (whole w)) (reify atom) unfold follows in tt,
+      lin (size & Ord.≤-abs ℚ_algebra (whole w)) (reify atom) unfold follows in tt)
+
+-- What the fraction is worth: subtracting the whole part rounds a little, and the price makes that up to 2^16 times as much.
+pub record Fraction (x f : Float) (w : ℤ) : Type 0 where
+  pub finite : IsFinite f
+  pub size : abs (keys_worth f w) ≤ nat 1048576
+  pub near : Within ℚ_algebra (1 // 128) (keys_worth f w) (fraction_worth x w)
+
+pub fraction : (x f : Float) (w : ℤ) → IsFinite x → abs (val x) ≤ nat (2 ^ 20) → N.◌≤◌ (magnitude w) (2 ^ 16)
+    → canonicalize f ≡ F.sub binary32 x (to_whole toward_zero binary32 x)
+    → Fraction x f w
+fraction x f w finite size few is =
+    let it = cut x finite (lin size (reify atom) unfold follows in tt) in
+    let d = val x - whole (whole_part x) in
+    let (low, high) = within_one d it.part.1 in
+    let d_size : abs d ≤ nat 1 = Ord.abs-≤ ℚ_algebra _ _ high (lin low (reify atom) unfold follows in tt) in
+    let same : val x - val (to_whole toward_zero binary32 x) ≡ d = ap (λ q. val x - q) it.trunc.1 in
+    let range : InRange binary32 d = (lin low (reify atom) unfold follows in tt, lin high (reify atom) unfold follows in tt) in
+    let (f_finite, f_is) : HasVal f (fl binary32 d) =
+      plain f _ is (subst (λ q. HasVal (F.sub binary32 x (to_whole toward_zero binary32 x)) (fl binary32 q)) same
+        (sub_val binary32 x (to_whole toward_zero binary32 x) finite it.trunc.0 (subst (InRange binary32) (sym same) range))) in
+    let error = off_by 126 1 d d_size (λ more. lin (more & step_126) (reify atom) unfold follows in tt) in
+    let f_near : Within ℚ_algebra (1 // 16777216) (val f) d =
+      (lin (error & f_is & step_126) (reify atom) unfold follows in tt, lin (error & f_is & step_126) (reify atom) unfold follows in tt) in
+    let price = price_up w few in
+    let near = product_near (val f) d (whole w) (whole w) (1 // 16777216) 𝟘 𝟙 (nat (2 ^ 16)) f_near (lin price (reify atom) unfold follows in tt, lin price (reify atom) unfold follows in tt) (low, high) price in
+    let all = product_up 𝟙 (nat (2 ^ 16)) d (whole w) (low, high) price in
+    record {
+      finite = f_finite;
+      size = Ord.abs-≤ ℚ_algebra _ _ (lin (near & all) (reify atom) unfold follows in tt) (lin (near & all) (reify atom) unfold follows in tt);
+      near = (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt);
+    }
+
+pub nearer : (r f x : Float) (w : ℤ) → Within ℚ_algebra (1 // 128) (keys_worth f w) (fraction_worth x w)
+    → IsNearest (9 // 16) r (keys_worth f w)
+    → IsNearest (5 // 8) r (fraction_worth x w)
+nearer r f x w close (n, is, few, near) =
+    let near' = within _ _ _ near in
+    (n, is, few, Ord.abs-≤ ℚ_algebra _ _
+      (lin (close & near') (reify atom) unfold follows in tt)
+      (lin (close & near') (reify atom) unfold follows in tt))
+
+zero_range : InRange binary32 𝟘
+zero_range = in_range 𝟘 (subst (λ q. q ≤ nat (2 ^ 24)) (sym (Ord.abs_of_nonneg ℚ_algebra 𝟘 (Q.nat_mono 0 0 omega))) (Q.nat_mono 0 (2 ^ 24) omega))
+
+zero_float : HasVal (F.of_bits binary32 0) 𝟘
+unfolding val
+zero_float = (tt, //_same _ _ _ _ omega omega omega)
+
+-- A whole number has no fraction.
+pub no_fraction : (x f : Float) (n : ℤ) → IsWhole x n → N.◌≤◌ (magnitude n) (2 ^ 24)
+    → canonicalize f ≡ F.sub binary32 x (to_whole toward_zero binary32 x)
+    → HasVal f 𝟘
+no_fraction x f n (finite, whole_is) few is =
+    let size : abs (val x) ≤ nat (2 ^ 24) =
+      subst (λ q. q ≤ nat (2 ^ 24)) (sym (ap abs whole_is ∙ whole_size n)) (Q.nat_mono _ _ few) in
+    let it = cut x finite size in
+    let part : whole_part x ≡ n = cast_whole x n finite whole_is ∙ few_same n few in
+    let same : val x - val (to_whole toward_zero binary32 x) ≡ 𝟘 =
+      let zero = whole_is & it.trunc.1 & ap whole part in
+      Q.≤_antisymm _ _ (lin zero (reify atom) unfold follows in tt) (lin zero (reify atom) unfold follows in tt) in
+    let kept : fl binary32 𝟘 ≡ 𝟘 = fl-nat binary32 0 omega in
+    subst (HasVal f) kept
+      (plain f _ is (subst (λ q. HasVal (F.sub binary32 x (to_whole toward_zero binary32 x)) (fl binary32 q)) same
+        (sub_val binary32 x (to_whole toward_zero binary32 x) finite it.trunc.0 (subst (InRange binary32) (sym same) zero_range))))
+
+pub not_fractional : (x f : Float) (n : ℤ) → IsWhole x n → N.◌≤◌ (magnitude n) (2 ^ 24)
+    → canonicalize f ≡ F.sub binary32 x (to_whole toward_zero binary32 x)
+    → F.eq f (F.of_bits binary32 0) ≡ true
+not_fractional x f n whole_is few is =
+    let (finite, value) = no_fraction x f n whole_is few is in
+    true_of_T _ ((eq_iff f (F.of_bits binary32 0) finite zero_float.0).1 (value ∙ sym zero_float.1))
