@@ -116,7 +116,7 @@ from Rattle.tf2_enum.types use econ_attributes-TradableAfterDate as TradableAfte
 from Rattle.tf2_enum.types use econ_attributes-ExpirationDate as ExpirationDate
 from Rattle.tf2_enum.types use econ_attributes-CustomTextureLo as CustomTextureLo
 from Rattle.tf2_enum.types use econ_attributes-CustomTextureHi as CustomTextureHi
-from Rattle.tf2_enum.specs.Wears use nearest_wear, wear_float
+from Rattle.tf2_enum.specs.Wears use nearest_wear, nearest_wear_wide, wear_float
 from RattleFloats.Ieee use Float, binary32, of_bits, of_int
 from RattleIntegers.Integer use pos
 from RattleGenerated.Prelude use Err, Ok, Result
@@ -571,3 +571,6 @@ econ_attributes-impl-TryFromIntAttributeValue-for-CustomTextureHi-by_number n = 
 
 abbrev pub econ_attributes-impl-Attribute-for-CustomTextureHi-float_is : CustomTextureHi → Option Float → Type 0
 econ_attributes-impl-Attribute-for-CustomTextureHi-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub wear-impl-TryFrom-f64-for-Wear-try_from_gives : Float → Result Wear (UnknownNumber Unit) → Type 0
+wear-impl-TryFrom-f64-for-Wear-try_from_gives x result = found result ≡ nearest_wear_wide x

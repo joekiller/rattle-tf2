@@ -4,7 +4,7 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌
 use RattleFloats.Ieee as F
 use native.Nat as Nat
 from RattleFloats.Ieee use
-    Float, binary32, binary64, canonicalize, down, fin, fits, inf, is_sign_negative, mul, nan, of_int, rounded, ties_away, to_whole, up
+    Float, Format, binary32, binary64, canonicalize, down, fin, fits, inf, is_sign_negative, mul, nan, of_int, rounded, ties_away, to_whole, up
 from RattleFloats.Proofs.Compare use eq_iff, lt_iff
 from RattleFloats.Proofs.ErrorFree use canonicalize_finite
 from RattleFloats.Proofs.Exact use //_same
@@ -111,27 +111,27 @@ cast_same bits (fin _ _ _) y same = ap (float_as_unsigned bits) same
 cast_same bits (inf _) y same = ap (float_as_unsigned bits) same
 cast_same bits (nan _ _ _) y same = ap (float_as_unsigned bits) same
 
-whole_same : (x : Float) → to_whole ties_away binary32 (canonicalize x) ≡ to_whole ties_away binary32 x
-whole_same (fin _ _ _) = refl
-whole_same (inf _) = refl
-whole_same (nan _ _ _) = refl
+whole_same : (f : Format) (x : Float) → to_whole ties_away f (canonicalize x) ≡ to_whole ties_away f x
+whole_same _ (fin _ _ _) = refl
+whole_same _ (inf _) = refl
+whole_same _ (nan _ _ _) = refl
 
-times_same : (x y : Float) → mul binary32 (canonicalize x) y ≡ mul binary32 x y
-times_same (fin _ _ _) _ = refl
-times_same (inf _) _ = refl
-times_same (nan _ _ _) _ = refl
+times_same : (f : Format) (x y : Float) → mul f (canonicalize x) y ≡ mul f x y
+times_same _ (fin _ _ _) _ = refl
+times_same _ (inf _) _ = refl
+times_same _ (nan _ _ _) _ = refl
 
 -- A product, rounded and cast. The code rounds each operand once more, which changes nothing.
-pub cast_product : (bits : ℕ) (x by product result : Float)
-    → T (fits binary32 x)
-    → rounded binary32 by ≡ by
-    → canonicalize product ≡ mul binary32 (rounded binary32 x) (rounded binary32 by)
-    → canonicalize result ≡ to_whole ties_away binary32 product
-    → float_as_unsigned bits result ≡ float_as_unsigned bits (to_whole ties_away binary32 (mul binary32 x by))
-cast_product bits x by product result it same is_product is_result =
-    let factors : mul binary32 (rounded binary32 x) (rounded binary32 by) ≡ mul binary32 x by =
-      ap (λ b. mul binary32 (rounded binary32 x) b) same ∙ ap (λ a. mul binary32 a by) (rounded_same binary32 x it) ∙ times_same x by in
-    cast_same bits result _ (is_result ∙ sym (whole_same product) ∙ ap (to_whole ties_away binary32) (is_product ∙ factors))
+pub cast_product : (f : Format) (bits : ℕ) (x by product result : Float)
+    → T (fits f x)
+    → rounded f by ≡ by
+    → canonicalize product ≡ mul f (rounded f x) (rounded f by)
+    → canonicalize result ≡ to_whole ties_away f product
+    → float_as_unsigned bits result ≡ float_as_unsigned bits (to_whole ties_away f (mul f x by))
+cast_product f bits x by product result it same is_product is_result =
+    let factors : mul f (rounded f x) (rounded f by) ≡ mul f x by =
+      ap (λ b. mul f (rounded f x) b) same ∙ ap (λ a. mul f a by) (rounded_same f x it) ∙ times_same f x by in
+    cast_same bits result _ (is_result ∙ sym (whole_same f product) ∙ ap (to_whole ties_away f) (is_product ∙ factors))
 
 -- A float up to 2 ^ 24 that was made from a whole number is read as that number.
 pub whole_back : (n : ℕ) → n ≤ 16777216 → whole_number (of_int binary32 (pos n)) ≡ some n

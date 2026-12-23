@@ -4,7 +4,7 @@ from Prim.Native.Nat use ℕ
 from Rattle.core.specs.Numbers.Int.Conversions use float_as_unsigned
 from Rattle.tf2_enum.specs.Numbers use numbered, wear, wear_all
 from Rattle.tf2_enum.types use wear-Wear as Wear
-from RattleFloats.Ieee use Float, binary32, mul, of_bits, ties_away, to_whole
+from RattleFloats.Ieee use Float, binary32, binary64, mul, of_bits, ties_away, to_whole
 from std.Option use Option
 
 abbrev pub five : Float
@@ -21,3 +21,10 @@ wear_float Wear.BattleScarred = of_bits binary32 1065353216
 -- Five times the float, rounded to a whole number, is the wear's number.
 abbrev pub nearest_wear : Float → Option Wear
 nearest_wear x = numbered wear wear_all (float_as_unsigned 32 (to_whole ties_away binary32 (mul binary32 x five)))
+
+-- The same for an `f64`, with 5 as one.
+abbrev pub wide_five : Float
+wide_five = of_bits binary64 4617315517961601024
+
+abbrev pub nearest_wear_wide : Float → Option Wear
+nearest_wear_wide x = numbered wear wear_all (float_as_unsigned 32 (to_whole ties_away binary64 (mul binary64 x wide_five)))

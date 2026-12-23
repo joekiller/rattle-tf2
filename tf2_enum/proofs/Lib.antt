@@ -59,7 +59,8 @@ from Rattle.tf2_enum.crate.proofs.Levels use at_last, counted, no_more, number_i
 from Rattle.tf2_enum.crate.proofs.Places use equal, same_places
 from Rattle.tf2_enum.specs use Tidies, forced, has_clash, in_one_place, lasts, put, removed, replaced, same_part
 from Rattle.tf2_enum.specs.Numbers use numbered, wear, wear_all
-from Rattle.tf2_enum.specs.Wears use five
+from Rattle.tf2_enum.specs.Wears use five, wide_five
+from RattleFloats.Ieee use binary32, binary64
 from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
 from Prim.Native.Nat use ℕ
 from native.List use get_elem?, length, set
@@ -396,5 +397,12 @@ pub wear-impl-TryFrom-f32-for-Wear-try_from-returns {𝓁} : needs.wear-impl-Try
 wear-impl-TryFrom-f32-for-Wear-try_from-returns known =
     known.try_from.ensures.value
       ∙ ap (numbered wear wear_all) (known.cast.ensures.value
-          ∙ cast_product 32 known.args.float_value five known.mul.result known.round.result known.ranges.float_value.0 refl
+          ∙ cast_product binary32 32 known.args.float_value five known.mul.result known.round.result known.ranges.float_value.0 refl
+              known.mul.ensures.value known.round.ensures.value)
+
+pub wear-impl-TryFrom-f64-for-Wear-try_from-returns {𝓁} : needs.wear-impl-TryFrom-f64-for-Wear-try_from-returns-goal {𝓁}
+wear-impl-TryFrom-f64-for-Wear-try_from-returns known =
+    known.try_from.ensures.value
+      ∙ ap (numbered wear wear_all) (known.cast.ensures.value
+          ∙ cast_product binary64 32 known.args.float_value wide_five known.mul.result known.round.result known.ranges.float_value.0 refl
               known.mul.ensures.value known.round.ensures.value)
