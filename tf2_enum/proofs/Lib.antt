@@ -54,15 +54,20 @@ from Rattle.core.specs.Lemmas.Auto use auto
 from RattleIntegers.Proofs.Integer use integers
 
 use Rattle.tf2_enum.crate.needs as needs
+from Rattle.std.contracts use string-String-read-Hidden
 from Rattle.float_facts.specs.Lemmas.Cast use cast_product, cast_tells
 from Rattle.tf2_enum.crate.proofs.Levels use at_last, counted, no_more, number_is, some_level
 from Rattle.tf2_enum.crate.proofs.Places use equal, same_places
-from Rattle.tf2_enum.specs use Tidies, forced, has_clash, in_one_place, lasts, put, removed, replaced, same_part
+from Rattle.core.specs.Lemmas.Traits.Iterator use collects_all
+from Rattle.core.specs.Traits.Iterator use Collects, Drains, Lifted, Pushes
+from Rattle.core.specs.Sequences.Slice use Gets, HasAt
+from RattleOwnership.References use RefValue
+from Rattle.tf2_enum.specs use GivesNext, Tidies, forced, held, in_slot, has_clash, in_one_place, lasts, put, removed, replaced, same_part
 from Rattle.tf2_enum.specs.Numbers use numbered, wear, wear_all
 from Rattle.tf2_enum.specs.Wears use five, wide_five
 from RattleFloats.Ieee use binary32, binary64
 from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
 from native.List use get_elem?, length, set
 from std.Bool use Bool, cond, false, not, true, ◌||◌
 from std.Logic use inl, inr
@@ -406,3 +411,53 @@ wear-impl-TryFrom-f64-for-Wear-try_from-returns known =
       ∙ ap (numbered wear wear_all) (known.cast.ensures.value
           ∙ cast_product binary64 32 known.args.float_value wide_five known.mul.result known.round.result known.ranges.float_value.0 refl
               known.mul.ensures.value known.round.ensures.value)
+
+-- ---- Going through a set
+
+-- All that an iterator over slots gives are the items in them.
+drains_held {𝓁} : {S A : Type 0} (slots : S → List (Option A)) (before : S) (items : List A)
+    → Drains (Lifted {𝓁} λ before it after. GivesNext (slots before) it (slots after)) before items
+    → items ≡ held (slots before)
+drains_held slots before [] (_, ends) = sym ends.lower.0
+drains_held slots before (it ∷ items) (next, step, others) =
+    ap (λ rest. it ∷ rest) (drains_held slots next items others) ∙ sym step.lower
+
+collects_held {𝓁} : {S A : Type 0} (slots : S → List (Option A)) (before : S) (items : List A)
+    → Collects Pushes (Lifted {𝓁} λ before it after. GivesNext (slots before) it (slots after)) (λ it. it ≡ some []) before items
+    → items ≡ held (slots before)
+collects_held slots before items collects =
+    drains_held slots before items (collects_all (Lifted {𝓁} λ before it after. GivesNext (slots before) it (slots after)) before items collects)
+
+-- What `get` finds at an index is what is in that slot.
+found_slot : {A : Type 0} (slots : List (Option A)) (index : ℕ) (found : Option (RefValue (Option A)))
+    → Gets (index < length slots) (λ it. HasAt slots index it.now) found
+    → in_slot index slots ≡ elim found [ some it ↦ it.now | none ↦ none ]
+found_slot slots index (some it) (_, there) = grind only there
+found_slot {A = A} slots index none outside = by_slot (get_elem? slots index) refl
+  where
+    inside : {B : Type 0} (list : List B) (at : ℕ) (it : B) → get_elem? list at ≡ some it → at < length list
+    inside [] at it is = grind only is
+    inside (_ ∷ _) zero it _ = omega
+    inside (_ ∷ rest) (suc at) it is = omega only (inside rest at it is)
+    by_slot : (slot : Option (Option A)) → get_elem? slots index ≡ slot → in_slot index slots ≡ none
+    by_slot (some it) is = absurd (outside (inside slots index it is))
+    by_slot none is = grind only is
+
+pub traits-AttributeSet-get-returns {𝓁} : ⦃read : string-String-read-Hidden {𝓁}⦄ → needs.traits-AttributeSet-get-returns-goal {𝓁}
+traits-AttributeSet-get-returns generics known =
+    let slots = known.as_slice.result.now in
+    let is = found_slot slots known.args.index known.get.result known.get.ensures.value in
+    elim known.match-get.branch [
+      | inl way ↦ grind only (is, known.as_slice.ensures.value, way.in-Some.is, way.as_ref.ensures.value, way.value-is)
+      | inr way ↦ grind only (is, known.as_slice.ensures.value, way.in-None.is, way.value-is)
+    ]
+
+pub spell_set-impl-From-SpellSet-for-Vec-Spell-from-returns {𝓁} : needs.spell_set-impl-From-SpellSet-for-Vec-Spell-from-returns-goal {𝓁}
+spell_set-impl-From-SpellSet-for-Vec-Spell-from-returns known =
+    collects_held (λ it. it.inner) known.into_iter.result known.collect.result known.collect.ensures.value
+      ∙ ap held known.into_iter.ensures.value
+
+pub strange_part_set-impl-From-StrangePartSet-for-Vec-StrangePart-from-returns {𝓁} : needs.strange_part_set-impl-From-StrangePartSet-for-Vec-StrangePart-from-returns-goal {𝓁}
+strange_part_set-impl-From-StrangePartSet-for-Vec-StrangePart-from-returns known =
+    collects_held (λ it. it.inner) known.into_iter.result known.collect.result known.collect.ensures.value
+      ∙ ap held known.into_iter.ensures.value

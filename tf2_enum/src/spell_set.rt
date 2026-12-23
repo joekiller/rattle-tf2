@@ -441,12 +441,16 @@ impl From<[Option<Spell>; SPELL_COUNT]> for SpellSet {
 }
 
 impl From<SpellSet> for Vec<Spell>{
+    ghost from_gives = { λ set result. result ≡ specs.held set.inner };
+    
     fn from(spell_set: SpellSet) -> Self {
         spell_set.into_iter().collect()
     }
 }
 
 impl From<&SpellSet> for Vec<Spell> {
+    ghost from_gives = { λ set result. result ≡ specs.held set.now.inner };
+    
     fn from(spell_set: &SpellSet) -> Self {
         (*spell_set).into()
     }
@@ -504,6 +508,8 @@ impl IntoIterator for SpellSet {
     type Item = Spell;
     type IntoIter = SpellSetIterator;
     
+    ghost into_iter_gives = { λ set made. made.inner ≡ set.inner };
+    
     fn into_iter(self) -> Self::IntoIter {
         SpellSetIterator {
             inner: self.inner.into_iter(),
@@ -514,6 +520,8 @@ impl IntoIterator for SpellSet {
 impl IntoIterator for &SpellSet {
     type Item = Spell;
     type IntoIter = SpellSetIterator;
+    
+    ghost into_iter_gives = { λ set made. made.inner ≡ set.now.inner };
     
     fn into_iter(self) -> Self::IntoIter {
         (*self).into_iter()
@@ -528,6 +536,8 @@ pub struct SpellSetIterator {
 
 impl Iterator for SpellSetIterator {
     type Item = Spell;
+    
+    ghost next_gives = { specs.Lifted λ before result after. specs.GivesNext before.inner result after.inner };
     
     fn next(&mut self) -> Option<Self::Item> {
         let iter = self.inner.by_ref();

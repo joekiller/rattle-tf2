@@ -250,8 +250,13 @@ pub trait AttributeSet: Sized + Default {
         ensures { slots self.new ≡ blank };
     
     /// Gets an item from the set by index.
-    fn get(&self, index: usize) -> Option<&Self::Item> {
-        self.as_slice().get(index).and_then(|opt| opt.as_ref())
+    fn get(&self, index: usize) -> Option<&Self::Item>
+        ensures { specs.seen result ≡ specs.in_slot index (slots self.now) }
+    {
+        match self.as_slice().get(index) {
+            Some(slot) => slot.as_ref(),
+            None => None,
+        }
     }
     
     /// Returns the number of elements in the set.

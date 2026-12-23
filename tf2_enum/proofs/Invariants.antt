@@ -6,10 +6,11 @@ from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌
 from Rattle.std.contracts use string-String-read-Hidden
 from Rattle.tf2_enum.crate.given use
     item_level-impl-ItemLevel-score_level-given,
+    spell_set-impl-Iterator-for-SpellSetIterator-next-given, strange_part_set-impl-Iterator-for-StrangePartSetIterator-next-given,
     stock_weapon-impl-StockWeapon-used_by_class-given, traits-AttributeSet-contains-given, traits-AttributeSet-difference-given, traits-AttributeSet-first-given,
     traits-AttributeSet-intersection-given, traits-AttributeSet-is_disjoint-given, traits-AttributeSet-is_subset-given,
     traits-AttributeSet-last-given, traits-AttributeSet-len-given
-from Rattle.tf2_enum.specs use all_in, count, either, first_of, has_clash, last_of, none_in, picked, seen
+from Rattle.tf2_enum.specs use all_in, count, either, first_of, has_clash, held, last_of, none_in, picked, seen
 from Rattle.tf2_enum.specs use each_score, has_class, level_of, level_scores, uses
 from native.List use drop, length
 from std.Bool use not
@@ -75,4 +76,18 @@ abbrev pub traits-AttributeSet-is_subset {𝓁} : ⦃read : string-String-read-H
 traits-AttributeSet-is_subset generics = record {
   loop-slot = λ now.
       all_in generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now) now.slot-iterator ≡ all_in generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now) (generics.Self-AttributeSet.slots now.self.now);
+}
+
+-- What was passed over so far were empty slots.
+abbrev pub spell_set-impl-Iterator-for-SpellSetIterator-next {𝓁} : spell_set-impl-Iterator-for-SpellSetIterator-next-given {𝓁, _}
+spell_set-impl-Iterator-for-SpellSetIterator-next = record {
+  loop-opt = λ now.
+      (held now.opt-iterator.old ≡ held now.opt-iterator-initial.old) × (now.opt-iterator.new ≡ now.opt-iterator-initial.new);
+}
+
+-- What was passed over so far were empty slots.
+abbrev pub strange_part_set-impl-Iterator-for-StrangePartSetIterator-next {𝓁} : strange_part_set-impl-Iterator-for-StrangePartSetIterator-next-given {𝓁, _}
+strange_part_set-impl-Iterator-for-StrangePartSetIterator-next = record {
+  loop-opt = λ now.
+      (held now.opt-iterator.old ≡ held now.opt-iterator-initial.old) × (now.opt-iterator.new ≡ now.opt-iterator-initial.new);
 }

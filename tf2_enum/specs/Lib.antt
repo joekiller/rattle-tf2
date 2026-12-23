@@ -38,7 +38,8 @@ from Rattle.tf2_enum.types use spell-FootprintsSpell as FootprintsSpell
 from Rattle.tf2_enum.types use spell-PaintSpell as PaintSpell
 from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
 from native.Bool use eqb, ltb
-pub from native.List use set
+pub from Rattle.core.specs.Traits.Iterator use Lifted
+pub from native.List use get_elem?, set
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
@@ -111,6 +112,20 @@ mod _ {A : Type 0} where
   count [] = 0
   count (none ∷ rest) = count rest
   count (some _ ∷ rest) = 1 + count rest
+
+  -- The items, without the empty slots.
+  abbrev pub held : List (Option A) → List A
+  held [] = []
+  held (none ∷ rest) = held rest
+  held (some it ∷ rest) = it ∷ held rest
+
+  -- What an iterator over the slots gives next, and what it still has afterwards.
+  abbrev pub GivesNext : (before : List (Option A)) → Option A → (after : List (Option A)) → Type 0
+  GivesNext before (some it) after = held before ≡ it ∷ held after
+  GivesNext before none after = (held before ≡ []) × (held after ≡ [])
+
+  abbrev pub in_slot : (index : ℕ) → List (Option A) → Option A
+  in_slot index slots = elim (get_elem? slots index) [ some slot ↦ slot | none ↦ none ]
 
   abbrev pub first_of : List (Option A) → Option A
   first_of [] = none

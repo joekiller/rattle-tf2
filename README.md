@@ -66,6 +66,8 @@ for every input, unless a limit is named.
   weapons. `FloatCurrencies` with a fraction of a key, or with a NaN or an infinity, are refused.
 - **`*` and `/` with a decimal:** each count is at most 9/16 from the exact result, up to 2^20 in and out, and `/` with 0 aside. So a result
   that is a whole number is exact.
+- **Operators of `FloatCurrencies`:** in all 44 forms, each result is one IEEE 754 operation for the keys and one for the metal.
+  `Currencies` and whole numbers are turned into floats first.
 - **`FloatCurrencies` in order:** the order is a lawful total order, with NaN above every number and equal to itself, and `==` agrees
   with it. With a NaN on either side, `can_afford` is false.
 - **No panics:** the functions named here never panic or run forever. For the operators and the order, Rattle's traits leave no place
@@ -73,7 +75,7 @@ for every input, unless a limit is named.
 
 What no contract covers, so that only tests back it:
 
-- The operators of `FloatCurrencies`, which are one float operation for each field, and how `FloatCurrencies` are written.
+- How `FloatCurrencies` are written.
 - `==` between `Currencies` and `FloatCurrencies`, and a `{}` with a width.
 - Which error a bad text or a bad decimal gives, and the position in it.
 - Decimals above the limits named here, beyond that nothing panics.
@@ -124,19 +126,19 @@ together, and five of the bugs in [BUGS.md](BUGS.md) turned up that way.
 - **Spells:** which attribute and number each has, and the conversions between the kinds of spells.
 - **Attribute values:** the float of each paint, sheen, killstreaker, killstreak tier, wear, paint spell and footprints spell, and of
   the numbers and flags in `econ_attributes`. `try_from_attribute_float_value` takes just the whole numbers from 0 up to 2^32 that stand for something, and
-  reads each of the enums' own floats as the value that has it. A wear is read from the nearest fifth.
+  reads each of the enums' own floats as the value that has it. A wear is read from the nearest fifth, of an `f32` or an `f64`.
 - **Sets of spells and strange parts:** `insert`, `try_insert`, `insert_or_replace_last`, `remove`, `take`, `replace`, `clear`,
-  `contains`, `len`, `first`, `last`, `is_empty`, `difference`, `intersection`, `is_disjoint`, `is_subset` and `is_superset`, for every set.
+  `contains`, `len`, `get`, `first`, `last`, `is_empty`, `difference`, `intersection`, `is_disjoint`, `is_subset` and `is_superset`, for every set.
   `==` holds just if both hold the same, in any order of slots, and the order and the hash agree with it. Of items that clash, `from`
-  keeps the first spell but the last strange part, as the original does.
+  keeps the first spell but the last strange part, as the original does. Going through a set gives just the items in it, in the order of
+  the slots, and so does turning it into a `Vec`.
 
 What no contract covers, so that only tests back it:
 
 - Writing a name: that takes a contract in `repr_enum`, in the public rattle-extras. For the same reason, no contract says that
   the error of `try_from` holds the number.
-- The sets' iterators, `get`, `retain`, `extend` and conversions from and to `Vec`, and how a set is written.
-- The attribute definitions, and `ItemAttribute` and `AttributeValue`.
-- Wears from an `f64`.
+- The sets' `iter`, `iter_mut`, `retain`, `extend` and `collect`, and how a set is written.
+- The attribute definitions, `ItemAttribute`, and how an `AttributeValue` is written.
 
 ### What is proved of `steam_totp`
 

@@ -35,30 +35,40 @@ impl std::fmt::Display for AttributeValue {
 }
 
 impl From<u32> for AttributeValue {
+    ghost from_gives = { λ value result. result ≡ types.attribute_value-AttributeValue.Integer value };
+    
     fn from(value: u32) -> Self {
         AttributeValue::Integer(value)
     }
 }
 
 impl From<f32> for AttributeValue {
+    ghost from_gives = { λ value result. result ≡ types.attribute_value-AttributeValue.Float value };
+    
     fn from(value: f32) -> Self {
         AttributeValue::Float(value)
     }
 }
 
 impl From<String> for AttributeValue {
+    ghost from_gives = { λ value result. result ≡ types.attribute_value-AttributeValue.String value };
+    
     fn from(value: String) -> Self {
         AttributeValue::String(value)
     }
 }
 
 impl From<&String> for AttributeValue {
+    ghost from_gives = { λ value result. result ≡ types.attribute_value-AttributeValue.String value.now };
+    
     fn from(value: &String) -> Self {
         AttributeValue::String(value.clone())
     }
 }
 
 impl From<&str> for AttributeValue {
+    ghost from_gives = { λ value result. result ≡ types.attribute_value-AttributeValue.String value.now };
+    
     fn from(value: &str) -> Self {
         AttributeValue::String(value.to_string())
     }
