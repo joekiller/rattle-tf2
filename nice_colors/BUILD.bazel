@@ -4,7 +4,10 @@ package(default_visibility = ["//visibility:public"])
 
 rattle_library(
     name = "nice_colors",
+    const_eval = True,
     deps = [
+        "//float_facts",
+        "//text_facts",
         "@rattle//library/std",
     ],
 )

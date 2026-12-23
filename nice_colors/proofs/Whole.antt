@@ -1,0 +1,152 @@
+-- Whole rgb and hsl texts, from what each piece gives.
+
+from Prim.Native.Nat use ℕ
+from Rattle.float_facts.specs.Lemmas.Steps use tiny
+from Rattle.float_facts.specs.Lemmas.Whole use Up, min_near, product_near, product_up
+from Rattle.nice_colors.crate.proofs.Hue use level_from, some as little
+from Rattle.nice_colors.specs use AreNear, Color, NearHalf, rgb_of_floats
+from Rattle.nice_colors.specs.Hsl use channel, level
+from Rattle.nice_colors.specs.Shades use Exact
+from Rattle.nice_colors.specs.Text use
+    ArePieces, IsAmount, IsHsl, IsMaybeAmount, IsMaybeByte, IsMaybeTurn, IsRgb, Piece, Read, ReadsHsl, ReadsRgb,
+    channel_of, degrees_in, hsl_of, hsl_open, hsla_open, inside, last_of, maybe_inside, parts, percent_of, rgb_of,
+    rgb_open, rgba_open
+from Rattle.text_facts.specs use then
+from RattleFloats.Ieee use Float
+from RattleFloats.Ordered use Within
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use val
+from reals.Rational.Rat use min, nat, ℚ, 𝟘, 𝟙, ◌*◌, ◌-◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use Bool
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Red, green and blue
+
+abbrev pub together : Option ℕ → Option ℕ → Option ℕ → Option Float → Read
+together red green blue alpha =
+    then red λ r. then green λ g. then blue λ b. then alpha λ a. some (record { red = r; green = g; blue = b; }, a)
+
+abbrev exactly_together : Option ℚ → Option ℚ → Option ℚ → Option ℚ → Option (Exact × ℚ)
+exactly_together red green blue alpha =
+    then red λ r. then green λ g. then blue λ b. then alpha λ a. some (record { red = r; green = g; blue = b; }, a)
+
+all_near : (r g b : Option ℕ) (a : Option Float) (R G B A : Option ℚ)
+    → IsMaybeByte r R → IsMaybeByte g G → IsMaybeByte b B → IsMaybeAmount a A
+    → IsRgb (together r g b a) (exactly_together R G B A)
+all_near none _ _ _ none _ _ _ _ _ _ _ = tt
+all_near none _ _ _ (some _) _ _ _ never _ _ _ = absurd never
+all_near (some _) _ _ _ none _ _ _ never _ _ _ = absurd never
+all_near (some _) none _ _ (some _) none _ _ _ _ _ _ = tt
+all_near (some _) none _ _ (some _) (some _) _ _ _ never _ _ = absurd never
+all_near (some _) (some _) _ _ (some _) none _ _ _ never _ _ = absurd never
+all_near (some _) (some _) none _ (some _) (some _) none _ _ _ _ _ = tt
+all_near (some _) (some _) none _ (some _) (some _) (some _) _ _ _ never _ = absurd never
+all_near (some _) (some _) (some _) _ (some _) (some _) none _ _ _ never _ = absurd never
+all_near (some _) (some _) (some _) none (some _) (some _) (some _) none _ _ _ _ = tt
+all_near (some _) (some _) (some _) none (some _) (some _) (some _) (some _) _ _ _ never = absurd never
+all_near (some _) (some _) (some _) (some _) (some _) (some _) (some _) none _ _ _ never = absurd never
+all_near (some _) (some _) (some _) (some _) (some _) (some _) (some _) (some _) red green blue alpha = ((red, green, blue), alpha)
+
+mod _ (text : List ℕ) (found : Option (Piece × Bool)) (body : Piece × Bool) (pieces : List Piece) where
+  pub rgb_reads : maybe_inside found ≡ inside rgb_open rgba_open text → found ≡ some body → ArePieces (parts body.0.now) pieces
+      → (result : Read) → IsRgb result (rgb_of body.1 pieces)
+      → ReadsRgb text result
+  rgb_reads is found_is split result near = rw (sym is ∙ λ i. maybe_inside (found_is i)) (pieces, split, near)
+
+  pub hsl_reads : maybe_inside found ≡ inside hsl_open hsla_open text → found ≡ some body → ArePieces (parts body.0.now) pieces
+      → (result : Read) → IsHsl result (hsl_of body.1 pieces)
+      → ReadsHsl text result
+  hsl_reads is found_is split result near = rw (sym is ∙ λ i. maybe_inside (found_is i)) (pieces, split, near)
+
+pub rgb_near : (has_alpha : Bool) (pieces rest : List Piece) (r g b : Piece) (red green blue : Option ℕ) (alpha : Option Float) (result : Read)
+    → pieces ≡ r ∷ (g ∷ (b ∷ rest))
+    → IsMaybeByte red (channel_of r.now) → IsMaybeByte green (channel_of g.now) → IsMaybeByte blue (channel_of b.now)
+    → IsMaybeAmount alpha (last_of has_alpha rest)
+    → together red green blue alpha ≡ result
+    → IsRgb result (rgb_of has_alpha pieces)
+rgb_near has_alpha pieces rest r g b red green blue alpha result is red_near green_near blue_near alpha_near same =
+    rw is (subst (λ it. IsRgb it (rgb_of has_alpha (r ∷ (g ∷ (b ∷ rest))))) same
+      (all_near red green blue alpha _ _ _ _ red_near green_near blue_near alpha_near))
+
+pub byte_missing : (exact : Option ℚ) → IsMaybeByte none exact → exact ≡ none
+byte_missing none _ = refl
+byte_missing (some _) never = absurd never
+
+pub amount_missing : (exact : Option ℚ) → IsMaybeAmount none exact → exact ≡ none
+amount_missing none _ = refl
+amount_missing (some _) never = absurd never
+
+no_green : (R G B A : Option ℚ) → G ≡ none → exactly_together R G B A ≡ none
+no_green none _ _ _ _ = refl
+no_green (some _) none _ _ _ = refl
+no_green (some _) (some _) _ _ never = grind only never
+
+no_blue : (R G B A : Option ℚ) → B ≡ none → exactly_together R G B A ≡ none
+no_blue none _ _ _ _ = refl
+no_blue (some _) none _ _ _ = refl
+no_blue (some _) (some _) none _ _ = refl
+no_blue (some _) (some _) (some _) _ never = grind only never
+
+mod _ (has_alpha : Bool) (pieces rest : List Piece) (r g b : Piece) (is : pieces ≡ r ∷ (g ∷ (b ∷ rest))) where
+  pub rgb_no_green : channel_of g.now ≡ none → IsRgb none (rgb_of has_alpha pieces)
+  rgb_no_green missing =
+      rw is (rw (no_green (channel_of r.now) (channel_of g.now) (channel_of b.now) (last_of has_alpha rest) missing) tt)
+
+  pub rgb_no_blue : channel_of b.now ≡ none → IsRgb none (rgb_of has_alpha pieces)
+  rgb_no_blue missing =
+      rw is (rw (no_blue (channel_of r.now) (channel_of g.now) (channel_of b.now) (last_of has_alpha rest) missing) tt)
+
+-- ---- Hue, saturation and lightness
+
+value_moved : (it : ℕ) (h s l : ℚ) (s' l' : Float) → IsAmount s' s → IsAmount l' l
+    → NearHalf 100 it (channel h (val s') (val l')) → NearHalf 64 it (channel h s l)
+value_moved it h s l s' l' ((_, s_low, s_high), s_near) ((_, l_low, l_high), l_near) near =
+    let m' = min (val l') (𝟙 - val l') in
+    let m = min l (𝟙 - l) in
+    let m_near : Within ℚ_algebra tiny m' m = min_near _ _ _ _ tiny l_near
+      (lin l_near (reify atom) unfold follows in tt, lin l_near (reify atom) unfold follows in tt) in
+    let m'_low : 𝟘 ≤ m' = Ord.≤-min ℚ_algebra _ _ 𝟘 l_low (lin l_high (reify atom) unfold follows in tt) in
+    let m'_high : m' ≤ 𝟙 = Q.≤_trans _ _ _ (Ord.min-≤_left ℚ_algebra (val l') (𝟙 - val l')) l_high in
+    let size : Up (nat 2) m =
+      (lin (m_near & m'_low & little) (reify atom) unfold follows in tt, lin (m_near & m'_high & little) (reify atom) unfold follows in tt) in
+    let spreads = product_near s (val s') m m' tiny tiny 𝟙 (nat 2)
+      (lin s_near (reify atom) unfold follows in tt, lin s_near (reify atom) unfold follows in tt)
+      (lin m_near (reify atom) unfold follows in tt, lin m_near (reify atom) unfold follows in tt)
+      (lin s_low (reify atom) unfold follows in tt, s_high) size in
+    let (L_low, L_high) = level_from h in
+    let moved = product_up 𝟙 (nat 3 * tiny) (nat 2 * level h - 𝟙) (s * m - val s' * m')
+      (lin L_low (reify atom) unfold follows in tt, lin L_high (reify atom) unfold follows in tt)
+      (lin spreads (reify atom) unfold follows in tt, lin spreads (reify atom) unfold follows in tt) in
+    (lin (near & l_near & moved) (reify atom) unfold follows in tt, lin (near & l_near & moved) (reify atom) unfold follows in tt)
+
+abbrev four : Option ℚ → Option ℚ → Option ℚ → Option ℚ → Option (ℚ × ℚ × ℚ × ℚ)
+four degrees saturation lightness alpha =
+    then degrees λ d. then saturation λ s. then lightness λ l. then alpha λ a. some (d, s, l, a)
+
+all_near' : (color : ℕ × ℕ × ℕ) (t s' l' a : Float) (D S L A : Option ℚ)
+    → IsMaybeTurn (some t) D → IsMaybeAmount (some s') S → IsMaybeAmount (some l') L → IsMaybeAmount (some a) A
+    → AreNear 100 color (rgb_of_floats t s' l')
+    → IsHsl (some (record { red = color.0; green = color.1; blue = color.2; }, a)) (four D S L A)
+all_near' color t s' l' a (some d) (some s) (some l) (some _) (_, turn) s_near l_near a_near (red, green, blue) =
+    (val t, turn,
+      (value_moved _ _ s l s' l' s_near l_near red, value_moved _ _ s l s' l' s_near l_near green,
+        value_moved _ _ s l s' l' s_near l_near blue),
+      a_near)
+all_near' _ _ _ _ _ none _ _ _ never _ _ _ _ = absurd never
+all_near' _ _ _ _ _ (some _) none _ _ _ never _ _ _ = absurd never
+all_near' _ _ _ _ _ (some _) (some _) none _ _ _ never _ _ = absurd never
+all_near' _ _ _ _ _ (some _) (some _) (some _) none _ _ _ never _ = absurd never
+
+pub hsl_near : (has_alpha : Bool) (pieces rest : List Piece) (h s l : Piece) (color : ℕ × ℕ × ℕ) (t s' l' a : Float)
+    → pieces ≡ h ∷ (s ∷ (l ∷ rest))
+    → IsMaybeTurn (some t) (degrees_in h.now) → IsMaybeAmount (some s') (percent_of s.now) → IsMaybeAmount (some l') (percent_of l.now)
+    → IsMaybeAmount (some a) (last_of has_alpha rest)
+    → AreNear 100 color (rgb_of_floats t s' l')
+    → IsHsl (some (record { red = color.0; green = color.1; blue = color.2; }, a)) (hsl_of has_alpha pieces)
+hsl_near has_alpha pieces rest h s l color t s' l' a is turn saturation lightness alpha near =
+    rw is (all_near' color t s' l' a _ _ _ _ turn saturation lightness alpha near)

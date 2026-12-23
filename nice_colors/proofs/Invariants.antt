@@ -1,0 +1,35 @@
+-- What each loop keeps true.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.nice_colors.crate.given use html-from_html_color_name-given, html-to_html_color_name-given, parse-pieces-given
+from Rattle.nice_colors.crate.proofs.Splitting use IsSplitting, Leads, parts_left
+from Rattle.nice_colors.specs.Text use parts
+from Rattle.nice_colors.specs use Color, color_named, name_of
+from Rattle.nice_colors.specs.Names use Named, color_in, name_in
+from RattleOwnership.References use RefValue
+from Prim.Native.Nat use ℕ
+from std.List use List, map
+from std.Path use ◌≡◌
+
+abbrev pub entry : RefValue (List ℕ) × Color → Named
+entry (name, color) = (name.now, color)
+
+-- What the rest of the table says is what the whole table says.
+abbrev pub html-from_html_color_name {𝓁} : html-from_html_color_name-given {𝓁, _}
+html-from_html_color_name = record {
+  loop-name = λ now. color_in (map entry now.name-iterator) now.lowercase ≡ color_named now.lowercase;
+}
+
+abbrev pub html-to_html_color_name {𝓁} : html-to_html_color_name-given {𝓁, _}
+html-to_html_color_name = record {
+  loop-name = λ now. name_in (map entry now.name-iterator) now.color.now ≡ name_of now.color.now;
+}
+
+-- The pieces so far and those of the rest are all the pieces.
+abbrev pub parse-pieces {𝓁} : parse-pieces-given {𝓁, _}
+parse-pieces = record {
+  loop-part = λ now.
+      IsSplitting now.part-iterator
+      × Leads (parts now.text.now) (parts_left now.part-iterator) now.pieces;
+}

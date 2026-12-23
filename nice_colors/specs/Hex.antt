@@ -1,0 +1,74 @@
+-- Colors in hexadecimal: "#RRGGBB".
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from Rattle.nice_colors.types use color-Color as Color
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+-- ---- Writing
+
+-- The character for a number below 16: "0" is 48, and 55 brings 10 to "A".
+abbrev pub hex_digit : ℕ → ℕ
+hex_digit n = cond (ltb n 10) (48 + n) (55 + n)
+
+abbrev pub hex_pair : ℕ → List ℕ
+hex_pair value = [ hex_digit (value / 16), hex_digit (value % 16) ]
+
+abbrev pub hash : ℕ
+hash = 35
+
+abbrev pub hex_text : Color → List ℕ
+hex_text it = [ hash ] ++ hex_pair it.red ++ hex_pair it.green ++ hex_pair it.blue
+
+-- ---- Reading
+
+-- The number that a character stands for, in either case.
+abbrev pub read_digit : ℕ → Option ℕ
+read_digit c =
+    cond (leb 48 c && leb c 57) (some (c - 48))
+      (cond (leb 65 c && leb c 70) (some (c - 55)) (cond (leb 97 c && leb c 102) (some (c - 87)) none))
+
+abbrev pub joined : (high low : Option ℕ) → Option ℕ
+joined (some high) (some low) = some (high * 16 + low)
+joined _ _ = none
+
+abbrev pub read_pair : (high low : ℕ) → Option ℕ
+read_pair high low = joined (read_digit high) (read_digit low)
+
+abbrev pub three : (red green blue : Option ℕ) → Option (List ℕ)
+three (some red) (some green) (some blue) = some [ red, green, blue ]
+three _ _ _ = none
+
+-- What is read, if the alpha can be read too.
+abbrev pub given : (alpha : Option ℕ) → Option (List ℕ) → Option (List ℕ)
+given (some _) colors = colors
+given none _ = none
+
+-- RGB, RGBA, RRGGBB or RRGGBBAA. One digit stands for two of the same, and the alpha is left out.
+abbrev pub read_digits : List ℕ → Option (List ℕ)
+read_digits (r ∷ g ∷ b ∷ []) = three (read_pair r r) (read_pair g g) (read_pair b b)
+read_digits (r ∷ g ∷ b ∷ a ∷ []) = given (read_digit a) (three (read_pair r r) (read_pair g g) (read_pair b b))
+read_digits (r ∷ r' ∷ g ∷ g' ∷ b ∷ b' ∷ []) = three (read_pair r r') (read_pair g g') (read_pair b b')
+read_digits (r ∷ r' ∷ g ∷ g' ∷ b ∷ b' ∷ a ∷ a' ∷ []) =
+    given (read_pair a a') (three (read_pair r r') (read_pair g g') (read_pair b b'))
+read_digits _ = none
+
+abbrev pub without_hash : (needs_hash : Bool) → List ℕ → Option (List ℕ)
+without_hash true [] = none
+without_hash true (c ∷ rest) = cond (eqb c hash) (some rest) none
+without_hash false [] = some []
+without_hash false (c ∷ rest) = cond (eqb c hash) (some rest) (some (c ∷ rest))
+
+abbrev pub read_these : Option (List ℕ) → Option (List ℕ)
+read_these (some digits) = read_digits digits
+read_these none = none
+
+-- The digits come after a "#", which may be left out if it doesn't have to be there.
+abbrev pub read_hex : (needs_hash : Bool) → List ℕ → Option (List ℕ)
+read_hex needs_hash text = read_these (without_hash needs_hash text)
+
+abbrev pub maybe_color : Option (List ℕ) → Option Color
+maybe_color (some (red ∷ green ∷ blue ∷ [])) = some (record { red = red; green = green; blue = blue; })
+maybe_color _ = none

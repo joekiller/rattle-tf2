@@ -1,0 +1,173 @@
+-- `split([',', ' '])` gives what `parts` says, one after another.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Splitting ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌
+from Rattle.core.specs.Text.Str use IsBoundary
+from Rattle.core.specs.Text.Str.Pattern use EndIs, Implies, IsAmong, IsFirstMatch, Matcher, NoneStarts, Trims
+from Rattle.core.specs.Text.Str.Split use FindsFirst, Onward, Splitting, Text, YieldsPart, searching
+from Rattle.core.specs.Text.Utf8 use IsFirst, encode
+from Rattle.core.specs.Text.Char use is_whitespace
+from Rattle.nice_colors.specs.Text use ArePieces, Piece, is_separator, onto_first, parts, unless_empty
+from Rattle.text_facts.specs use is_empty
+from native.List use drop, get_elem?, length
+from native.Bool use eqb
+from std.Bool use Bool, false, true
+from std.List use List, [], append-nil, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌≢◌
+from std.Option use Option, none, some
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- What is left for the iterator to give
+
+abbrev pub separators : List ℕ
+separators = [ 44, 32 ]
+
+abbrev pub starts_with : List ℕ → Matcher
+starts_with characters = EndIs IsFirst (IsAmong characters)
+
+-- It still looks for commas and spaces, and hasn't just found an empty text.
+abbrev pub IsSplitting : Splitting (List ℕ) → Type 0
+IsSplitting none = Unit {0}
+IsSplitting (some it) = Implies (starts_with it.pattern) (starts_with separators) × (it.skipped ≡ 0)
+
+abbrev pub parts_left : Splitting (List ℕ) → List (List ℕ)
+parts_left none = []
+parts_left (some it) = parts it.rest
+
+-- ---- Lists of bytes
+
+abbrev pub HasNone : List ℕ → Type 0
+HasNone text = (i byte : ℕ) → get_elem? text i ≡ some byte → is_separator byte ≡ false
+
+pub parts_alone : (text : List ℕ) → HasNone text → parts text ≡ text ∷ []
+parts_alone [] _ = refl
+parts_alone (byte ∷ rest) clear = grind (parts_alone rest λ i. clear (suc i), clear 0 byte refl)
+
+pub parts_until : (before after : List ℕ) (byte : ℕ) → HasNone before → is_separator byte ≡ true
+    → parts (before ++ (byte ∷ after)) ≡ before ∷ parts after
+parts_until [] after byte _ separates = grind only separates
+parts_until (first ∷ rest) after byte clear separates =
+    grind (parts_until rest after byte (λ i. clear (suc i)) separates, clear 0 first refl)
+
+in_bounds : (text : List ℕ) (i byte : ℕ) → get_elem? text i ≡ some byte → i < length text
+in_bounds [] i byte is = grind only is
+in_bounds (_ ∷ _) zero byte _ = omega
+in_bounds (_ ∷ rest) (suc i) byte is = omega only (in_bounds rest i byte is)
+
+from_there : (text : List ℕ) (i byte : ℕ) → get_elem? text i ≡ some byte → drop i text ≡ byte ∷ drop (suc i) text
+from_there [] i byte is = grind only is
+from_there (_ ∷ _) zero byte is = grind only is
+from_there (_ ∷ rest) (suc i) byte is = from_there rest i byte is
+
+in_front : (front back : List ℕ) (i byte : ℕ) → get_elem? front i ≡ some byte → get_elem? (front ++ back) i ≡ some byte
+in_front [] back i byte is = grind only is
+in_front (_ ∷ _) back zero byte is = is
+in_front (_ ∷ rest) back (suc i) byte is = in_front rest back i byte is
+
+-- ---- One search
+
+is_among : (byte : ℕ) → is_separator byte ≡ true → IsAmong separators byte
+is_among byte separates = by_first (eqb byte 44) refl
+  where
+    by_first : (is_comma : Bool) → eqb byte 44 ≡ is_comma → IsAmong separators byte
+    by_first true comma = (0, grind only comma)
+    by_first false other = (1, grind only (other, separates))
+
+among_is : (byte : ℕ) → IsAmong separators byte → is_separator byte ≡ true
+among_is byte (zero, is) = grind only is
+among_is byte (suc zero, is) = grind only is
+among_is byte (suc (suc i), is) = grind only is
+
+below_128 : (byte : ℕ) → is_separator byte ≡ true → byte < 128
+below_128 byte separates = grind only separates
+
+-- Wherever there is a separator, a character starts, and so the search looks there.
+none_before : (text : List ℕ) (high : ℕ)
+    → NoneStarts (starts_with separators) text 0 high
+    → (i byte : ℕ) → i < high → get_elem? text i ≡ some byte → is_separator byte ≡ false
+none_before text high none_starts i byte early is = by_test (is_separator byte) refl
+  where
+    by_test : (separates : Bool) → is_separator byte ≡ separates → separates ≡ false
+    by_test false _ = refl
+    by_test true separates =
+      let inside = in_bounds text i byte is in
+      let small = below_128 byte separates in
+      let boundary : IsBoundary text i = (omega only inside, λ other _ is'. grind only (is, is', small)) in
+      absurd (none_starts i omega early boundary byte (drop (suc i) text)
+        (inl (omega only small), grind only (from_there text i byte is, small)) (is_among byte separates))
+
+-- The match is one separator.
+one_separator : (match after : List ℕ)
+    → starts_with separators (match ++ after) (some (length match))
+    → (byte : ℕ) × (match ++ after ≡ byte ∷ after) × (is_separator byte ≡ true)
+one_separator [] after (c, rest, (_, is), sought, long) =
+    let small = below_128 c (among_is c sought) in absurd (grind only (small, long))
+one_separator (byte ∷ []) after (c, rest, (_, is), sought, long) =
+    let separates = among_is c sought in
+    let small = below_128 c separates in
+    (byte, refl, grind only (is, small, separates))
+one_separator (_ ∷ (_ ∷ _)) after (c, rest, (_, is), sought, long) =
+    let small = below_128 c (among_is c sought) in absurd (grind only (small, long))
+
+-- ---- What `next` gives for these patterns
+
+abbrev pub Steps' : (suffix : List ℕ → Matcher) (before : Splitting (List ℕ)) → Option Text → (after : Splitting (List ℕ)) → Type 0
+Steps' suffix = YieldsPart (Onward (FindsFirst starts_with suffix))
+
+abbrev pub Follows : (before : Splitting (List ℕ)) → Option Text → (after : Splitting (List ℕ)) → Type 0
+Follows before (some it) after = IsSplitting after × (parts_left before ≡ it.now ∷ parts_left after)
+Follows before none after = IsSplitting after × (parts_left before ≡ [])
+
+pub next_part : (suffix : List ℕ → Matcher) (before : Splitting (List ℕ)) (it : Option Text) (after : Splitting (List ℕ))
+    → IsSplitting before
+    → Steps' suffix before it after
+    → Follows before it after
+next_part suffix none it after _ (is, is') = rw (is, is') (tt, refl)
+next_part suffix (some before) none after _ impossible = absurd impossible
+next_part suffix (some before) (some it) (some after) (implies, at_start) (match, (finds, skipped)) =
+    let ((whole, starts, none_starts), _, _, (keeps, _)) = finds in
+    let starts' = implies (match ++ after.rest) (some (length match)) starts in
+    let (byte, found, separates) = one_separator match after.rest starts' in
+    let clear : HasNone it.now = λ i other is.
+      none_before before.rest (length it.now)
+        (λ at _ early boundary. implies (drop at before.rest) none (none_starts at (omega only at_start) early boundary))
+        i other (in_bounds it.now i other is) (rw whole (in_front it.now (match ++ after.rest) i other is)) in
+    ((λ text len is. implies text len (keeps text len is), grind only (skipped, starts', found)),
+      rw (whole, found) (parts_until it.now after.rest byte clear separates))
+next_part suffix (some before) (some it) none (implies, at_start) (after, finds, is) =
+    let ((none_starts, _, _), _) = finds in
+    let clear : HasNone before.rest = λ i other is'.
+      none_before before.rest (length before.rest + 1)
+        (λ at _ early boundary. implies (drop at before.rest) none (none_starts at (omega only at_start) early boundary))
+        i other (omega only (in_bounds before.rest i other is')) is' in
+    (tt, rw is (parts_alone before.rest clear))
+
+-- What `split` starts with.
+pub at_start : (text : List ℕ) → IsSplitting (some (searching text separators))
+at_start _ = (λ _ _ is. is, refl)
+
+-- ---- Trimming each part and leaving the empty ones out
+
+abbrev pub Leads : (text left : List (List ℕ)) (pieces : List Piece) → Type 0
+Leads text left pieces = (others : List Piece) → ArePieces left others → ArePieces text (pieces ++ others)
+
+pub one_more : (text left later : List (List ℕ)) (pieces pieces' : List Piece) (part it : Piece)
+    → left ≡ part.now ∷ later
+    → Trims is_whitespace part.now it.now
+    → ((others : List Piece) → pieces' ++ others ≡ pieces ++ unless_empty it others)
+    → Leads text left pieces
+    → Leads text later pieces'
+one_more text left later pieces pieces' part it is trims same so_far others rest =
+    subst (ArePieces text) (sym (same others))
+      (so_far (unless_empty it others)
+        (subst (λ parts. ArePieces parts (unless_empty it others)) (sym is) (it, others, trims, rest, refl)))
+
+pub empty_length : (it : List ℕ) → eqb (length it) 0 ≡ is_empty it
+empty_length [] = refl
+empty_length (_ ∷ _) = grind
+
+pub all_done : (text left : List (List ℕ)) (pieces : List Piece) → left ≡ [] → Leads text left pieces → ArePieces text pieces
+all_done text left pieces is so_far =
+    subst (ArePieces text) (append-nil pieces) (so_far [] (subst (λ parts. ArePieces parts []) (sym is) refl))

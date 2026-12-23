@@ -1,0 +1,387 @@
+-- One of red, green and blue, from a hue: each step's error, added up.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌^◌
+from Rattle.float_facts.specs use About, Bounded
+from Rattle.float_facts.specs.Lemmas.Steps use added, again, in_range, multiplied, off_by, over, plain, subtracted, tiny
+from Rattle.float_facts.specs.Lemmas.Whole use
+    Up, fails, fl_part,  max_near, min_near, one, one_val, passes, product_near, product_up, same_near, zero, zero_val
+from Rattle.nice_colors.specs use AreBounds, IsChannel, IsPart, IsShiftedHue, IsWithinTurn
+from Rattle.nice_colors.specs.Hsl use hill, level, small
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, fits, rounded
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.Exact use //_same
+from RattleFloats.Proofs.FloatOps use add_val, sub_val
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+from reals.Rational.Rat use max, min, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌<◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use false, true
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+pub some : 𝟘 ≤ tiny
+some = Q.//_nonneg 1 (2 ^ 23)
+
+-- ---- The hill
+
+pub hill_from : (x : ℚ) → (𝟘 ≤ hill x) × (hill x ≤ 𝟙)
+hill_from x =
+    (Ord.≤-max_left ℚ_algebra 𝟘 _, Ord.max-≤ ℚ_algebra _ _ _ (Q.//_nonneg 1 1) (Ord.min-≤_left ℚ_algebra 𝟙 _))
+
+-- An error in the hue counts 6 times.
+pub hill_near : (x y error : ℚ) → 𝟘 ≤ error → Within ℚ_algebra error x y → Within ℚ_algebra (nat 6 * error) (hill x) (hill y)
+hill_near x y error room near =
+    let more : 𝟘 ≤ nat 6 * error = lin room (reify atom) unfold follows in tt in
+    max_near 𝟘 𝟘 _ _ _ (same_near 𝟘 _ more)
+      (min_near 𝟙 𝟙 _ _ _ (same_near 𝟙 _ more)
+        (min_near _ _ _ _ _
+          (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt)
+          (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt)))
+
+mod _ (x error : ℚ) (room : 𝟘 ≤ error) (little : error ≤ 1 // 8) where
+  -- Four pieces, each with a little room around it.
+  pub rising : 𝟘 ≤ x → x ≤ 1 // 6 + error → Within ℚ_algebra (nat 6 * error) (hill x) (nat 6 * x)
+  rising low high =
+      let least = Ord.≤-min ℚ_algebra (nat 6 * x) (nat 4 - nat 6 * x) (nat 6 * x - nat 6 * error)
+        (lin room (reify atom) unfold follows in tt) (lin (high & room & little) (reify atom) unfold follows in tt) in
+      let kept = Ord.≤-min ℚ_algebra 𝟙 _ (nat 6 * x - nat 6 * error) (lin high (reify atom) unfold follows in tt) least in
+      let upper = Ord.max-≤ ℚ_algebra 𝟘 _ (nat 6 * x) (lin low (reify atom) unfold follows in tt)
+        (Q.≤_trans _ _ _ (Ord.min-≤_right ℚ_algebra 𝟙 (min (nat 6 * x) (nat 4 - nat 6 * x))) (Ord.min-≤_left ℚ_algebra (nat 6 * x) (nat 4 - nat 6 * x))) in
+      (lin (upper & room) (reify atom) unfold follows in tt,
+        lin (kept & Ord.≤-max_right ℚ_algebra 𝟘 (min 𝟙 (min (nat 6 * x) (nat 4 - nat 6 * x)))) (reify atom) unfold follows in tt)
+
+  pub on_top : 1 // 6 ≤ x + error → x ≤ 1 // 2 + error → Within ℚ_algebra (nat 6 * error) (hill x) 𝟙
+  on_top low high =
+      let least = Ord.≤-min ℚ_algebra (nat 6 * x) (nat 4 - nat 6 * x) (𝟙 - nat 6 * error)
+        (lin low (reify atom) unfold follows in tt) (lin (high & room & little) (reify atom) unfold follows in tt) in
+      let kept = Ord.≤-min ℚ_algebra 𝟙 _ (𝟙 - nat 6 * error) (lin (room & little) (reify atom) unfold follows in tt) least in
+      (lin ((hill_from x).1 & room) (reify atom) unfold follows in tt,
+        lin (kept & Ord.≤-max_right ℚ_algebra 𝟘 (min 𝟙 (min (nat 6 * x) (nat 4 - nat 6 * x)))) (reify atom) unfold follows in tt)
+
+  pub falling : 1 // 2 ≤ x + error → x ≤ 2 // 3 + error → Within ℚ_algebra (nat 6 * error) (hill x) (nat 4 - nat 6 * x)
+  falling low high =
+      let down = nat 4 - nat 6 * x in
+      let least = Ord.≤-min ℚ_algebra (nat 6 * x) down (down - nat 6 * error)
+        (lin (low & room & little) (reify atom) unfold follows in tt) (lin room (reify atom) unfold follows in tt) in
+      let kept = Ord.≤-min ℚ_algebra 𝟙 _ (down - nat 6 * error) (lin (low & room & little) (reify atom) unfold follows in tt) least in
+      let upper = Ord.max-≤ ℚ_algebra 𝟘 _ (down + nat 6 * error) (lin high (reify atom) unfold follows in tt)
+        (Q.≤_trans _ _ _ (Ord.min-≤_right ℚ_algebra 𝟙 (min (nat 6 * x) (nat 4 - nat 6 * x)))
+          (Q.≤_trans _ _ _ (Ord.min-≤_right ℚ_algebra (nat 6 * x) down) (lin room (reify atom) unfold follows in tt))) in
+      (upper, lin (kept & Ord.≤-max_right ℚ_algebra 𝟘 (min 𝟙 (min (nat 6 * x) down))) (reify atom) unfold follows in tt)
+
+  pub past_it : 2 // 3 ≤ x + error → Within ℚ_algebra (nat 6 * error) (hill x) 𝟘
+  past_it low =
+      let upper = Ord.max-≤ ℚ_algebra 𝟘 _ (nat 6 * error) (lin room (reify atom) unfold follows in tt)
+        (Q.≤_trans _ _ _ (Ord.min-≤_right ℚ_algebra 𝟙 (min (nat 6 * x) (nat 4 - nat 6 * x)))
+          (Q.≤_trans _ _ _ (Ord.min-≤_right ℚ_algebra (nat 6 * x) (nat 4 - nat 6 * x)) (lin low (reify atom) unfold follows in tt))) in
+      (lin upper (reify atom) unfold follows in tt, lin ((hill_from x).0 & room) (reify atom) unfold follows in tt)
+
+pub flat_before : (x : ℚ) → x ≤ 𝟘 → hill x ≡ 𝟘
+flat_before x low = Q.≤_antisymm _ _
+    (Ord.max-≤ ℚ_algebra 𝟘 _ 𝟘 (Ord.≤_refl ℚ_algebra _)
+      (Q.≤_trans _ _ _ (Ord.min-≤_right ℚ_algebra 𝟙 (min (nat 6 * x) (nat 4 - nat 6 * x)))
+        (Q.≤_trans _ _ _ (Ord.min-≤_left ℚ_algebra (nat 6 * x) (nat 4 - nat 6 * x)) (lin low (reify atom) unfold follows in tt))))
+    (hill_from x).0
+
+pub flat_after : (x : ℚ) → 2 // 3 ≤ x → hill x ≡ 𝟘
+flat_after x high = Q.≤_antisymm _ _
+    (Ord.max-≤ ℚ_algebra 𝟘 _ 𝟘 (Ord.≤_refl ℚ_algebra _)
+      (Q.≤_trans _ _ _ (Ord.min-≤_right ℚ_algebra 𝟙 (min (nat 6 * x) (nat 4 - nat 6 * x)))
+        (Q.≤_trans _ _ _ (Ord.min-≤_right ℚ_algebra (nat 6 * x) (nat 4 - nat 6 * x)) (lin high (reify atom) unfold follows in tt))))
+    (hill_from x).0
+
+-- ---- The right turn
+
+max_zero_left : (a : ℚ) → 𝟘 ≤ a → max 𝟘 a ≡ a
+max_zero_left a room = ℚ_algebra.max-eq_right 𝟘 a room
+
+max_zero_right : (a : ℚ) → 𝟘 ≤ a → max a 𝟘 ≡ a
+max_zero_right a room = ℚ_algebra.max-eq_left a 𝟘 room
+
+pub level_low : (x : ℚ) → x ≤ 𝟘 → level x ≡ hill (x + 𝟙)
+level_low x low =
+    let first = flat_before x low in
+    let last = flat_before (x - 𝟙) (lin low (reify atom) unfold follows in tt) in
+    let kept = (hill_from (x + 𝟙)).0 in
+    (λ i. max (first i) (max (hill (x + 𝟙)) (last i)))
+      ∙ ap (max 𝟘) (max_zero_right _ kept) ∙ max_zero_left _ kept
+
+pub level_mid : (x : ℚ) → 𝟘 ≤ x → x ≤ 𝟙 → level x ≡ hill x
+level_mid x low high =
+    let one_up = flat_after (x + 𝟙) (lin low (reify atom) unfold follows in tt) in
+    let one_down = flat_before (x - 𝟙) (lin high (reify atom) unfold follows in tt) in
+    (λ i. max (hill x) (max (one_up i) (one_down i)))
+      ∙ ap (max (hill x)) (max_zero_left 𝟘 (Ord.≤_refl ℚ_algebra _)) ∙ max_zero_right _ (hill_from x).0
+
+pub level_high : (x : ℚ) → 𝟙 ≤ x → level x ≡ hill (x - 𝟙)
+level_high x high =
+    let first = flat_after x (lin high (reify atom) unfold follows in tt) in
+    let one_up = flat_after (x + 𝟙) (lin high (reify atom) unfold follows in tt) in
+    let kept = (hill_from (x - 𝟙)).0 in
+    (λ i. max (first i) (max (one_up i) (hill (x - 𝟙))))
+      ∙ ap (max 𝟘) (max_zero_left _ kept) ∙ max_zero_left _ kept
+
+pub level_from : (x : ℚ) → (𝟘 ≤ level x) × (level x ≤ 𝟙)
+level_from x =
+    (Q.≤_trans _ _ _ (hill_from x).0 (Ord.≤-max_left ℚ_algebra (hill x) _),
+      Ord.max-≤ ℚ_algebra _ _ _ (hill_from x).1
+        (Ord.max-≤ ℚ_algebra _ _ _ (hill_from (x + 𝟙)).1 (hill_from (x - 𝟙)).1))
+
+raised : (hue it : Float) (exact : ℚ) → HasVal it (fl binary32 exact) → 𝟘 ≤ exact → exact ≤ 𝟙 → level (val hue) ≡ hill exact
+    → IsWithinTurn hue it
+raised hue it exact (finite, value) low high same =
+    let bounded : Bounded 1 exact = (lin low (reify atom) unfold follows in tt, lin high (reify atom) unfold follows in tt) in
+    let near = off_by 1 exact omega bounded in
+    let (above, below) = fl_part exact low high in
+    let close : Within ℚ_algebra tiny (val it) exact =
+      (lin (value & near.0) (reify atom) unfold follows in tt, lin (value & near.1) (reify atom) unfold follows in tt) in
+    let hills = hill_near (val it) exact tiny some close in
+    ((finite, lin (value & above) (reify atom) unfold follows in tt, lin (value & below) (reify atom) unfold follows in tt),
+      (lin (hills.0 & same & some) (reify atom) unfold follows in tt, lin (hills.1 & same & some) (reify atom) unfold follows in tt))
+
+pub turned_up : (hue it : Float) → T (fits binary32 hue) → IsShiftedHue hue → F.lt hue zero ≡ true
+    → canonicalize it ≡ F.add binary32 (rounded binary32 hue) (rounded binary32 one)
+    → IsWithinTurn hue it
+unfolding fits
+turned_up hue it hue_fits (finite, low, high) test is =
+    let below : val hue < val zero = passes hue zero finite zero_val.0 test in
+    let least : val hue ≤ 𝟘 = subst (λ q. val hue ≤ q) zero_val.1 (Q.total _ _ below) in
+    let exact = val hue + 𝟙 in
+    let from_0 : 𝟘 ≤ exact = lin low (reify atom) unfold follows in tt in
+    let to_1 : exact ≤ 𝟙 = lin least (reify atom) unfold follows in tt in
+    let sums : val hue + val one ≡ exact = ap (λ q. val hue + q) one_val.1 in
+    let bounded : Bounded 1 (val hue + val one) =
+      subst (Bounded 1) (sym sums) (lin from_0 (reify atom) unfold follows in tt, lin to_1 (reify atom) unfold follows in tt) in
+    let same = is ∙ λ i. F.add binary32 (again hue hue_fits finite i) (again one tt one_val.0 i) in
+    let given = plain it _ same (add_val binary32 hue one finite one_val.0 (in_range 1 _ omega bounded)) in
+    raised hue it exact (subst (λ q. HasVal it (fl binary32 q)) sums given) from_0 to_1 (level_low (val hue) least)
+
+pub turned_down : (hue it : Float) → T (fits binary32 hue) → IsShiftedHue hue → F.lt one hue ≡ true
+    → canonicalize it ≡ F.sub binary32 (rounded binary32 hue) (rounded binary32 one)
+    → IsWithinTurn hue it
+unfolding fits
+turned_down hue it hue_fits (finite, low, high) test is =
+    let above : val one < val hue = passes one hue one_val.0 finite test in
+    let least : 𝟙 ≤ val hue = subst (λ q. q ≤ val hue) one_val.1 (Q.total _ _ above) in
+    let exact = val hue - 𝟙 in
+    let from_0 : 𝟘 ≤ exact = lin least (reify atom) unfold follows in tt in
+    let to_1 : exact ≤ 𝟙 = lin high (reify atom) unfold follows in tt in
+    let sums : val hue - val one ≡ exact = ap (λ q. val hue - q) one_val.1 in
+    let bounded : Bounded 1 (val hue - val one) =
+      subst (Bounded 1) (sym sums) (lin from_0 (reify atom) unfold follows in tt, lin to_1 (reify atom) unfold follows in tt) in
+    let same = is ∙ λ i. F.sub binary32 (again hue hue_fits finite i) (again one tt one_val.0 i) in
+    let given = plain it _ same (sub_val binary32 hue one finite one_val.0 (in_range 1 _ omega bounded)) in
+    raised hue it exact (subst (λ q. HasVal it (fl binary32 q)) sums given) from_0 to_1 (level_high (val hue) least)
+
+pub not_turned : (hue : Float) → IsShiftedHue hue → F.lt hue zero ≡ false → F.lt one hue ≡ false → IsWithinTurn hue hue
+not_turned hue (finite, _, _) at_least at_most =
+    let low : 𝟘 ≤ val hue = subst (λ q. q ≤ val hue) zero_val.1 (fails hue zero finite zero_val.0 at_least) in
+    let high : val hue ≤ 𝟙 = subst (λ q. val hue ≤ q) one_val.1 (fails one hue one_val.0 finite at_most) in
+    let same = level_mid (val hue) low high in
+    ((finite, low, high), (lin (same & some) (reify atom) unfold follows in tt, lin (same & some) (reify atom) unfold follows in tt))
+
+-- ---- Each piece, as the code computes it
+
+abbrev pub six : Float
+six = F.of_bits binary32 1086324736
+
+abbrev pub two : Float
+two = F.of_bits binary32 1073741824
+
+abbrev pub three : Float
+three = F.of_bits binary32 1077936128
+
+pub six_val : HasVal six (nat 6)
+unfolding val
+six_val = (tt, //_same _ _ _ _ omega omega omega)
+
+pub two_val : HasVal two (nat 2)
+unfolding val
+two_val = (tt, //_same _ _ _ _ omega omega omega)
+
+pub three_val : HasVal three (nat 3)
+unfolding val
+three_val = (tt, //_same _ _ _ _ omega omega omega)
+
+pub sixth : (r : Float) → canonicalize r ≡ F.div binary32 (rounded binary32 one) (rounded binary32 six) → About tiny r (1 // 6)
+unfolding fits
+sixth r is =
+    let (finite, near) = over one six r 𝟙 6 tt tt one_val six_val omega is (1 // 6) 𝟘 1 omega
+      (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt)
+      (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt) in
+    (finite, (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt))
+
+pub half : (r : Float) → canonicalize r ≡ F.div binary32 (rounded binary32 one) (rounded binary32 two) → About tiny r (1 // 2)
+unfolding fits
+half r is =
+    let (finite, near) = over one two r 𝟙 2 tt tt one_val two_val omega is (1 // 2) 𝟘 1 omega
+      (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt)
+      (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt) in
+    (finite, (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt))
+
+pub two_thirds : (r : Float) → canonicalize r ≡ F.div binary32 (rounded binary32 two) (rounded binary32 three) → About tiny r (2 // 3)
+unfolding fits
+two_thirds r is =
+    let (finite, near) = over two three r (nat 2) 3 tt tt two_val three_val omega is (2 // 3) 𝟘 1 omega
+      (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt)
+      (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt) in
+    (finite, (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt))
+
+mod _ (low high : Float) (low_fits : T (fits binary32 low)) (high_fits : T (fits binary32 high)) (bounds : AreBounds low high) where
+  difference : ℚ
+  difference = val high - val low
+
+  abbrev few : ℚ
+  few = nat 4 * tiny
+
+  gap : (d : Float) → canonicalize d ≡ F.sub binary32 (rounded binary32 high) (rounded binary32 low) → About (nat 2 * tiny) d difference
+  unfolding difference
+  gap d is =
+      let (low_finite, high_finite, above, order, below) = bounds in
+      let (finite, near) = subtracted high low d difference 𝟘 2 high_fits low_fits high_finite low_finite is omega
+        (lin (above & order & below) (reify atom) unfold follows in tt, lin (above & order & below) (reify atom) unfold follows in tt)
+        (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt) in
+      (finite, (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt))
+
+  -- `low + (high - low) * part * 6.0`
+  climb : (d x p q sum : Float) (part : ℚ)
+      → T (fits binary32 d) → T (fits binary32 x) → T (fits binary32 p) → T (fits binary32 q)
+      → About few x part → (neg tiny ≤ part) × (part ≤ 𝟙)
+      → canonicalize d ≡ F.sub binary32 (rounded binary32 high) (rounded binary32 low)
+      → canonicalize p ≡ F.mul binary32 (rounded binary32 d) (rounded binary32 x)
+      → canonicalize q ≡ F.mul binary32 (rounded binary32 p) (rounded binary32 six)
+      → canonicalize sum ≡ F.add binary32 (rounded binary32 low) (rounded binary32 q)
+      → About (nat 155 * tiny) sum (val low + difference * (nat 6 * part))
+  unfolding fits difference
+  climb d x p q sum part d_fits x_fits p_fits q_fits (x_finite, x_near) (part_low, part_high) d_is p_is q_is sum_is =
+      let (low_finite, _, above, order, below) = bounds in
+      let D = difference in
+      let size : Up (nat 2) D = (lin (order) (reify atom) unfold follows in tt, lin (above & below) (reify atom) unfold follows in tt) in
+      let (d_finite, d_near) = gap d d_is in
+      let x_size : Up (nat 2) (val x) =
+        (lin (x_near & part_low) (reify atom) unfold follows in tt, lin (x_near & part_high) (reify atom) unfold follows in tt) in
+      let part_size : Up (nat 2) part =
+        (lin part_low (reify atom) unfold follows in tt, lin part_high (reify atom) unfold follows in tt) in
+      let first = product_near (val d) D (val x) part (nat 2 * tiny) few (nat 2) (nat 2) d_near x_near size x_size in
+      let exact_size = product_up (nat 2) (nat 2) D part size part_size in
+      let (p_finite, p_near) = multiplied d x p (D * part) (nat 12 * tiny) 5 d_fits x_fits d_finite x_finite p_is omega
+        (lin (first & exact_size) (reify atom) unfold follows in tt, lin (first & exact_size) (reify atom) unfold follows in tt)
+        (lin first (reify atom) unfold follows in tt, lin first (reify atom) unfold follows in tt) in
+      let six_times = multiple (val p) six_val.1 in
+      let (q_finite, q_near) = multiplied p six q (D * (nat 6 * part)) (nat 102 * tiny) 25 p_fits tt p_finite six_val.0 q_is omega
+        (lin (six_times & p_near & exact_size) (reify atom) unfold follows in tt, lin (six_times & p_near & exact_size) (reify atom) unfold follows in tt)
+        (lin (six_times & p_near) (reify atom) unfold follows in tt, lin (six_times & p_near) (reify atom) unfold follows in tt) in
+      let (finite, near) = added low q sum (val low + D * (nat 6 * part)) (nat 127 * tiny) 28 low_fits q_fits low_finite q_finite sum_is omega
+        (lin (q_near & exact_size & above & order & below) (reify atom) unfold follows in tt,
+          lin (q_near & exact_size & above & order & below) (reify atom) unfold follows in tt)
+        (lin q_near (reify atom) unfold follows in tt, lin q_near (reify atom) unfold follows in tt) in
+      (finite, (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt))
+
+  -- From a piece of the hill to the whole of `level`.
+  settle : (hue it r : Float) (h : ℚ) → IsWithinTurn hue it → Within ℚ_algebra (nat 6 * tiny) (hill (val it)) h
+      → About (nat 155 * tiny) r (val low + difference * h) → IsChannel low high hue r
+  unfolding difference
+  settle hue it r h (_, turned) near (finite, given) =
+      let (_, _, above, order, below) = bounds in
+      let D = difference in
+      let L = level (val hue) in
+      let size : Up (nat 2) D = (lin (order) (reify atom) unfold follows in tt, lin (above & below) (reify atom) unfold follows in tt) in
+      let whole = product_up (nat 2) (nat 18 * tiny) D (h - L) size
+        (lin (near & turned) (reify atom) unfold follows in tt, lin (near & turned) (reify atom) unfold follows in tt) in
+      (finite, (lin (given & whole & some) (reify atom) unfold follows in tt, lin (given & whole & some) (reify atom) unfold follows in tt))
+
+  same_as : (r : Float) (exact : ℚ) → IsFinite r → val r ≡ exact → About (nat 155 * tiny) r exact
+  same_as r exact finite same =
+      (finite, (lin (same & some) (reify atom) unfold follows in tt, lin (same & some) (reify atom) unfold follows in tt))
+
+  pub first_sixth : (hue it c d p q r : Float)
+      → T (fits binary32 it) → T (fits binary32 d) → T (fits binary32 p) → T (fits binary32 q)
+      → IsWithinTurn hue it
+      → canonicalize c ≡ F.div binary32 (rounded binary32 one) (rounded binary32 six)
+      → F.lt it c ≡ true
+      → canonicalize d ≡ F.sub binary32 (rounded binary32 high) (rounded binary32 low)
+      → canonicalize p ≡ F.mul binary32 (rounded binary32 d) (rounded binary32 it)
+      → canonicalize q ≡ F.mul binary32 (rounded binary32 p) (rounded binary32 six)
+      → canonicalize r ≡ F.add binary32 (rounded binary32 low) (rounded binary32 q)
+      → IsChannel low high hue r
+  first_sixth hue it c d p q r it_fits d_fits p_fits q_fits turn c_is test d_is p_is q_is r_is =
+      let ((finite, from_0, to_1), _) = turn in
+      let (c_finite, c_near) = sixth c c_is in
+      let below = Q.total _ _ (passes it c finite c_finite test) in
+      let itself : About few it (val it) =
+        (finite, (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt)) in
+      let sum = climb d it p q r (val it) d_fits it_fits p_fits q_fits itself
+        (lin (from_0 & some) (reify atom) unfold follows in tt, to_1) d_is p_is q_is r_is in
+      settle hue it r (nat 6 * val it) turn
+        (rising (val it) tiny some (lin some (reify atom) unfold follows in tt) from_0 (lin (below & c_near) (reify atom) unfold follows in tt)) sum
+
+  pub at_top : (hue it c e : Float)
+      → IsWithinTurn hue it
+      → canonicalize c ≡ F.div binary32 (rounded binary32 one) (rounded binary32 six)
+      → F.lt it c ≡ false
+      → canonicalize e ≡ F.div binary32 (rounded binary32 one) (rounded binary32 two)
+      → F.lt it e ≡ true
+      → IsChannel low high hue high
+  unfolding difference
+  at_top hue it c e turn c_is c_test e_is e_test =
+      let ((finite, _, _), _) = turn in
+      let (c_finite, c_near) = sixth c c_is in
+      let (e_finite, e_near) = half e e_is in
+      let above = fails it c finite c_finite c_test in
+      let below = Q.total _ _ (passes it e finite e_finite e_test) in
+      settle hue it high 𝟙 turn
+        (on_top (val it) tiny some (lin some (reify atom) unfold follows in tt)
+          (lin (above & c_near) (reify atom) unfold follows in tt) (lin (below & e_near) (reify atom) unfold follows in tt))
+        (same_as high _ bounds.1 (lin some (reify atom) unfold follows in tt))
+
+  pub last_sixth : (hue it e t t' u d p q r : Float)
+      → T (fits binary32 it) → T (fits binary32 t') → T (fits binary32 u) → T (fits binary32 d) → T (fits binary32 p) → T (fits binary32 q)
+      → IsWithinTurn hue it
+      → canonicalize e ≡ F.div binary32 (rounded binary32 one) (rounded binary32 two)
+      → F.lt it e ≡ false
+      → canonicalize t ≡ F.div binary32 (rounded binary32 two) (rounded binary32 three)
+      → F.lt it t ≡ true
+      → canonicalize d ≡ F.sub binary32 (rounded binary32 high) (rounded binary32 low)
+      → canonicalize t' ≡ F.div binary32 (rounded binary32 two) (rounded binary32 three)
+      → canonicalize u ≡ F.sub binary32 (rounded binary32 t') (rounded binary32 it)
+      → canonicalize p ≡ F.mul binary32 (rounded binary32 d) (rounded binary32 u)
+      → canonicalize q ≡ F.mul binary32 (rounded binary32 p) (rounded binary32 six)
+      → canonicalize r ≡ F.add binary32 (rounded binary32 low) (rounded binary32 q)
+      → IsChannel low high hue r
+  unfolding difference
+  last_sixth hue it e t t' u d p q r it_fits t_fits u_fits d_fits p_fits q_fits turn e_is e_test t_is t_test d_is t'_is u_is p_is q_is r_is =
+      let ((finite, from_0, to_1), _) = turn in
+      let (e_finite, e_near) = half e e_is in
+      let (t_finite, t_near) = two_thirds t t_is in
+      let (t'_finite, t'_near) = two_thirds t' t'_is in
+      let above = fails it e finite e_finite e_test in
+      let below = Q.total _ _ (passes it t finite t_finite t_test) in
+      let part = 2 // 3 - val it in
+      let (u_finite, u_near) = subtracted t' it u part tiny 1 t_fits it_fits t'_finite finite u_is omega
+        (lin (t'_near & from_0 & to_1 & some) (reify atom) unfold follows in tt, lin (t'_near & from_0 & to_1 & some) (reify atom) unfold follows in tt)
+        (lin t'_near (reify atom) unfold follows in tt, lin t'_near (reify atom) unfold follows in tt) in
+      let left : About few u part =
+        (u_finite, (lin (u_near & some) (reify atom) unfold follows in tt, lin (u_near & some) (reify atom) unfold follows in tt)) in
+      let (r_finite, sum) = climb d u p q r part d_fits u_fits p_fits q_fits left
+        (lin (below & t_near) (reify atom) unfold follows in tt, lin from_0 (reify atom) unfold follows in tt) d_is p_is q_is r_is in
+      settle hue it r (nat 4 - nat 6 * val it) turn
+        (falling (val it) tiny some (lin some (reify atom) unfold follows in tt)
+          (lin (above & e_near) (reify atom) unfold follows in tt) (lin (below & t_near) (reify atom) unfold follows in tt))
+        (r_finite, (lin sum (reify atom) unfold follows in tt, lin sum (reify atom) unfold follows in tt))
+
+  pub at_bottom : (hue it t : Float)
+      → IsWithinTurn hue it
+      → canonicalize t ≡ F.div binary32 (rounded binary32 two) (rounded binary32 three)
+      → F.lt it t ≡ false
+      → IsChannel low high hue low
+  at_bottom hue it t turn t_is t_test =
+      let ((finite, _, _), _) = turn in
+      let (t_finite, t_near) = two_thirds t t_is in
+      let above = fails it t finite t_finite t_test in
+      settle hue it low 𝟘 turn
+        (past_it (val it) tiny some (lin some (reify atom) unfold follows in tt) (lin (above & t_near) (reify atom) unfold follows in tt))
+        (same_as low _ bounds.0 (lin some (reify atom) unfold follows in tt))

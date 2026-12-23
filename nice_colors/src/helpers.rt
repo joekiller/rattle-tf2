@@ -1,0 +1,318 @@
+//! Helpers for text and for floats.
+
+#![dialect(Rust)]
+
+use crate::color::Value;
+
+/// The digits of a hexadecimal number.
+const HEX_DIGITS: [char; 16] = [
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F',
+];
+
+/// Writes a value as two hexadecimal digits, the high one first.
+#[total]
+pub fn push_hex(output: &mut String, value: Value)
+    ensures { output.new ≡ output.old ++ specs.hex_pair value }
+{
+    output.push(HEX_DIGITS[(value / 16) as usize]);
+    output.push(HEX_DIGITS[(value % 16) as usize]);
+}
+
+/// Fits a percentage into the range of 0.0 to 1.0.
+#[total]
+pub fn fit_percent(value: f32) -> f32
+    ensures { specs.IsClamped 1 value result }
+{
+    value.max(0.0).min(1.0)
+}
+
+/// The nearest value to a whole number.
+#[total]
+pub fn fit_value(value: i64) -> Value
+    ensures { result ≡ specs.byte_of value }
+{
+    if value < 0 {
+        return 0;
+    }
+    
+    if value > 255 {
+        return 255;
+    }
+    
+    value as Value
+}
+
+/// Converts a part of 1 to a percentage with three decimal places.
+#[total]
+pub fn float_to_percent(value: f32) -> f32
+    ensures { specs.IsPercentage value result }
+{
+    let percent = value * 100.0;
+    
+    (percent * 1000.0).round() / 1000.0
+}
+
+/// The nearest whole number of degrees.
+#[total]
+pub fn whole_degrees(hue: f32) -> i32
+    ensures { specs.AreWholeDegrees hue result }
+{
+    hue.round() as i32
+}
+
+/// Converts a floating point value to a u8 integer, the nearest one from 0 to 255.
+#[total]
+pub fn float_to_value(value: f32) -> Value
+    ensures { specs.IsNearest value result }
+{
+    value.max(0.0).min(255.0).round() as Value
+}
+
+/// A part of a value, which is from 0 to 1.
+#[total]
+pub fn part_of(value: Value, part: f32) -> Value
+    requires { specs.IsPart part }
+    ensures { specs.NearHalf 2048 result (specs.exact_part value part) }
+{
+    float_to_value(value as f32 * part)
+}
+
+/// Mixes two values. An amount of 0 gives the first, and 1 gives the second.
+#[total]
+pub fn mix(first: Value, second: Value, amount: f32) -> Value
+    requires { specs.IsPart amount }
+    ensures { specs.NearHalf 1024 result (specs.exact_mix first second amount) }
+{
+    float_to_value(first as f32 * (1.0 - amount) + second as f32 * amount)
+}
+
+pub mod conversions {
+    use super::*;
+    
+    /// Brings a hue that is up to half a turn too low or too high to the same one from 0 to 1.
+    #[total]
+    fn within_turn(hue: f32) -> f32
+        requires { specs.IsShiftedHue hue }
+        ensures { specs.IsWithinTurn hue result }
+    {
+        if hue < 0.0 {
+            return hue + 1.0;
+        }
+        
+        if hue > 1.0 {
+            return hue - 1.0;
+        }
+        
+        hue
+    }
+    
+    /// Converts a hue to RGB, which is from `m1` to `m2`. The hue is a part of a turn.
+    #[total]
+    pub fn hue_to_rgb(m1: f32, m2: f32, hue: f32) -> f32
+        requires { specs.AreBounds m1 m2 × specs.IsShiftedHue hue }
+        ensures { specs.IsChannel m1 m2 hue result }
+    {
+        // Sourced from: https://github.com/7thSigil/css-color-parser-rs/blob/v0.1.2/src/color/color.rs#L366
+        let hue = within_turn(hue);
+        
+        if hue < 1.0 / 6.0 {
+            return m1 + (m2 - m1) * hue * 6.0;
+        }
+        
+        if hue < 1.0 / 2.0 {
+            return m2;
+        }
+        
+        if hue < 2.0 / 3.0 {
+            return m1 + (m2 - m1) * (2.0 / 3.0 - hue) * 6.0;
+        }
+        
+        return m1;
+    }
+    
+    /// A value as a part of 1.
+    #[total]
+    fn part(value: Value) -> f32
+        ensures { specs.IsPartOf value result }
+    {
+        value as f32 / 255.0
+    }
+    
+    /// The lightness of a color, from the greatest and the least of its values.
+    #[total]
+    fn lightness_of(max: Value, min: Value) -> f32
+        ensures { specs.IsLightness max min result }
+    {
+        (part(max) + part(min)) / 2.0
+    }
+    
+    /// The saturation of a color that isn't gray.
+    #[total]
+    fn saturation_of(max: Value, min: Value, lightness: f32) -> f32
+        requires { min < max × specs.IsLightness max min lightness }
+        ensures { specs.IsSaturation max min lightness result }
+    {
+        let difference = part(max) - part(min);
+        
+        if lightness > 0.5 {
+            return difference / (2.0 - part(max) - part(min));
+        }
+        
+        difference / (part(max) + part(min))
+    }
+    
+    /// How far `value` is above `other`, as a part of the difference between the greatest and the least value.
+    #[total]
+    fn slope(value: Value, other: Value, max: Value, min: Value) -> f32
+        requires { min < max × specs.AreBetween min max value other }
+        ensures { specs.IsSlope value other max min result }
+    {
+        (part(value) - part(other)) / (part(max) - part(min))
+    }
+    
+    /// The hue of a color that isn't gray, in sixths of a turn. Red is at 0, green at 2 and blue at 4.
+    #[total]
+    fn sixths_of(r: Value, g: Value, b: Value, max: Value, min: Value) -> f32
+        requires { specs.AreEnds r g b max min × min < max }
+        ensures { specs.AreSixths r g b max min result }
+    {
+        if max == r {
+            if g < b {
+                return slope(g, b, max, min) + 6.0;
+            }
+            
+            return slope(g, b, max, min);
+        }
+        
+        if max == g {
+            return slope(b, r, max, min) + 2.0;
+        }
+        
+        slope(r, g, max, min) + 4.0
+    }
+    
+    /// Converts an RGB color to HSL. The hue is in degrees, and the others are from 0 to 1.
+    /// 
+    /// The saturation and the lightness say how far apart the values are and where, and the hue says
+    /// which of the values is where between the greatest and the least.
+    #[total]
+    pub fn rgb_to_hsl(r: Value, g: Value, b: Value) -> (f32, f32, f32)
+        ensures { specs.IsHslOf r g b result }
+    {
+        let max = r.max(g).max(b);
+        let min = r.min(g).min(b);
+        let lightness = lightness_of(max, min);
+        
+        if max == min {
+            return (0.0, 0.0, lightness);
+        }
+        
+        (sixths_of(r, g, b, max, min) / 6.0 * 360.0, saturation_of(max, min, lightness), lightness)
+    }
+    
+    /// Brings a hue to the same one from 0 to 360 degrees. One of 360 stays 360 and isn't turned into 0.
+    #[total]
+    pub fn within_degrees(hue: f32) -> f32
+        ensures { specs.IsWithinDegrees hue result }
+    {
+        // Take off every full turn, and not only one.
+        if hue > 360.0 || hue < 0.0 {
+            return hue.rem_euclid(360.0);
+        }
+        
+        hue
+    }
+    
+    /// Converts an HSL color to RGB. The hue is in degrees.
+    #[total]
+    pub fn hsl_to_rgb(
+        hue: f32,
+        saturation: f32,
+        lightness: f32,
+    ) -> (Value, Value, Value)
+        ensures { specs.AreNear 64 result (specs.rgb_of_hsl (specs.degrees_of hue) (specs.amount_of saturation) (specs.amount_of lightness)) }
+    {
+        let hue = hue.max(0.0).min(360.0);
+        
+        turn_to_rgb(hue / 360.0, fit_percent(saturation), fit_percent(lightness))
+    }
+    
+    /// The most that red, green or blue can be, from 0 to 1.
+    #[total]
+    fn most_of(saturation: f32, lightness: f32) -> f32
+        requires { specs.IsPart saturation × specs.IsPart lightness }
+        ensures { specs.IsMost saturation lightness result }
+    {
+        if lightness <= 0.5 {
+            return lightness * (saturation + 1.0);
+        }
+        
+        lightness + saturation - lightness * saturation
+    }
+    
+    /// Converts an HSL color to RGB. The hue is a part of a turn.
+    #[total]
+    pub fn turn_to_rgb(
+        hue: f32,
+        saturation: f32,
+        lightness: f32,
+    ) -> (Value, Value, Value)
+        requires { specs.IsPart hue × specs.IsPart saturation × specs.IsPart lightness }
+        ensures { specs.AreNear 100 result (specs.rgb_of_floats hue saturation lightness) }
+    {
+        let m2 = most_of(saturation, lightness);
+        let m1 = lightness * 2.0 - m2;
+        let r = float_to_value(hue_to_rgb(m1, m2, hue + 1.0 / 3.0) * 255.0);
+        let g = float_to_value(hue_to_rgb(m1, m2, hue) * 255.0);
+        let b = float_to_value(hue_to_rgb(m1, m2, hue - 1.0 / 3.0) * 255.0);
+        
+        (r, g, b)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    
+    #[test]
+    fn converts_rgb_to_hsl() {
+        let (hue, saturation, lightness) = conversions::rgb_to_hsl(255, 0, 0);
+        
+        assert_eq!(hue, 0.0);
+        assert_eq!(saturation, 1.0);
+        assert_eq!(lightness, 0.5);
+    }
+    
+    #[test]
+    fn converts_rgb_to_hsl_periwinkle() {
+        let (hue, saturation, lightness) = conversions::rgb_to_hsl(204, 204, 255);
+        
+        assert_eq!(hue, 240.0);
+        assert_eq!(saturation, 1.0);
+        assert_eq!(lightness, 0.9);
+    }
+    
+    #[test]
+    fn converts_hsl_to_rgb() {
+        let (r, g, b) = conversions::hsl_to_rgb(0.0, 1.0, 0.5);
+        
+        assert_eq!(r, 255);
+        assert_eq!(g, 0);
+        assert_eq!(b, 0);
+        
+        let (h, s, l) = conversions::rgb_to_hsl(r, g, b);
+        
+        assert_eq!(h, 0.0);
+        assert_eq!(s, 1.0);
+        assert_eq!(l, 0.5);
+    }
+    
+    #[test]
+    fn converts_hsl_to_rgb_2() {
+        let (r, g, b) = conversions::hsl_to_rgb(340.0, 0.5, 0.5);
+        
+        assert_eq!(r, 191);
+        assert_eq!(g, 64);
+        assert_eq!(b, 106);
+    }
+}

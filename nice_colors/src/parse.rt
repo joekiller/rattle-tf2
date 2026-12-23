@@ -1,0 +1,211 @@
+//! Reads colors from text. `specs/Text.antt` says which texts are colors.
+
+#![dialect(Rust)]
+
+use crate::color::{Alpha, Color, ColorWithAlpha, Value};
+use crate::helpers::{self, conversions};
+
+/// Attempts to parse a hexadecimal color string into a color.
+/// 
+/// One digit stands for two of the same, so `F80` is `FF8800`. A fourth value is the alpha, which has to be there in
+/// full and is then left out.
+#[total]
+pub fn hex(hex: &str, must_include_hash: bool) -> Option<Color>
+    ensures { result ≡ specs.maybe_color (specs.read_hex must_include_hash hex.now) }
+{
+    let digits = match hex.as_bytes() {
+        [b'#', digits @ ..] => digits,
+        _ if must_include_hash => return None,
+        digits => digits,
+    };
+    
+    match *digits {
+        [r, g, b] => Some(Color { red: hex_pair(r, r)?, green: hex_pair(g, g)?, blue: hex_pair(b, b)? }),
+        [r, g, b, a] => {
+            hex_digit(a)?;
+            Some(Color { red: hex_pair(r, r)?, green: hex_pair(g, g)?, blue: hex_pair(b, b)? })
+        },
+        [r1, r2, g1, g2, b1, b2] => Some(Color { red: hex_pair(r1, r2)?, green: hex_pair(g1, g2)?, blue: hex_pair(b1, b2)? }),
+        [r1, r2, g1, g2, b1, b2, a1, a2] => {
+            hex_pair(a1, a2)?;
+            Some(Color { red: hex_pair(r1, r2)?, green: hex_pair(g1, g2)?, blue: hex_pair(b1, b2)? })
+        },
+        _ => None,
+    }
+}
+
+/// Reads two hexadecimal digits, the high one first.
+#[total]
+fn hex_pair(high: u8, low: u8) -> Option<u8>
+    ensures { result ≡ specs.read_pair high low }
+{
+    Some(hex_digit(high)? * 16 + hex_digit(low)?)
+}
+
+/// Reads a hexadecimal digit, in either case.
+#[total]
+fn hex_digit(byte: u8) -> Option<u8>
+    ensures { result ≡ specs.read_digit byte }
+{
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        _ => None,
+    }
+}
+
+/// Attempts to parse an hsl or hsla color string into a color. The alpha is `1.0` if there is none.
+#[total]
+pub fn hsl(text: &str) -> Option<ColorWithAlpha>
+    ensures { specs.ReadsHsl text.now result }
+{
+    let (body, has_alpha) = inside(text, "hsl(", "hsla(")?;
+    let pieces = pieces(body);
+    let [h, s, l, rest @ ..] = pieces.as_slice() else {
+        return None;
+    };
+    let (red, green, blue) = conversions::turn_to_rgb(turn(h)?, percent(s)?, percent(l)?);
+    
+    Some((Color { red, green, blue }, last(rest, has_alpha)?))
+}
+
+/// Attempts to parse an rgb or rgba color string into a color. The alpha is `1.0` if there is none.
+#[total]
+pub fn rgba(text: &str) -> Option<ColorWithAlpha>
+    ensures { specs.ReadsRgb text.now result }
+{
+    let (body, has_alpha) = inside(text, "rgb(", "rgba(")?;
+    let pieces = pieces(body);
+    let [r, g, b, rest @ ..] = pieces.as_slice() else {
+        return None;
+    };
+    let color = Color { red: channel(r)?, green: channel(g)?, blue: channel(b)? };
+    
+    Some((color, last(rest, has_alpha)?))
+}
+
+/// The text between the parentheses, and whether it has to have an alpha, which it does after `name_alpha`.
+#[total]
+fn inside<'a>(text: &'a str, name: &str, name_alpha: &str) -> Option<(&'a str, bool)>
+    ensures { specs.maybe_inside result ≡ specs.inside name.now name_alpha.now text.now }
+{
+    if let Some(rest) = text.strip_prefix(name) {
+        return Some((rest.strip_suffix(")")?, false));
+    }
+    
+    let rest = text.strip_prefix(name_alpha)?;
+    
+    Some((rest.strip_suffix(")")?, true))
+}
+
+/// What is between commas and spaces, without the whitespace around it. Empty pieces are left out.
+#[total]
+fn pieces(text: &str) -> Vec<&str>
+    ensures { specs.ArePieces (specs.parts text.now) result }
+{
+    let mut pieces = Vec::new();
+    
+    for part in text.split([',', ' ']) {
+        let piece = part.trim();
+        
+        if !piece.is_empty() {
+            pieces.push(piece);
+        }
+    }
+    
+    pieces
+}
+
+/// Reads what comes after the three values: one alpha, or nothing if there can't be one.
+#[total]
+fn last(rest: &[&str], has_alpha: bool) -> Option<Alpha>
+    ensures { specs.IsMaybeAmount result (specs.last_of has_alpha rest.now) }
+{
+    match rest {
+        [] if !has_alpha => Some(1.0),
+        [text] if has_alpha => alpha(text),
+        _ => None,
+    }
+}
+
+/// Reads red, green or blue, which is a whole number or a percentage.
+#[total]
+fn channel(text: &str) -> Option<Value>
+    ensures { specs.IsMaybeByte result (specs.channel_of text.now) }
+{
+    if text.strip_suffix("%").is_some() {
+        return Some(helpers::part_of(255, percent(text)?));
+    }
+    
+    // A number above 255 is acceptable and means 255. A cast alone would make 256 a 0.
+    Some(helpers::fit_value(text.parse::<i64>().ok()?))
+}
+
+/// Reads an alpha value, which is a percentage or a number from 0 to 1.
+/// 
+/// A whole number above 1 is out of 255 instead, as in `rgba(0 0 0 128)`. That isn't CSS, but it
+/// can't mean anything else.
+#[total]
+fn alpha(text: &str) -> Option<Alpha>
+    ensures { specs.IsMaybeAmount result (specs.alpha_of text.now) }
+{
+    if text.strip_suffix("%").is_some() {
+        return percent(text);
+    }
+    
+    if let Ok(value) = text.parse::<u8>() {
+        if value > 1 {
+            return Some(value as f32 / 255.0);
+        }
+    }
+    
+    Some(helpers::fit_percent(finite(text)?))
+}
+
+/// Reads a hue in degrees, as a part of a turn.
+#[total]
+fn turn(text: &str) -> Option<f32>
+    ensures { specs.IsMaybeTurn result (specs.degrees_in text.now) }
+{
+    // The hue is an angle, so -120 is the same as 240. `%` keeps the sign, hence the second turn.
+    Some((((finite(text)? % 360.0) + 360.0) % 360.0) / 360.0)
+}
+
+/// Reads a percentage, or a number that starts with `0.` or a point, as a number from 0 to 1.
+#[total]
+fn percent(text: &str) -> Option<f32>
+    ensures { specs.IsMaybeAmount result (specs.percent_of text.now) }
+{
+    if let Some(number) = text.strip_suffix("%") {
+        return Some(helpers::fit_percent(finite(number)? / 100.0));
+    }
+    
+    if text.starts_with("0.") || text.starts_with(".") {
+        return Some(helpers::fit_percent(finite(text)?));
+    }
+    
+    None
+}
+
+/// Reads a number. The standard parser also takes "nan" and "inf", which aren't any.
+#[total]
+fn finite(text: &str) -> Option<f32>
+    ensures { result ≡ specs.finite_float text.now }
+{
+    let value = text.parse::<f32>().ok()?;
+    
+    if value.is_finite() { Some(value) } else { None }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    
+    #[test]
+    fn parses_hsl() {
+        assert_eq!(hsl("hsl(0, 100%, 50%)"), Some((Color { red: 255, green: 0, blue: 0 }, 1.0)));
+        assert_eq!(hsl("hsl(120, 100%, 50%)"), Some((Color { red: 0, green: 255, blue: 0 }, 1.0)));
+        assert_eq!(hsl("hsl(0 100% 50%)"), Some((Color { red: 255, green: 0, blue: 0 }, 1.0)));
+    }
+}

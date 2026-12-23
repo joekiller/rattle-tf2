@@ -9,11 +9,11 @@ The ports are written in Rattle's Rust dialect, so stable Rust builds them too, 
 | `tf2_price` | [tf2-price](https://github.com/juliarose/tf2-price) 0.14.0 | 7693be4 | 90 of 102 | 12 |
 | `tf2_enum` | [tf2-enum](https://github.com/juliarose/tf2-enum) 0.14.0 | cb02a71 | 58 of 76 | 8 |
 | `tf2_sku` | [tf2-sku](https://github.com/juliarose/tf2-sku) 0.7.0 | fdf3c22 | 14 of 17 | 2 |
-| `nice_colors` | [nice-colors](https://github.com/juliarose/nice-colors) 0.1.0 | 5b104d4 | 24 of 26 | 6 |
+| `nice_colors` | [nice-colors](https://github.com/juliarose/nice-colors) 0.1.0 | 5b104d4 | 23 of 26 | 13 |
 | `steam_totp` | [another-steam-totp](https://github.com/juliarose/another-steam-totp) 0.4.2 | a50b3ef | 6 of 6 | 2 |
 | `steam_machine_id` | [steam-machine-id](https://github.com/juliarose/steam-machine-id) 0.2.0 | faeacd5 | 10 of 10 | 1 |
 
-The tests left out need `serde_json`.
+The tests left out need `serde_json`, but for one of `nice_colors`, whose function Rust's own `strip_suffix` stands in for.
 
 `tf2_metal` isn't a port. It splits a value into keys and weapons, and rounds it to a refined. `tf2_price` does the same sums in
 code of its own.
@@ -28,7 +28,10 @@ code of its own.
 | `tf2_enum` | Proved | Proved for what `tf2_sku` needs of it, as listed below. The rest is tested. |
 | `steam_totp` | Proved | Proved, apart from the call that asks the system for the time, as listed below |
 | `steam_machine_id` | Proved | Proved, apart from `random`, as listed below |
-| `nice_colors` | Proved | Tested |
+| `nice_colors` | Proved | Proved, with a bound on the rounding error where there is one, as listed below |
+
+`float_facts` and `text_facts` have no code. They hold facts about `f32` and about reading numbers from text, for the proofs of the
+others.
 
 "Tested" means the tests above. The ports also gave the same results as the originals on random input, apart from the bugs fixed.
 `bazel test //...` checks everything else here, with Rattle's compiler at commit 3237c14.
@@ -134,12 +137,45 @@ What no contract covers:
 - What `random` gives. It hashes 20 bytes of `/dev/urandom` for each value, and a test checks that two of them differ.
 - That Steam accepts the message. Its layout is the original's.
 
+### What is proved of `nice_colors`
+
+`specs/` says what each function gives, in exact fractions where floats are used, and the contracts say how far off the floats may be.
+Rounding to a whole number is off by up to 1/2 itself. The bounds below are what is added to that.
+
+- **Hexadecimal and numbers:** writing `#RRGGBB` and `0xRRGGBB`, and reading RGB, RGBA, RRGGBB and RRGGBBAA in either case, for every
+  text. Any other text is refused.
+- **Names:** the 148 names of CSS Color Module Level 4, in any case, each to its color and back. Where two names have one color, the
+  first is given.
+- **Reading `rgb()`, `rgba()`, `hsl()` and `hsla()`:** `specs/Text.antt` says which texts are colors, and every other text is refused.
+  Whole numbers are read exactly.
+- **Darkening and blending:** each value is within 1/1024 of the exact one, for any amount.
+- **HSL to RGB:** within 1/64, as CSS Color Module Level 3 defines it. RGB to HSL gives a hue, a saturation and a lightness that this
+  definition takes back to within 1/16 of each value.
+- **There and back:** a color turned into HSL and back is the same one, for all 16,777,216. So is one that is written in hexadecimal and
+  read, or turned into a number and back.
+- **Lightening, saturating, desaturating and turning the hue:** within 1/60 of what the exact change gives, for amounts up to 1,048,576, and within
+  1/64 for turns of up to 32,768 degrees.
+- **Writing `rgb()`, `rgba()`, `hsl()` and `hsla()`:** the text is the one that `specs/Lib.antt` defines. Hues are rounded to whole
+  degrees, and percentages to three places.
+- **No panics:** none of these panics or runs forever.
+
+What no contract covers, so that only tests back it:
+
+- Changing a color by an amount that is infinite, isn't a number or is above those limits, except in `darken` and `blend`.
+- That the text of `rgb()` and its like is read back as the same color.
+- What the errors say, and the order and the hash of colors.
+
+`specs/Text.antt` follows the original where CSS is stricter: commas and spaces are the same, `0.5` counts as `50%`, and a whole alpha
+from 2 to 255 is out of 255.
+
 ## What was changed
 
 - **Bugs:** [BUGS.md](BUGS.md) lists the ones fixed. Some of the fixes change results.
 - **No JSON:** Rattle has no `serde`.
 - **`tf2_enum`:** `TryFromIntAttributeValue` has a method `try_from_integer`, and no longer asks for `TryFrom<u32>`. Rust derives
   that from `From<u32>`, and Rattle doesn't.
+- **`nice_colors`:** Reading text and the HSL conversions are split into more functions, so that each has its contract. RGB to HSL
+  compares bytes, not floats, which gives the same results for all 16,777,216 colors.
 - **`tf2_sku`:** Reading a code is split into more functions, so that each has its contract. The enums' numbers are read in
   `src/numbers.rt`, since `try_from` has no contract.
 - **`steam_totp`:** The code is in `src/generate.rt`, and what depends on the clock is split from what asks for the time, so that it has

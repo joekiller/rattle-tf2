@@ -1,3 +1,7 @@
+//! A color as its hue, saturation and lightness.
+
+#![dialect(Rust)]
+
 use crate::Color;
 use crate::helpers::conversions;
 
@@ -14,8 +18,11 @@ pub struct HSLColor {
 
 impl HSLColor {
     /// Creates a new HSL color.
-    pub fn new() -> Self {
-        Self::default()
+    #[total]
+    pub fn new() -> Self
+        ensures { result ≡ record { hue = specs.zero; saturation = specs.zero; lightness = specs.zero } }
+    {
+        Self { hue: 0.0, saturation: 0.0, lightness: 0.0 }
     }
     
     /// Sets the hue value.
@@ -37,7 +44,10 @@ impl HSLColor {
     /// 
     /// assert_eq!(color.hue, 180.0);
     /// ```
-    pub fn hue(self, mut hue: f32) -> Self {
+    #[total]
+    pub fn hue(self, mut hue: f32) -> Self
+        ensures { specs.IsClamped 360 hue result.hue × (result ≡ record self { hue = result.hue }) }
+    {
         hue = hue.max(0.0).min(360.0);
         
         Self { hue, ..self }
@@ -45,13 +55,11 @@ impl HSLColor {
     
     /// Rotates the hue value by a specified amount, which may be more than a full turn. A hue of
     /// 360 stays 360 and isn't turned into 0.
-    pub fn rotate_hue(self, mut hue: f32) -> Self {
-        hue = self.hue + hue;
-        
-        // Take off every full turn, and not only one.
-        if hue > 360.0 || hue < 0.0 {
-            hue = hue.rem_euclid(360.0);
-        }
+    #[total]
+    pub fn rotate_hue(self, mut hue: f32) -> Self
+        ensures { specs.IsRotated self.hue hue result.hue × (result ≡ record self { hue = result.hue }) }
+    {
+        hue = conversions::within_degrees(self.hue + hue);
         
         Self { hue, ..self }
     }
@@ -61,7 +69,10 @@ impl HSLColor {
     /// The saturation value is a float between 0.0 and 1.0:
     /// - If the value is less than 0.0, it will be set to 0.0.
     /// - If the value is greater than 1.0, it will be set to 1.0.
-    pub fn saturation(self, mut saturation: f32) -> Self {
+    #[total]
+    pub fn saturation(self, mut saturation: f32) -> Self
+        ensures { specs.IsClamped 1 saturation result.saturation × (result ≡ record self { saturation = result.saturation }) }
+    {
         saturation = saturation.max(0.0).min(1.0);
         
         Self { saturation, ..self }
@@ -72,7 +83,10 @@ impl HSLColor {
     /// The lightness value is a float between 0.0 and 1.0:
     /// - If the value is less than 0.0, it will be set to 0.0.
     /// - If the value is greater than 1.0, it will be set to 1.0.
-    pub fn lightness(self, mut lightness: f32) -> Self {
+    #[total]
+    pub fn lightness(self, mut lightness: f32) -> Self
+        ensures { specs.IsClamped 1 lightness result.lightness × (result ≡ record self { lightness = result.lightness }) }
+    {
         lightness = lightness.max(0.0).min(1.0);
         
         Self { lightness, ..self }
@@ -80,6 +94,9 @@ impl HSLColor {
 }
 
 impl From<Color> for HSLColor {
+    ghost from_gives = { λ color it. specs.IsHslOf color.red color.green color.blue (it.hue, it.saturation, it.lightness) };
+    
+    #[total]
     fn from(color: Color) -> Self {
         let (
             hue,
@@ -100,6 +117,9 @@ impl From<Color> for HSLColor {
 }
 
 impl From<&Color> for HSLColor {
+    ghost from_gives = { λ color it. specs.IsHslOf color.now.red color.now.green color.now.blue (it.hue, it.saturation, it.lightness) };
+    
+    #[total]
     fn from(color: &Color) -> Self {
         Self::from(*color)
     }

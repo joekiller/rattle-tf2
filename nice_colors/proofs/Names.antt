@@ -1,0 +1,53 @@
+-- Looking a name up in the table, whichever table that is.
+from RattleGenerated.Prelude use ThisTarget
+mod Names ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.core.specs.Traits.Cmp use list_eq, text_eq
+from Rattle.nice_colors.crate.invariants use entry
+from Rattle.nice_colors.specs use Color
+from Rattle.nice_colors.specs.Names use color_in
+from RattleOwnership.References use RefValue
+from native.Bool use eqb
+from std.Bool use Bool, false, true
+from std.List use List, [], map, ◌∷◌
+from std.Option use Option, some
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+same_text : (xs ys : List ℕ) → xs ≡ ys → list_eq eqb xs ys ≡ true
+same_text [] [] _ = refl
+same_text [] (_ ∷ _) same = absurd (grind only (same))
+same_text (_ ∷ _) [] same = absurd (grind only (same))
+same_text (x ∷ xs) (y ∷ ys) same = grind only (same, same_text xs ys (grind only (same)))
+
+text_same : (xs ys : List ℕ) → list_eq eqb xs ys ≡ true → xs ≡ ys
+text_same [] [] _ = refl
+text_same [] (_ ∷ _) same = absurd (grind only (same))
+text_same (_ ∷ _) [] same = absurd (grind only (same))
+text_same (x ∷ xs) (y ∷ ys) same = grind only (same, text_same xs ys (grind only (same)))
+
+-- The two ways to compare text agree.
+compared : (xs ys : List ℕ) {result : Bool} → result ≡ text_eq xs ys → list_eq eqb xs ys ≡ result
+compared xs ys {result} is =
+    let there = same_text xs ys in
+    let back = text_same xs ys in
+    let equal = text_eq-eq xs ys in
+    grind only (is, there, back, equal)
+
+abbrev pub Entry : Type 0
+Entry = RefValue (List ℕ) × Color
+
+pub is_found : {before after : List Entry} {item : Entry} {text : List ℕ} {whole : Option Color} {same : Bool}
+    → color_in (map entry before) text ≡ whole → before ≡ item ∷ after → same ≡ text_eq item.0.now text → same ≡ true
+    → some item.1 ≡ whole
+is_found {item = item} {text = text} so_far at_item is_same matched =
+    let equal = compared item.0.now text is_same in
+    grind only (so_far, at_item, equal, matched)
+
+pub is_passed : {before after : List Entry} {item : Entry} {text : List ℕ} {whole : Option Color} {same : Bool}
+    → color_in (map entry before) text ≡ whole → before ≡ item ∷ after → same ≡ text_eq item.0.now text → same ≡ false
+    → color_in (map entry after) text ≡ whole
+is_passed {item = item} {text = text} so_far at_item is_same differs =
+    let equal = compared item.0.now text is_same in
+    grind only (so_far, at_item, equal, differs)

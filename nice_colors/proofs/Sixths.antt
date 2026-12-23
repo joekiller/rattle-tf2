@@ -1,0 +1,297 @@
+-- The hue in sixths of a turn: the greatest value says where it is about, and the slope how far from there.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌^◌
+from Rattle.float_facts.specs use About, Bounded
+from Rattle.float_facts.specs.Lemmas.Steps use again, in_range, off_by, over_val, plain, tiny
+from Rattle.float_facts.specs.Lemmas.Whole use fl_part, product_up, zero, zero_val
+from Rattle.nice_colors.crate.proofs.Hue use level_from, six, six_val, some, two
+from Rattle.nice_colors.crate.proofs.Levels use
+    level_down, level_none, level_none_before, level_one, level_one_after, level_up, level_up_after
+from Rattle.nice_colors.crate.proofs.Turn use f360, f360_val, level_near
+from Rattle.nice_colors.specs use AreSixths, IsHslOf, IsLightness, IsPart, IsSaturation
+from Rattle.nice_colors.specs.Hsl use channel, level, spread
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, fits, rounded
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.Exact use //_same
+from RattleFloats.Proofs.FloatOps use add_val, mul_val
+from RattleFloats.Proofs.RoundRat use fl-nat
+from RattleFloats.Proofs.Rounding use fl_mono, fl_nonneg
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+from reals.Rational.Rat use min, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- One value
+
+abbrev pub Off : ℚ
+Off = nat 1608 * tiny
+
+abbrev IsAt : (gap : ℚ) (it : Float) (shift value : ℚ) → Type 0
+IsAt gap it shift value = Within ℚ_algebra (1 // 20) (gap * level (val it * 1 // 6 + shift)) value
+
+at : (gap : ℚ) (it : Float) (hue shift value high : ℚ) → 𝟘 ≤ gap → gap ≤ nat 255 → Within ℚ_algebra Off (val it) hue
+    → level (hue * 1 // 6 + shift) ≡ high → gap * high ≡ value
+    → IsAt gap it shift value
+at gap it hue shift value high low most near is same =
+    let moved = level_near (val it * 1 // 6 + shift) (hue * 1 // 6 + shift) (nat 268 * tiny) (lin some (reify atom) unfold follows in tt)
+      (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt) in
+    let off = product_up (nat 255) Off gap (level (val it * 1 // 6 + shift) - high)
+      (lin low (reify atom) unfold follows in tt, most)
+      (lin (moved & is) (reify atom) unfold follows in tt, lin (moved & is) (reify atom) unfold follows in tt) in
+    (lin (off & same) (reify atom) unfold follows in tt, lin (off & same) (reify atom) unfold follows in tt)
+
+-- ---- The gap between the greatest and the least
+
+mod _ (r g b most least : ℕ) (most_small : N.◌<◌ most (2 ^ 8)) (order : N.◌<◌ least most) (it : Float) (finite : IsFinite it)
+    (low : 𝟘 ≤ val it) (high : val it ≤ nat 6) (x : ℚ) (x_low : neg 𝟙 ≤ x) (x_high : x ≤ 𝟙) where
+  abbrev pub gap : ℚ
+  gap = nat most - nat least
+
+  gap_from : (𝟙 ≤ gap) × (gap ≤ nat 255)
+  gap_from =
+      (lin (Q.nat_mono (N.◌+◌ least 1) most omega & Q.nat-add least 1) (reify atom) unfold follows in tt,
+        lin (Q.nat_mono most 255 omega & Q.//_nonneg least 1) (reify atom) unfold follows in tt)
+
+  one_value : (hue shift value high' : ℚ) → Within ℚ_algebra Off (val it) hue
+      → level (hue * 1 // 6 + shift) ≡ high' → gap * high' ≡ value
+      → IsAt gap it shift value
+  one_value hue shift value high' =
+      at gap it hue shift value high' (lin gap_from.0 (reify atom) unfold follows in tt) gap_from.1
+
+  rises : (value other : ℕ) → N.◌≤◌ other value → x * gap ≡ nat value - nat other → 𝟘 ≤ x
+  rises value other up is = elim (Q.≤_dec 𝟘 x) [
+      | inl from ↦ from
+      | inr before ↦ lin (Q.total _ _ before ✕ gap_from.0 & is & Q.nat_mono other value up) (reify atom) unfold follows in tt
+    ]
+
+  falls : (value other : ℕ) → N.◌≤◌ value other → x * gap ≡ nat value - nat other → x ≤ 𝟘
+  falls value other down is = elim (Q.≤_dec x 𝟘) [
+      | inl to ↦ to
+      | inr after ↦ lin (Q.total _ _ after ✕ gap_from.0 & is & Q.nat_mono value other down) (reify atom) unfold follows in tt
+    ]
+
+  -- From red towards green
+  pub red_up : most ≡ r → least ≡ b → N.◌≤◌ b g → x * gap ≡ nat g - nat b → Within ℚ_algebra Off (val it) x
+      → AreSixths r g b most least it
+  red_up is_most is_least up is near =
+      let from = rises g b up is in
+      let top = ap nat is_most in
+      let floor = ap nat is_least in
+      (finite, low, high,
+        one_value x _ _ 𝟙 near
+          (level_one (x * 1 // 6 + 1 // 3) _ (lin from (reify atom) unfold follows in tt) (lin from (reify atom) unfold follows in tt) (lin x_high (reify atom) unfold follows in tt))
+          (lin top (reify atom) unfold follows in tt),
+        one_value x _ _ x near
+          (level_up x _ (lin from (reify atom) unfold follows in tt) from x_high)
+          (lin (is & floor) (reify atom) unfold follows in tt),
+        one_value x _ _ 𝟘 near
+          (level_none_before (x * 1 // 6 + 2 // 3) _ (lin from (reify atom) unfold follows in tt) (lin from (reify atom) unfold follows in tt) (lin x_high (reify atom) unfold follows in tt))
+          (lin floor (reify atom) unfold follows in tt))
+
+  -- From red towards blue, almost a whole turn
+  pub red_down : most ≡ r → least ≡ g → N.◌≤◌ g b → x * gap ≡ nat g - nat b → Within ℚ_algebra Off (val it) (x + nat 6)
+      → AreSixths r g b most least it
+  red_down is_most is_least down is near =
+      let to = falls g b down is in
+      let top = ap nat is_most in
+      let floor = ap nat is_least in
+      (finite, low, high,
+        one_value (x + nat 6) _ _ 𝟙 near
+          (level_one_after (x * 1 // 6 + 1 // 3) _ (lin to (reify atom) unfold follows in tt) (lin x_low (reify atom) unfold follows in tt) (lin to (reify atom) unfold follows in tt))
+          (lin top (reify atom) unfold follows in tt),
+        one_value (x + nat 6) _ _ 𝟘 near
+          (level_none (x * 1 // 6 + 𝟙) _ (lin to (reify atom) unfold follows in tt) (lin x_low (reify atom) unfold follows in tt) (lin to (reify atom) unfold follows in tt))
+          (lin floor (reify atom) unfold follows in tt),
+        one_value (x + nat 6) _ _ (neg x) near
+          (level_down x _ (lin to (reify atom) unfold follows in tt) x_low to)
+          (lin (is & floor) (reify atom) unfold follows in tt))
+
+  mod _ (is_most : most ≡ g) (is : x * gap ≡ nat b - nat r) (near : Within ℚ_algebra Off (val it) (x + nat 2)) where
+    green : IsAt gap it 𝟘 (nat g - nat least)
+    green = one_value (x + nat 2) _ _ 𝟙 near
+        (level_one (x * 1 // 6 + 1 // 3) _ (lin x_low (reify atom) unfold follows in tt) (lin x_low (reify atom) unfold follows in tt) (lin x_high (reify atom) unfold follows in tt))
+        (lin (ap nat is_most) (reify atom) unfold follows in tt)
+
+    pub green_up : least ≡ r → N.◌≤◌ r b → AreSixths r g b most least it
+    green_up is_least up =
+        let from = rises b r up is in
+        let floor = ap nat is_least in
+        (finite, low, high,
+          one_value (x + nat 2) _ _ 𝟘 near
+            (level_none (x * 1 // 6 + 2 // 3) _ (lin from (reify atom) unfold follows in tt) (lin from (reify atom) unfold follows in tt) (lin x_high (reify atom) unfold follows in tt))
+            (lin floor (reify atom) unfold follows in tt),
+          green,
+          one_value (x + nat 2) _ _ x near
+            (level_up x _ (lin from (reify atom) unfold follows in tt) from x_high)
+            (lin (is & floor) (reify atom) unfold follows in tt))
+
+    pub green_down : least ≡ b → N.◌≤◌ b r → AreSixths r g b most least it
+    green_down is_least down =
+        let to = falls b r down is in
+        let floor = ap nat is_least in
+        (finite, low, high,
+          one_value (x + nat 2) _ _ (neg x) near
+            (level_down x _ (lin to (reify atom) unfold follows in tt) x_low to)
+            (lin (is & floor) (reify atom) unfold follows in tt),
+          green,
+          one_value (x + nat 2) _ _ 𝟘 near
+            (level_none_before (x * 1 // 6 + 𝟙) _ (lin to (reify atom) unfold follows in tt) (lin x_low (reify atom) unfold follows in tt) (lin to (reify atom) unfold follows in tt))
+            (lin floor (reify atom) unfold follows in tt))
+
+  mod _ (is_most : most ≡ b) (is : x * gap ≡ nat r - nat g) (near : Within ℚ_algebra Off (val it) (x + nat 4)) where
+    blue : IsAt gap it (neg (1 // 3)) (nat b - nat least)
+    blue = one_value (x + nat 4) _ _ 𝟙 near
+        (level_one (x * 1 // 6 + 1 // 3) _ (lin x_low (reify atom) unfold follows in tt) (lin x_low (reify atom) unfold follows in tt) (lin x_high (reify atom) unfold follows in tt))
+        (lin (ap nat is_most) (reify atom) unfold follows in tt)
+
+    pub blue_up : least ≡ g → N.◌≤◌ g r → AreSixths r g b most least it
+    blue_up is_least up =
+        let from = rises r g up is in
+        let floor = ap nat is_least in
+        (finite, low, high,
+          one_value (x + nat 4) _ _ x near
+            (level_up_after x _ (lin from (reify atom) unfold follows in tt) from x_high)
+            (lin (is & floor) (reify atom) unfold follows in tt),
+          one_value (x + nat 4) _ _ 𝟘 near
+            (level_none (x * 1 // 6 + 2 // 3) _ (lin from (reify atom) unfold follows in tt) (lin from (reify atom) unfold follows in tt) (lin x_high (reify atom) unfold follows in tt))
+            (lin floor (reify atom) unfold follows in tt),
+          blue)
+
+    pub blue_down : least ≡ r → N.◌≤◌ r g → AreSixths r g b most least it
+    blue_down is_least down =
+        let to = falls r g down is in
+        let floor = ap nat is_least in
+        (finite, low, high,
+          one_value (x + nat 4) _ _ 𝟘 near
+            (level_none (x * 1 // 6 + 𝟙) _ (lin to (reify atom) unfold follows in tt) (lin x_low (reify atom) unfold follows in tt) (lin to (reify atom) unfold follows in tt))
+            (lin floor (reify atom) unfold follows in tt),
+          one_value (x + nat 4) _ _ (neg x) near
+            (level_down x _ (lin to (reify atom) unfold follows in tt) x_low to)
+            (lin (is & floor) (reify atom) unfold follows in tt),
+          blue)
+
+-- ---- `slope + 6.0`, and the same with 2 and 4
+
+pub moved_by : (q k it : Float) (n : ℕ) (x : ℚ) → T (fits binary32 q) → T (fits binary32 k) → HasVal k (nat n)
+    → N.◌≤◌ 2 n → N.◌≤◌ n 6
+    → IsFinite q → neg 𝟙 ≤ x → x ≤ 𝟙 → Within ℚ_algebra (1600 // 8388608) (val q) x
+    → (N.◌≤◌ 5 n → val q ≤ 𝟘)
+    → canonicalize it ≡ F.add binary32 (rounded binary32 q) (rounded binary32 k)
+    → IsFinite it × (𝟘 ≤ val it) × (val it ≤ nat 6) × Within ℚ_algebra Off (val it) (x + nat n)
+moved_by q k it n x q_fits k_fits (k_finite, k_value) low high q_finite x_low x_high near below is =
+    let exact = val q + val k in
+    let least = Q.nat_mono 2 n low in
+    let most = Q.nat_mono n 6 high in
+    let from_0 : 𝟘 ≤ exact = lin (near & x_low & k_value & least & some) (reify atom) unfold follows in tt in
+    let small : N.◌≤◌ n 4 ⊎ N.◌≤◌ 5 n = omega in
+    let to_6 : exact ≤ nat 6 = elim small [
+      | inl few ↦ lin (near & x_high & k_value & Q.nat_mono n 4 few & some) (reify atom) unfold follows in tt
+      | inr many ↦ lin (below many & k_value & most) (reify atom) unfold follows in tt
+    ] in
+    let bounded : Bounded 8 exact = (lin from_0 (reify atom) unfold follows in tt, lin to_6 (reify atom) unfold follows in tt) in
+    let steps = is ∙ λ i. F.add binary32 (again q q_fits q_finite i) (again k k_fits k_finite i) in
+    let (finite, value) = plain it _ steps (add_val binary32 q k q_finite k_finite (in_range 8 exact omega bounded)) in
+    let off = off_by 8 exact omega bounded in
+    let above = fl_nonneg binary32 exact from_0 in
+    let below_6 : fl binary32 exact ≤ nat 6 =
+      subst (λ y. fl binary32 exact ≤ y) (fl-nat binary32 6 omega) (fl_mono binary32 exact (nat 6) to_6) in
+    (finite, lin (value & above) (reify atom) unfold follows in tt, lin (value & below_6) (reify atom) unfold follows in tt,
+      (lin (value & off.0 & near.0 & k_value) (reify atom) unfold follows in tt, lin (value & off.1 & near.1 & k_value) (reify atom) unfold follows in tt))
+
+abbrev pub four : Float
+four = F.of_bits binary32 1082130432
+
+pub four_val : HasVal four (nat 4)
+unfolding val
+four_val = (tt, //_same _ _ _ _ omega omega omega)
+
+-- ---- From sixths to degrees, and the whole color
+
+plus_zero : (x : ℚ) → x + 𝟘 ≡ x
+plus_zero x = lin some (reify atom) unfold follows in tt
+
+pub gray_is : (n : ℕ) (l : Float) → IsLightness n n l → IsHslOf n n n (zero, zero, l)
+gray_is n l (l_part, l_near) =
+    let is = zero_val.1 in
+    let same = multiple (min (val l) (𝟙 - val l)) is in
+    let part : IsPart zero = (zero_val.0, lin is (reify atom) unfold follows in tt, lin (is & some) (reify atom) unfold follows in tt) in
+    let each : (h : ℚ) → Within ℚ_algebra (1 // 16) (channel h (val zero) (val l)) (nat n) = λ h.
+      let turned = multiple (level h) same in
+      (lin (same & turned & l_near) (reify atom) unfold follows in tt, lin (same & turned & l_near) (reify atom) unfold follows in tt) in
+    (zero_val.0, lin is (reify atom) unfold follows in tt, lin (is & some) (reify atom) unfold follows in tt, part, l_part, each _, each _, each _)
+
+pub color_is : (r g b most least : ℕ) (sixths turn hue s l : Float) → N.◌<◌ most (2 ^ 8) → N.◌<◌ least most
+    → T (fits binary32 sixths) → T (fits binary32 turn)
+    → AreSixths r g b most least sixths → IsSaturation most least l s → IsLightness most least l
+    → canonicalize turn ≡ F.div binary32 (rounded binary32 sixths) (rounded binary32 six)
+    → canonicalize hue ≡ F.mul binary32 (rounded binary32 turn) (rounded binary32 f360)
+    → IsHslOf r g b (hue, s, l)
+unfolding fits
+color_is r g b most least sixths turn hue s l most_small order sixths_fits turn_fits (finite, low, high, red, green, blue)
+    (s_part, s_near) (l_part, l_near) turn_is hue_is =
+    let part = val sixths * 1 // 6 in
+    let part_low : 𝟘 ≤ part = lin low (reify atom) unfold follows in tt in
+    let part_high : part ≤ 𝟙 = lin high (reify atom) unfold follows in tt in
+    let bounded : Bounded 1 part = (lin part_low (reify atom) unfold follows in tt, lin part_high (reify atom) unfold follows in tt) in
+    let (turn_finite, turn_value) = over_val sixths six turn (val sixths) 6 sixths_fits tt (finite, refl) six_val omega turn_is (in_range 1 part omega bounded) in
+    let turn_near = off_by 1 part omega bounded in
+    let (turn_above, turn_below) = fl_part part part_low part_high in
+    let whole = val turn * val f360 in
+    let times = multiple (val turn) f360_val.1 in
+    let whole_low : 𝟘 ≤ whole = lin (times & turn_value & turn_above) (reify atom) unfold follows in tt in
+    let whole_high : whole ≤ nat 360 = lin (times & turn_value & turn_below) (reify atom) unfold follows in tt in
+    let wide : Bounded 512 whole = (lin whole_low (reify atom) unfold follows in tt, lin whole_high (reify atom) unfold follows in tt) in
+    let steps = hue_is ∙ λ i. F.mul binary32 (again turn turn_fits turn_finite i) (again f360 tt f360_val.0 i) in
+    let (hue_finite, hue_value) = plain hue _ steps (mul_val binary32 turn f360 turn_finite f360_val.0 (in_range 512 whole omega wide)) in
+    let hue_near = off_by 512 whole omega wide in
+    let hue_low = fl_nonneg binary32 whole whole_low in
+    let hue_high : fl binary32 whole ≤ nat 360 =
+      subst (λ y. fl binary32 whole ≤ y) (fl-nat binary32 360 omega) (fl_mono binary32 whole (nat 360) whole_high) in
+    let near : Within ℚ_algebra (nat 3 * tiny) (val hue * 1 // 360) part =
+      (lin (hue_value & hue_near.0 & times & turn_value & turn_near.0 & some) (reify atom) unfold follows in tt,
+        lin (hue_value & hue_near.1 & times & turn_value & turn_near.1 & some) (reify atom) unfold follows in tt) in
+    let (gap_low, gap_high) = gap_from r g b most least most_small order sixths finite low high 𝟘
+      (lin some (reify atom) unfold follows in tt) (lin some (reify atom) unfold follows in tt) in
+    let G = nat most - nat least in
+    let S = spread (val s) (val l) in
+    let each : (shift : ℚ) (value : ℕ) → Within ℚ_algebra (1 // 20) (G * level (part + shift)) (nat value - nat least)
+        → Within ℚ_algebra (1 // 16) (channel (val hue * 1 // 360 + shift) (val s) (val l)) (nat value) = λ shift value given.
+      let h = val hue * 1 // 360 + shift in
+      let moved = level_near h (part + shift) (nat 3 * tiny) (lin some (reify atom) unfold follows in tt)
+        (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt) in
+      let (level_low', level_high') = level_from h in
+      let one = product_up (nat 8160 * tiny) 𝟙 (nat 510 * S - G) (level h)
+        (lin s_near (reify atom) unfold follows in tt, lin s_near (reify atom) unfold follows in tt)
+        (lin level_low' (reify atom) unfold follows in tt, level_high') in
+      let two = product_up (nat 255) (nat 18 * tiny) G (level h - level (part + shift))
+        (lin gap_low (reify atom) unfold follows in tt, gap_high)
+        (lin moved (reify atom) unfold follows in tt, lin moved (reify atom) unfold follows in tt) in
+      (lin (one & two & given & s_near & l_near) (reify atom) unfold follows in tt,
+        lin (one & two & given & s_near & l_near) (reify atom) unfold follows in tt) in
+    (hue_finite, lin (hue_value & hue_low) (reify atom) unfold follows in tt, lin (hue_value & hue_high) (reify atom) unfold follows in tt,
+      s_part, l_part, each (1 // 3) r red,
+      subst (λ h. Within ℚ_algebra (1 // 16) (channel h (val s) (val l)) (nat g)) (plus_zero _) (each 𝟘 g green), each (neg (1 // 3)) b blue)
+
+pub gray : (r g b n : ℕ) (l : Float) → r ≡ n → g ≡ n → b ≡ n → IsLightness n n l → IsHslOf r g b (zero, zero, l)
+gray r g b n l r_is g_is b_is near = rw r_is (rw g_is (rw b_is (gray_is n l near)))
+
+pub either : (a b : ℕ) → N.◌≤◌ a b ⊎ N.◌≤◌ b a
+either a b = omega
+
+pub six_fits : T (fits binary32 six)
+unfolding fits
+six_fits = tt
+
+pub two_fits : T (fits binary32 two)
+unfolding fits
+two_fits = tt
+
+pub four_fits : T (fits binary32 four)
+unfolding fits
+four_fits = tt

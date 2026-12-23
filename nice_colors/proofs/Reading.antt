@@ -1,0 +1,179 @@
+-- Numbers in text: how near the results are to what the text says.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌<◌, ◌^◌
+from native.Bool use ltb
+from Rattle.core.specs.Numbers.F64.Plain use is_finite
+from Rattle.core.specs.Numbers.FloatText use float_of
+from Rattle.float_facts.specs use About, Bounded, clamped, clamped_float, whole
+from Rattle.float_facts.specs.Lemmas.Steps use added, again, in_range, multiplied, off_by, over_val, plain, tiny
+from Rattle.float_facts.specs.Lemmas.Whole use
+    byte_is, clamped_fl, clamped_from, f255, f255_val, fl_part, from_f32, one, one_val, zero
+from Rattle.nice_colors.crate.proofs.Hue use some as little
+from Rattle.nice_colors.crate.proofs.Turn use clamped_part, f360, f360_val
+from Rattle.nice_colors.specs use IsClamped, IsPart, NearHalf
+from Rattle.nice_colors.specs.Text use
+    IsAmount, IsMaybeAmount, IsMaybeByte, alpha_of, byte_of, channel_of, degrees_in, i64_max, percent_of, percent_sign, point, zero_point
+from Rattle.text_facts.specs.Lemmas.Ends use Text, now_of
+from Rattle.text_facts.specs use finite_float, if_finite, integer, natural, starts, then, without_back
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, fin, fits, inf, nan, of_int, rounded
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.Exact use //_same
+from RattleFloats.Proofs.FloatOps use InRange
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+from RattleIntegers.Integer use pos
+from RattleSep.Proofs.Ieee.Fits use of_int-fits
+from reals.Rational.Rat use nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+only_finite : (x it : Float) → if_finite x ≡ some it → IsFinite it
+only_finite (fin s m e) it is = subst (λ found. elim found [ some y ↦ IsFinite y | none ↦ ⊥ ]) is tt
+only_finite (inf _) it is = grind only is
+only_finite (nan _ _ _) it is = grind only is
+
+pub finite_is : (text : List ℕ) (it : Float) → finite_float text ≡ some it → IsFinite it
+finite_is text it is = by_text (float_of binary32 text) is
+  where
+    by_text : (read : std.Option.Option Float) → then read if_finite ≡ some it → IsFinite it
+    by_text (some x) found = only_finite x it found
+    by_text none found = grind only found
+
+clamped_val : (x : Float) → IsFinite x → clamped_float 𝟙 x ≡ clamped 𝟙 (val x)
+clamped_val (fin _ _ _) _ = refl
+clamped_val (inf _) never = absurd never
+clamped_val (nan _ _ _) never = absurd never
+
+pub fitted : (x it : Float) → IsFinite x → IsClamped 1 x it → IsAmount it (clamped 𝟙 (val x))
+fitted x it finite is =
+    let same = is.1 ∙ clamped_val x finite in
+    (clamped_part x it is,
+      (lin (same & little) (reify atom) unfold follows in tt, lin (same & little) (reify atom) unfold follows in tt))
+
+abbrev pub f100 : Float
+f100 = F.of_bits binary32 1120403456
+
+pub f100_val : HasVal f100 (nat 100)
+unfolding val
+f100_val = (tt, //_same _ _ _ _ omega omega omega)
+
+pub hundredth : (x d it : Float) → T (fits binary32 x) → IsFinite x
+    → canonicalize d ≡ F.div binary32 (rounded binary32 x) (rounded binary32 f100)
+    → IsClamped 1 d it
+    → IsAmount it (clamped 𝟙 (val x * 1 // 100))
+unfolding fits
+hundredth x d it x_fits finite d_is is =
+    let size = from_f32 x x_fits finite in
+    let range : InRange binary32 (val x * 1 // 100) =
+      (lin size (reify atom) unfold follows in tt, lin size (reify atom) unfold follows in tt) in
+    let (d_finite, value) = over_val x f100 d (val x) 100 x_fits tt (finite, refl) f100_val omega d_is range in
+    let same = is.1 ∙ clamped_val d d_finite ∙ ap (clamped 𝟙) value in
+    let near = clamped_fl (val x * 1 // 100) in
+    (clamped_part d it is,
+      (lin (same & near) (reify atom) unfold follows in tt, lin (same & near) (reify atom) unfold follows in tt))
+
+-- `value as f32 / 255.0`
+pub byte_part : (n : ℕ) (it : Float) → N.◌<◌ n (2 ^ 8)
+    → canonicalize it ≡ F.div binary32 (rounded binary32 (of_int binary32 (pos n))) (rounded binary32 f255)
+    → IsAmount it (1 // 255 * nat n)
+unfolding fits
+byte_part n it small is =
+    let exact = nat n * 1 // 255 in
+    let from_0 : 𝟘 ≤ exact = lin (Q.//_nonneg n 1) (reify atom) unfold follows in tt in
+    let to_1 : exact ≤ 𝟙 = lin (Q.nat_mono n 255 omega) (reify atom) unfold follows in tt in
+    let bounded : Bounded 1 exact = (lin from_0 (reify atom) unfold follows in tt, lin to_1 (reify atom) unfold follows in tt) in
+    let (finite, value) =
+      over_val _ f255 it (nat n) 255 (of_int-fits binary32 (pos n)) tt (byte_is n small) f255_val omega is (in_range 1 exact omega bounded) in
+    let near = off_by 1 exact omega bounded in
+    let (above, below) = fl_part exact from_0 to_1 in
+    ((finite, lin (value & above) (reify atom) unfold follows in tt, lin (value & below) (reify atom) unfold follows in tt),
+      (lin (value & near.0) (reify atom) unfold follows in tt, lin (value & near.1) (reify atom) unfold follows in tt))
+
+-- A percentage of 255.
+pub percent_byte : (it : ℕ) (part : Float) (exact : ℚ) → NearHalf 2048 it (nat 255 * val part) → IsAmount part exact
+    → NearHalf 1024 it (nat 255 * exact)
+percent_byte it part exact near (_, amount) =
+    (lin (near & amount) (reify atom) unfold follows in tt, lin (near & amount) (reify atom) unfold follows in tt)
+
+pub just_so : (n : ℕ) → NearHalf 1024 n (nat n)
+just_so n =
+    (lin (Q.//_nonneg 1 1) (reify atom) unfold follows in tt, lin (Q.//_nonneg 1 1) (reify atom) unfold follows in tt)
+
+-- ---- What a text says, once the parts of it are known
+
+pub percent_says : (text number : List ℕ) (x : Float) → without_back percent_sign text ≡ some number → finite_float number ≡ some x
+    → percent_of text ≡ some (clamped 𝟙 (val x * 1 // 100))
+percent_says text number x back read = rw back (rw read refl)
+
+pub number_says : (text : List ℕ) (x : Float) → without_back percent_sign text ≡ none
+    → starts zero_point text || starts point text ≡ true → finite_float text ≡ some x
+    → percent_of text ≡ some (clamped 𝟙 (val x))
+number_says text x back begins read = rw back (rw begins (rw read refl))
+
+pub degrees_say : (text : List ℕ) (x : Float) → finite_float text ≡ some x → degrees_in text ≡ some (val x)
+degrees_say text x read = rw read refl
+
+-- ---- Whole pieces
+
+abbrev pub has_text : Option Text → Bool
+has_text (some _) = true
+has_text none = false
+
+mod _ (text : List ℕ) (found : Option Text) (back : without_back percent_sign text ≡ now_of found) where
+  pub channel_percent : (it : ℕ) (part : Float) → has_text found ≡ true → IsMaybeAmount (some part) (percent_of text)
+      → NearHalf 2048 it (nat 255 * val part) → IsMaybeByte (some it) (channel_of text)
+  channel_percent it part some_text amount near = subst (IsMaybeByte (some it)) (sym (says found back some_text)) (by (percent_of text) amount)
+    where
+      says : (found' : Option Text) → without_back percent_sign text ≡ now_of found' → has_text found' ≡ true
+          → channel_of text ≡ then (percent_of text) λ exact. some (nat 255 * exact)
+      says (some _) back' _ = rw back' refl
+      says none _ never = grind only never
+
+      by : (exact : Option ℚ) → IsMaybeAmount (some part) exact → IsMaybeByte (some it) (then exact λ q. some (nat 255 * q))
+      by (some exact) amount' = percent_byte it part exact near amount'
+      by none never = absurd never
+
+  pub channel_number : has_text found ≡ false → channel_of text ≡ then (integer i64_max text) λ n. some (nat (byte_of n))
+  channel_number no_text = says found back no_text
+    where
+      says : (found' : Option Text) → without_back percent_sign text ≡ now_of found' → has_text found' ≡ false
+          → channel_of text ≡ then (integer i64_max text) λ n. some (nat (byte_of n))
+      says none back' _ = rw back' refl
+      says (some _) _ never = grind only never
+
+  pub alpha_percent : has_text found ≡ true → alpha_of text ≡ percent_of text
+  alpha_percent some_text = says found back some_text
+    where
+      says : (found' : Option Text) → without_back percent_sign text ≡ now_of found' → has_text found' ≡ true → alpha_of text ≡ percent_of text
+      says (some _) back' _ = rw back' refl
+      says none _ never = grind only never
+
+  pub alpha_number : has_text found ≡ false → alpha_of text ≡ elim (then (natural 255 text) λ n. cond (ltb 1 n) (some n) none) [
+      | some n ↦ some (1 // 255 * nat n)
+      | none ↦ then (finite_float text) λ x. some (clamped 𝟙 (val x))
+    ]
+  alpha_number no_text = says found back no_text
+    where
+      says : (found' : Option Text) → without_back percent_sign text ≡ now_of found' → has_text found' ≡ false → alpha_of text ≡ elim (then (natural 255 text) λ n. cond (ltb 1 n) (some n) none) [
+          | some n ↦ some (1 // 255 * nat n)
+          | none ↦ then (finite_float text) λ x. some (clamped 𝟙 (val x))
+        ]
+      says none back' _ = rw back' refl
+      says (some _) _ never = grind only never
+
+pub byte_says : (text : List ℕ) (n : ℕ) → natural 255 text ≡ some n → 1 < n
+    → then (natural 255 text) (λ k. cond (ltb 1 k) (some k) none) ≡ some n
+byte_says text n read above = rw read (grind only above)
+
+pub one_amount : IsAmount one 𝟙
+one_amount =
+    let is = one_val.1 in
+    ((one_val.0, lin (is & Q.//_nonneg 1 1) (reify atom) unfold follows in tt, lin is (reify atom) unfold follows in tt),
+      (lin (is & little) (reify atom) unfold follows in tt, lin (is & little) (reify atom) unfold follows in tt))

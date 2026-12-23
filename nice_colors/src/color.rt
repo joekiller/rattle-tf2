@@ -1,9 +1,12 @@
+//! A color's red, green and blue, and what they are converted to and from. `specs/Lib.antt` says what each conversion gives.
+
+#![dialect(Rust)]
+
 use crate::{parse, html};
 use crate::helpers::{self, conversions};
 use crate::HSLColor;
 use std::fmt;
-use std::hash::Hash;
-use std::fmt::Write;
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 
 pub type Value = u8;
 pub type Alpha = f32;
@@ -35,7 +38,10 @@ impl Color {
     /// 
     /// assert_eq!(color, Color { red: 0, green: 0, blue: 0 });
     /// ```
-    pub fn new() -> Self {
+    #[total]
+    pub fn new() -> Self
+        ensures { result ≡ specs.black }
+    {
         Self {
             red: 0,
             green: 0,
@@ -53,17 +59,26 @@ impl Color {
     /// 
     /// assert_eq!(color, Color { red: 100, green: 0, blue: 0 });
     /// ```
-    pub fn red(self, red: Value) -> Self {
+    #[total]
+    pub fn red(self, red: Value) -> Self
+        ensures { result ≡ record self { red = red } }
+    {
         Self { red, ..self }
     }
     
     /// Sets the green value of this color.
-    pub fn green(self, green: Value) -> Self {
+    #[total]
+    pub fn green(self, green: Value) -> Self
+        ensures { result ≡ record self { green = green } }
+    {
         Self { green, ..self }
     }
     
     /// Sets the blue value of this color.
-    pub fn blue(self, blue: Value) -> Self {
+    #[total]
+    pub fn blue(self, blue: Value) -> Self
+        ensures { result ≡ record self { blue = blue } }
+    {
         Self { blue, ..self }
     }
     
@@ -81,6 +96,8 @@ impl Color {
     pub fn map_each<F>(&self, f: F) -> Self
     where
         F: Fn(Value) -> Value,
+        requires { (value : ℕ) → F-Fn.pre f value }
+        ensures { F-Fn.post f self.now.red result.red × F-Fn.post f self.now.green result.green × F-Fn.post f self.now.blue result.blue }
     {
         let mut mapped = Color::default();
         
@@ -105,6 +122,8 @@ impl Color {
     pub fn map_each_with<F>(&self, other: Self, f: F) -> Self
     where
         F: Fn(Value, Value) -> Value,
+        requires { (one other : ℕ) → F-Fn.pre f (one, other) }
+        ensures { F-Fn.post f (self.now.red, other.red) result.red × F-Fn.post f (self.now.green, other.green) result.green × F-Fn.post f (self.now.blue, other.blue) result.blue }
     {
         let mut mapped = Color::default();
         
@@ -125,28 +144,40 @@ impl Color {
     /// 
     /// assert_eq!(lightened, Color { red: 255, green: 128, blue: 128 });
     /// ```
-    pub fn lighten(&self, amount: f32) -> Self {
+    #[total]
+    pub fn lighten(&self, amount: f32) -> Self
+        ensures { specs.IsLightened self.now amount result }
+    {
         let hsl: HSLColor = self.into();
         
         hsl.lightness(hsl.lightness + (amount * hsl.lightness)).into()
     }
     
     /// Saturates this color by a given amount.
-    pub fn saturate(&self, amount: f32) -> Self {
+    #[total]
+    pub fn saturate(&self, amount: f32) -> Self
+        ensures { specs.IsSaturated self.now amount result }
+    {
         let hsl: HSLColor = self.into();
         
         hsl.saturation(hsl.saturation + (amount * hsl.saturation)).into()
     }
     
     /// Desaturates this color by a given amount.
-    pub fn desaturate(&self, amount: f32) -> Self {
+    #[total]
+    pub fn desaturate(&self, amount: f32) -> Self
+        ensures { specs.IsDesaturated self.now amount result }
+    {
         let hsl: HSLColor = self.into();
         
         hsl.saturation(hsl.saturation - (amount * hsl.saturation)).into()
     }
     
     /// Rotates the hue of this color by a given amount.
-    pub fn rotate_hue(&self, amount: f32) -> Self {
+    #[total]
+    pub fn rotate_hue(&self, amount: f32) -> Self
+        ensures { specs.IsTurned self.now amount result }
+    {
         HSLColor::from(self).rotate_hue(amount).into()
     }
     
@@ -161,10 +192,17 @@ impl Color {
     /// 
     /// assert_eq!(darkened, Color { red: 128, green: 0, blue: 0 });
     /// ```
-    pub fn darken(&self, mut amount: f32) -> Self {
-        amount = amount.max(0.0).min(1.0);
+    #[total]
+    pub fn darken(&self, amount: f32) -> Self
+        ensures { specs.EachNearHalf 1024 result (specs.darkened self.now amount) }
+    {
+        let left = 1.0 - amount.max(0.0).min(1.0);
         
-        self.map_each(|c| (c as f32 * (1.0 - amount)).round() as Value)
+        Self {
+            red: helpers::part_of(self.red, left),
+            green: helpers::part_of(self.green, left),
+            blue: helpers::part_of(self.blue, left),
+        }
     }
     
     /// Blends two colors.
@@ -180,21 +218,17 @@ impl Color {
     /// 
     /// assert_eq!(blended, Color { red: 128, green: 0, blue: 128 });
     /// ```
-    pub fn blend(&self, other: Color, amount: f32) -> Self {
-        if amount >= 1.0 {
-            return other;
-        }
+    #[total]
+    pub fn blend(&self, other: Color, amount: f32) -> Self
+        ensures { specs.EachNearHalf 1024 result (specs.blended self.now other amount) }
+    {
+        let amount = amount.max(0.0).min(1.0);
         
-        if amount <= 0.0 {
-            return *self;
+        Self {
+            red: helpers::mix(self.red, other.red, amount),
+            green: helpers::mix(self.green, other.green, amount),
+            blue: helpers::mix(self.blue, other.blue, amount),
         }
-        
-        self.map_each_with(other, |a, b| {
-            let a = a as f32 * (1.0 - amount);
-            let b = b as f32 * amount;
-            
-            (a + b).round() as Value
-        })
     }
     
     /// Converts this color into a decimal color value.
@@ -207,7 +241,10 @@ impl Color {
     ///     
     /// assert_eq!(color.to_decimal(), 6579300);
     /// ```
-    pub fn to_decimal(&self) -> DecimalValue {
+    #[total]
+    pub fn to_decimal(&self) -> DecimalValue
+        ensures { result ≡ specs.number_of self.now }
+    {
         // Red is the high byte, as in 0xRRGGBB and as `from_decimal` reads it.
         DecimalValue::from_be_bytes([0, self.red, self.green, self.blue])
     }
@@ -220,13 +257,17 @@ impl Color {
     /// 
     /// assert_eq!(Color { red: 255, green: 0, blue: 0 }.to_hex_string(), "#FF0000");
     /// ```
-    pub fn to_hex_string(&self) -> String {
-        self
-            .into_iter()
-            .fold(String::from('#'),|mut output, b| {
-                let _ = write!(output, "{b:02X}");
-                output
-            })
+    #[total]
+    pub fn to_hex_string(&self) -> String
+        ensures { result ≡ specs.hex_text self.now }
+    {
+        let mut output = String::with_capacity(7);
+        
+        output.push('#');
+        helpers::push_hex(&mut output, self.red);
+        helpers::push_hex(&mut output, self.green);
+        helpers::push_hex(&mut output, self.blue);
+        output
     }
     
     /// Converts this color into an rgb color string.
@@ -237,7 +278,10 @@ impl Color {
     /// 
     /// assert_eq!(Color { red: 255, green: 0, blue: 0 }.to_rgb_string(), "rgb(255 0 0)");
     /// ```
-    pub fn to_rgb_string(&self) -> String {
+    #[total]
+    pub fn to_rgb_string(&self) -> String
+        ensures { result ≡ specs.rgb_text self.now }
+    {
         format!("rgb({} {} {})", self.red, self.green, self.blue)
     }
     
@@ -249,8 +293,11 @@ impl Color {
     /// 
     /// assert_eq!(Color { red: 255, green: 0, blue: 0 }.to_rgba_string(0.5), "rgba(255 0 0 0.5)");
     /// ```
-    pub fn to_rgba_string(&self, mut alpha: Alpha) -> String {
-        alpha = alpha.max(0.0).min(1.0);
+    #[total]
+    pub fn to_rgba_string(&self, mut alpha: Alpha) -> String
+        ensures { specs.IsRgbaText self.now alpha result }
+    {
+        alpha = helpers::fit_percent(alpha);
         
         format!("rgba({} {} {} {})", self.red, self.green, self.blue, alpha)
     }
@@ -263,9 +310,12 @@ impl Color {
     /// 
     /// assert_eq!(Color { red: 255, green: 0, blue: 0 }.to_hsl_string(), "hsl(0 100% 50%)");
     /// ```
-    pub fn to_hsl_string(&self) -> String {
+    #[total]
+    pub fn to_hsl_string(&self) -> String
+        ensures { specs.IsHslText self.now result }
+    {
         let hsl: HSLColor = self.into();
-        let hue = hsl.hue.round() as i32;
+        let hue = helpers::whole_degrees(hsl.hue);
         let saturation = helpers::float_to_percent(hsl.saturation);
         let lightness = helpers::float_to_percent(hsl.lightness);
         
@@ -283,11 +333,14 @@ impl Color {
     ///     "hsla(0 100% 50% 0.5)",
     /// );
     /// ```
-    pub fn to_hsla_string(&self, mut alpha: Alpha) -> String {
-        alpha = alpha.max(0.0).min(1.0);
+    #[total]
+    pub fn to_hsla_string(&self, mut alpha: Alpha) -> String
+        ensures { specs.IsHslaText self.now alpha result }
+    {
+        alpha = helpers::fit_percent(alpha);
         
         let hsl: HSLColor = self.into();
-        let hue = hsl.hue.round() as i32;
+        let hue = helpers::whole_degrees(hsl.hue);
         let saturation = helpers::float_to_percent(hsl.saturation);
         let lightness = helpers::float_to_percent(hsl.lightness);
         
@@ -304,7 +357,10 @@ impl Color {
     /// 
     /// assert_eq!(color, Color { red: 100, green: 100, blue: 100 });
     /// ```
-    pub fn from_decimal(decimal: DecimalValue) -> Self {
+    #[total]
+    pub fn from_decimal(decimal: DecimalValue) -> Self
+        ensures { result ≡ specs.of_number decimal }
+    {
         let bytes = decimal.to_be_bytes();
         
         Self {
@@ -328,8 +384,11 @@ impl Color {
     /// assert_eq!(Color::from_hex_str("#FF0000").unwrap(), Color { red: 255, green: 0, blue: 0 });
     /// assert_eq!(Color::from_hex_str("F00").unwrap(), Color { red: 255, green: 0, blue: 0 });
     /// ```
-    pub fn from_hex_str(hex: &str) -> Option<Self> {
-        parse::hex(hex, false).map(|colors| colors.into())
+    #[total]
+    pub fn from_hex_str(hex: &str) -> Option<Self>
+        ensures { result ≡ specs.maybe_color (specs.read_hex false hex.now) }
+    {
+        parse::hex(hex, false)
     }
     
     /// Attempts to parse an rgb or rgba color string into a color. Ignores the alpha value if 
@@ -343,28 +402,43 @@ impl Color {
     /// 
     /// assert_eq!(color, Color { red: 100, green: 100, blue: 100 });
     /// ````
-    pub fn from_rgb_str(rgb: &str) -> Option<Self> {
-        parse::rgba(rgb).map(|(colors, _alpha)| colors.into())
+    #[total]
+    pub fn from_rgb_str(rgb: &str) -> Option<Self>
+        ensures { specs.ColorOf (specs.ReadsRgb rgb.now) result }
+    {
+        Some(parse::rgba(rgb)?.0)
     }
     
     /// Attempts to parse an rgb or rgba color string into a color. Alpha defaults to `1.0` if not 
     /// present.
-    pub fn from_rgba_str(rgb: &str) -> Option<ColorWithAlpha> {
-        parse::rgba(rgb).map(|(colors, alpha)| (colors.into(), alpha))
+    #[total]
+    pub fn from_rgba_str(rgb: &str) -> Option<ColorWithAlpha>
+        ensures { specs.ReadsRgb rgb.now result }
+    {
+        parse::rgba(rgb)
     }
     
     /// Attempts to parse an hsl color string into a color.
-    pub fn from_hsl_str(hsl: &str) -> Option<Self> {
-        parse::hsl(hsl).map(|(colors, _alpha)| colors.into())
+    #[total]
+    pub fn from_hsl_str(hsl: &str) -> Option<Self>
+        ensures { specs.ColorOf (specs.ReadsHsl hsl.now) result }
+    {
+        Some(parse::hsl(hsl)?.0)
     }
     
     /// Attempts to parse an hsl color string into a color with alpha.
-    pub fn from_hsla_str(hsl: &str) -> Option<ColorWithAlpha> {
-        parse::hsl(hsl).map(|(colors, alpha)| (colors.into(), alpha))
+    #[total]
+    pub fn from_hsla_str(hsl: &str) -> Option<ColorWithAlpha>
+        ensures { specs.ReadsHsl hsl.now result }
+    {
+        parse::hsl(hsl)
     }
     
     /// Converts this color into an array.
-    pub fn to_array(&self) -> [Value; SLICE_LENGTH] {
+    #[total]
+    pub fn to_array(&self) -> [Value; SLICE_LENGTH]
+        ensures { result ≡ specs.values_of self.now }
+    {
         [
             self.red,
             self.green,
@@ -373,7 +447,10 @@ impl Color {
     }
     
     /// Converts a slice into a color.
-    fn from_slice(slice: [Value; SLICE_LENGTH]) -> Self {
+    #[total]
+    fn from_slice(slice: [Value; SLICE_LENGTH]) -> Self
+        ensures { slice ≡ specs.values_of result }
+    {
         Self {
             red: slice[0],
             green: slice[1],
@@ -392,30 +469,45 @@ impl IntoIterator for Color {
 }
 
 impl From<[Value; SLICE_LENGTH]> for Color {
+    ghost from_gives = { λ values it. values ≡ specs.values_of it };
+    
+    #[total]
     fn from(value: [Value; SLICE_LENGTH]) -> Self {
         Self::from_slice(value)
     }
 }
 
 impl From<&[Value; SLICE_LENGTH]> for Color {
+    ghost from_gives = { λ values it. values.now ≡ specs.values_of it };
+    
+    #[total]
     fn from(value: &[Value; SLICE_LENGTH]) -> Self {
         Self::from(*value)
     }
 }
 
 impl Into<[Value; SLICE_LENGTH]> for Color {
+    ghost into_gives = { λ it values. values ≡ specs.values_of it };
+    
+    #[total]
     fn into(self) -> [Value; SLICE_LENGTH] {
         self.to_array()
     }
 }
 
 impl Into<[Value; SLICE_LENGTH]> for &Color {
+    ghost into_gives = { λ it values. values ≡ specs.values_of it.now };
+    
+    #[total]
     fn into(self) -> [Value; SLICE_LENGTH] {
         self.to_array()
     }
 }
 
 impl From<(Value, Value, Value)> for Color {
+    ghost from_gives = { λ values it. values ≡ (it.red, it.green, it.blue) };
+    
+    #[total]
     fn from(value: (Value, Value, Value)) -> Self {
         Self {
             red: value.0,
@@ -426,6 +518,9 @@ impl From<(Value, Value, Value)> for Color {
 }
 
 impl From<&(Value, Value, Value)> for Color {
+    ghost from_gives = { λ values it. values.now ≡ (it.red, it.green, it.blue) };
+    
+    #[total]
     fn from(value: &(Value, Value, Value)) -> Self {
         Self {
             red: value.0,
@@ -436,6 +531,9 @@ impl From<&(Value, Value, Value)> for Color {
 }
 
 impl From<HSLColor> for Color {
+    ghost from_gives = { λ hsl it. specs.EachNearHalf 64 it (specs.rgb_of_hsl (specs.degrees_of hsl.hue) (specs.amount_of hsl.saturation) (specs.amount_of hsl.lightness)) };
+    
+    #[total]
     fn from(value: HSLColor) -> Self {
         let (
             red,
@@ -456,54 +554,81 @@ impl From<HSLColor> for Color {
 }
 
 impl From<Color> for (Value, Value, Value) {
+    ghost from_gives = { λ it values. values ≡ (it.red, it.green, it.blue) };
+    
+    #[total]
     fn from(value: Color) -> Self {
         (value.red, value.green, value.blue)
     }
 }
 
 impl From<&Color> for (Value, Value, Value) {
+    ghost from_gives = { λ it values. values ≡ (it.now.red, it.now.green, it.now.blue) };
+    
+    #[total]
     fn from(value: &Color) -> Self {
         (value.red, value.green, value.blue)
     }
 }
 
 impl From<DecimalValue> for Color {
+    ghost from_gives = { λ number it. it ≡ specs.of_number number };
+    
+    #[total]
     fn from(value: DecimalValue) -> Self {
         Self::from_decimal(value)
     }
 }
 
 impl From<&DecimalValue> for Color {
+    ghost from_gives = { λ number it. it ≡ specs.of_number number.now };
+    
+    #[total]
     fn from(value: &DecimalValue) -> Self {
         Self::from_decimal(*value)
     }
 }
 
 impl From<i32> for Color {
+    ghost from_gives = { λ number it. it ≡ specs.of_number (specs.unsigned 32 number) };
+    
+    #[total]
     fn from(value: i32) -> Self {
         Self::from_decimal(value as DecimalValue)
     }
 }
 
 impl From<&i32> for Color {
+    ghost from_gives = { λ number it. it ≡ specs.of_number (specs.unsigned 32 number.now) };
+    
+    #[total]
     fn from(value: &i32) -> Self {
         Self::from(*value)
     }
 }
 
 impl From<Color> for DecimalValue {
+    ghost from_gives = { λ it number. number ≡ specs.number_of it };
+    
+    #[total]
     fn from(value: Color) -> Self {
         value.to_decimal()
     }
 }
 
 impl From<Color> for i32 {
+    ghost from_gives = { λ it number. number ≡ specs.integer (specs.number_of it) };
+    
+    #[total]
     fn from(value: Color) -> Self {
         value.to_decimal() as i32
     }
 }
 
 impl fmt::Display for Color {
+    ghost shows = { λ it. Some (specs.exactly (specs.hex_text it)) };
+    
+    #[total]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.to_hex_string())
     }
@@ -512,8 +637,11 @@ impl fmt::Display for Color {
 impl std::str::FromStr for Color {
     type Err = &'static str;
     
+    ghost from_str_gives = { specs.ReadsColor };
+    
+    #[total]
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if let Some(color) = parse::hex(s, true).map(|colors| colors.into()) {
+        if let Some(color) = parse::hex(s, true) {
             return Ok(color);
         }
         
@@ -680,6 +808,19 @@ mod tests {
         assert_eq!(alpha, 0.2);
     }
     
+    // One in 1313 colors. `lemmas/RoundTrip.antt` proves this for all of them.
+    #[test]
+    fn hsl_gives_the_same_color_back() {
+        let mut decimal = 0;
+        
+        while decimal < 0x1000000 {
+            let color = Color::from_decimal(decimal);
+            
+            assert_eq!(Color::from(HSLColor::from(color)), color);
+            decimal += 13 * 101;
+        }
+    }
+    
     // The tests below are new in the port. Each fails on nice-colors 0.1.0.
     
     // The original's tests use only greys, which read the same in either order.
@@ -725,5 +866,35 @@ mod tests {
         assert_eq!(Color::from_hsl_str("hsl(-120 100% 50%)"), Some(blue));
         assert_eq!(Color::from_hsl_str("hsl(240.0 100% 50%)"), Some(blue));
         assert_eq!(Color::from_hsl_str("hsl(inf 100% 50%)"), None);
+    }
+    
+    // Rust's parser for floats also takes "nan" and "inf".
+    #[test]
+    fn regression_a_percentage_is_a_number() {
+        assert_eq!(Color::from_rgb_str("rgb(nan% 0 0)"), None);
+        assert_eq!(Color::from_rgb_str("rgb(0 inf% 0)"), None);
+        assert_eq!(Color::from_hsl_str("hsl(0 nan% 50%)"), None);
+    }
+    
+    #[test]
+    fn regression_one_sign_at_most() {
+        assert_eq!(Color::from_rgb_str("rgb(-5 +5 0)"), Some(Color { red: 0, green: 5, blue: 0 }));
+        assert_eq!(Color::from_rgb_str("rgb(-+5 0 0)"), None);
+    }
+    
+    #[test]
+    fn regression_blending_by_nan_changes_nothing() {
+        let a = Color { red: 10, green: 20, blue: 30 };
+        
+        assert_eq!(a.blend(Color { red: 200, green: 100, blue: 0 }, f32::NAN), a);
+        assert_eq!(a.darken(f32::NAN), a);
+    }
+    
+    #[test]
+    fn regression_alpha_is_from_0_to_1() {
+        let black = Color { red: 0, green: 0, blue: 0 };
+        
+        assert_eq!(Color::from_rgba_str("rgba(0 0 0 1.5)"), Some((black, 1.0)));
+        assert_eq!(Color::from_rgba_str("rgba(0 0 0 -0.5)"), Some((black, 0.0)));
     }
 }

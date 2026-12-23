@@ -1,0 +1,80 @@
+-- Numbers as they are written: whole degrees, and percentages with three decimal places.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, ℕ, ◌^◌
+from Rattle.float_facts.specs use Bounded, whole
+from Rattle.float_facts.specs.Lemmas.Steps use multiplied, over, plain, tiny
+from Rattle.float_facts.specs.Lemmas.Whole use Whole, kept_by_cast, nearest_whole
+from Rattle.nice_colors.crate.proofs.Hue use some
+from Rattle.nice_colors.crate.proofs.Reading use f100, f100_val
+from Rattle.nice_colors.specs use AreWholeDegrees, IsPercentage
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, fits, rounded, ties_away, to_signed, to_whole
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.Exact use //_same
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, signed, val
+from RattleIntegers.Integer use ℤ
+from reals.Rational.Rat use abs, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use Bool, false, true
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+size_of : (x : ℚ) (most : ℕ) → 𝟘 ≤ x → x ≤ nat most → abs x ≤ nat most
+size_of x most low high = Ord.abs-≤ ℚ_algebra _ _ high (lin (low & high) (reify atom) unfold follows in tt)
+
+pub degrees_are : (hue r : Float) (it : ℤ) → canonicalize r ≡ to_whole ties_away binary32 hue → it ≡ to_signed 31 r
+    → AreWholeDegrees hue it
+degrees_are hue r it is cast finite low high =
+    let near = nearest_whole hue 360 finite (size_of (val hue) 360 low high) omega in
+    let kept = kept_by_cast 31 r near.sign near.size (omega only near.few) (plain r _ is near.is) in
+    subst (λ q. Within ℚ_algebra (1 // 2) q (val hue)) (sym (ap whole cast ∙ kept)) near.near
+
+-- A number that is nearly 0 or above it rounds to a number without a sign.
+unsigned : (s : Bool) (n : ℕ) (x : ℚ) → neg (1 // 4) ≤ x → Within ℚ_algebra (1 // 2) (signed s (nat n)) x → signed s (nat n) ≡ nat n
+unsigned false _ _ _ _ = refl
+unsigned true N.zero _ _ _ = lin some (reify atom) unfold follows in tt
+unsigned true (suc n) x low near = absurd (lin (low & near & Q.nat_mono 1 (suc n) omega) (reify atom) unfold follows in tt)
+
+abbrev pub thousand : Float
+thousand = F.of_bits binary32 1148846080
+
+thousand_val : HasVal thousand (nat 1000)
+unfolding val
+thousand_val = (tt, //_same _ _ _ _ omega omega omega)
+
+-- `(value * 100.0 * 1000.0).round() / 1000.0`
+pub percentage_is : (x p m r it : Float) → T (fits binary32 x) → T (fits binary32 p) → T (fits binary32 r)
+    → canonicalize p ≡ F.mul binary32 (rounded binary32 x) (rounded binary32 f100)
+    → canonicalize m ≡ F.mul binary32 (rounded binary32 p) (rounded binary32 thousand)
+    → canonicalize r ≡ to_whole ties_away binary32 m
+    → canonicalize it ≡ F.div binary32 (rounded binary32 r) (rounded binary32 thousand)
+    → IsPercentage x it
+unfolding fits
+percentage_is x p m r it x_fits p_fits r_fits p_is m_is r_is it_is (finite, low, high) =
+    let hundreds = multiple (val x) f100_val.1 in
+    let (p_finite, p_near) = multiplied x f100 p (nat 100 * val x) 𝟘 128 x_fits tt finite f100_val.0 p_is omega
+      (lin (hundreds & low) (reify atom) unfold follows in tt, lin (hundreds & high) (reify atom) unfold follows in tt)
+      (lin hundreds (reify atom) unfold follows in tt, lin hundreds (reify atom) unfold follows in tt) in
+    let thousands = multiple (val p) thousand_val.1 in
+    let exact = nat 100000 * val x in
+    let (m_finite, m_near) = multiplied p thousand m exact (nat 128000 * tiny) 131072 p_fits tt p_finite thousand_val.0 m_is omega
+      (lin (thousands & p_near & low) (reify atom) unfold follows in tt, lin (thousands & p_near & high) (reify atom) unfold follows in tt)
+      (lin (thousands & p_near) (reify atom) unfold follows in tt, lin (thousands & p_near) (reify atom) unfold follows in tt) in
+    let size : abs (val m) ≤ nat 131072 = Ord.abs-≤ ℚ_algebra _ _ (lin (m_near & high) (reify atom) unfold follows in tt)
+      (lin (m_near & low) (reify atom) unfold follows in tt) in
+    let near = nearest_whole m 131072 m_finite size omega in
+    let (r_finite, r_value) = plain r _ r_is near.is in
+    let n = near.size in
+    let same = r_value ∙ unsigned near.sign n (val m) (lin (m_near & low) (reify atom) unfold follows in tt) near.near in
+    let n_near : Within ℚ_algebra (1 // 2) (nat n) (val m) =
+      subst (λ q. Within ℚ_algebra (1 // 2) q (val m)) (unsigned near.sign n (val m) (lin (m_near & low) (reify atom) unfold follows in tt) near.near) near.near in
+    let none = Q.//_nonneg n 1 in
+    let (it_finite, it_near) = over r thousand it (nat n) 1000 r_fits tt (r_finite, same) thousand_val omega it_is (1 // 1000 * nat n) 𝟘 128 omega
+      (lin none (reify atom) unfold follows in tt, lin (n_near & m_near & high) (reify atom) unfold follows in tt)
+      (lin none (reify atom) unfold follows in tt, lin none (reify atom) unfold follows in tt) in
+    (n, (lin it_near (reify atom) unfold follows in tt, lin it_near (reify atom) unfold follows in tt),
+      (lin (n_near & m_near) (reify atom) unfold follows in tt, lin (n_near & m_near) (reify atom) unfold follows in tt))

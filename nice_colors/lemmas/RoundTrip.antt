@@ -1,0 +1,87 @@
+-- What is written can be read again, and a color comes back from hue, saturation and lightness as it was.
+
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+use Prim.Native.Nat as N
+from Rattle.nice_colors.specs use Color, IsHslOf, hex_text, maybe_color, number_of, of_number, read_digit, read_hex, read_pair
+from Rattle.nice_colors.specs.Hex use hex_digit
+from Rattle.nice_colors.specs.Hsl use rgb_of_hsl, rgb_of_turn
+from Rattle.nice_colors.specs.Names use Named, color_named, names
+from Rattle.nice_colors.specs.Shades use EachNearHalf, Near, NearHalf
+from RattleFloats.Ieee use Float
+from RattleFloats.Ordered use Within
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌
+from RattleFloats.Value use val
+from native.Bool use eqb, leb, ltb
+from reals.Rational.Rat use nat, ℚ, ◌*◌ as ◌*ℚ◌, ◌+◌ as ◌+ℚ◌, ◌//◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Bool use Bool, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub IsColor : Color → Type 0
+IsColor it = (it.red < 256) × (it.green < 256) × (it.blue < 256)
+
+-- ---- Hexadecimal
+
+digit_back : (n : ℕ) → n < 16 → read_digit (hex_digit n) ≡ some n
+digit_back n small = grind (small)
+
+pair_back : (n : ℕ) → n < 256 → read_pair (hex_digit (n / 16)) (hex_digit (n % 16)) ≡ some n
+pair_back n small =
+    let high = digit_back (n / 16) omega in
+    let low = digit_back (n % 16) omega in
+    let whole : n / 16 * 16 + n % 16 ≡ n = omega in
+    grind (high, low, whole)
+
+pub hex_back : (it : Color) → IsColor it → maybe_color (read_hex true (hex_text it)) ≡ some it
+hex_back it (red, green, blue) =
+    grind (pair_back it.red red, pair_back it.green green, pair_back it.blue blue)
+
+-- ---- 0xRRGGBB
+
+pub number_back : (it : Color) → IsColor it → of_number (number_of it) ≡ it
+number_back it (red, green, blue) =
+    let one : number_of it / 65536 % 256 ≡ it.red = omega in
+    let two : number_of it / 256 % 256 ≡ it.green = omega in
+    let three : number_of it % 256 ≡ it.blue = omega in
+    grind only (one, two, three)
+
+-- ---- Hue, saturation and lightness
+
+-- Two whole numbers that are both near one fraction are the same.
+same_value : (a b : ℕ) (exact : ℚ) → NearHalf 64 a exact → Within ℚ_algebra (1 // 16) exact (nat b) → a ≡ b
+same_value a b exact near close =
+    let below : (m n : ℕ) → nat m ≤ nat n +ℚ 3 // 4 → N.◌≤◌ m n = λ m n less.
+      let not_above : ¬ (N.◌<◌ n m) = λ above.
+        lin (less & Q.nat_mono (n + 1) m omega & Q.nat-add n 1) (reify atom) unfold follows in tt in
+      omega only not_above in
+    let one = below a b (lin (near & close) (reify atom) unfold follows in tt) in
+    let two = below b a (lin (near & close) (reify atom) unfold follows in tt) in
+    omega only (one, two)
+
+-- `HSLColor` from a color, and a color from that.
+pub hsl_back : (it back : Color) (hue saturation lightness : Float)
+    → IsHslOf it.red it.green it.blue (hue, saturation, lightness)
+    → EachNearHalf 64 back (rgb_of_hsl (val hue) (val saturation) (val lightness))
+    → back ≡ it
+hsl_back it back hue saturation lightness (_, _, _, _, _, red, green, blue) (near_red, near_green, near_blue) =
+    let one = same_value back.red it.red _ near_red red in
+    let two = same_value back.green it.green _ near_green green in
+    let three = same_value back.blue it.blue _ near_blue blue in
+    grind only (one, two, three)
+
+-- ---- Names
+
+abbrev pub is_same : Color → Option Color → Bool
+is_same color none = false
+is_same color (some found) = eqb (number_of found) (number_of color)
+
+abbrev pub each_read : List Named → Bool
+each_read [] = true
+each_read ((name, color) ∷ rest) = is_same color (color_named name) && each_read rest
+
+-- Each of the 148 names stands for the color beside it, so no name is there twice with two colors.
+pub names_back : each_read names ≡ true
+names_back = refl

@@ -1,0 +1,334 @@
+-- From red, green and blue to hue, saturation and lightness: each step's error, added up.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌^◌
+from Rattle.float_facts.specs use About, Bounded
+from Rattle.float_facts.specs.Lemmas.Steps use added, again, divided, in_range, multiplied, off_by, over, over_val, plain, subtracted, tiny
+from Rattle.float_facts.specs.Lemmas.Whole use
+    Up, byte_is, f255, f255_val, fails, fl_part, passes, product_up
+from Rattle.nice_colors.crate.proofs.Hue use some, two, two_val
+from Rattle.nice_colors.crate.proofs.Turn use a_half, half_val
+from Rattle.nice_colors.specs use IsLightness, IsPart, IsPartOf, IsSaturation, IsSlope, exact_amount
+from Rattle.nice_colors.specs.Hsl use spread
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, fits, of_int, rounded
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.FloatOps use add_val, div_val, sub_val
+from RattleFloats.Proofs.RoundRat use fl-nat
+from RattleFloats.Proofs.Rounding use fl_mono, fl_nonneg
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+from RattleIntegers.Integer use pos
+from RattleSep.Proofs.Ieee.Fits use of_int-fits
+from reals.Rational.Rat use inv, min, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌/◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use false, true
+from std.Logic use inl, inr
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- A value as a part of 1
+
+amount_from : (n : ℕ) → N.◌<◌ n (2 ^ 8) → (𝟘 ≤ exact_amount n) × (exact_amount n ≤ 𝟙)
+amount_from n small =
+    (lin (Q.//_nonneg n 1) (reify atom) unfold follows in tt, lin (Q.nat_mono n 255 omega) (reify atom) unfold follows in tt)
+
+pub part_is : (n : ℕ) (it : Float) → N.◌<◌ n (2 ^ 8)
+    → canonicalize it ≡ F.div binary32 (rounded binary32 (of_int binary32 (pos n))) (rounded binary32 f255)
+    → IsPartOf n it
+unfolding fits
+part_is n it small is =
+    let (low, high) = amount_from n small in
+    let same : nat n * 1 // 255 ≡ exact_amount n = lin low (reify atom) unfold follows in tt in
+    let bounded : Bounded 1 (nat n * 1 // 255) = (lin low (reify atom) unfold follows in tt, lin high (reify atom) unfold follows in tt) in
+    subst (λ q. HasVal it (fl binary32 q)) same
+      (over_val _ f255 it (nat n) 255 (of_int-fits binary32 (pos n)) tt (byte_is n small) f255_val omega is (in_range 1 _ omega bounded))
+
+-- What `IsPartOf` says of the number.
+pub part_facts : (n : ℕ) (it : Float) → N.◌<◌ n (2 ^ 8) → IsPartOf n it
+    → (𝟘 ≤ val it) × (val it ≤ 𝟙) × Within ℚ_algebra tiny (val it) (exact_amount n)
+part_facts n it small (_, value) =
+    let (low, high) = amount_from n small in
+    let near = off_by 1 (exact_amount n) omega (lin low (reify atom) unfold follows in tt, lin high (reify atom) unfold follows in tt) in
+    let (above, below) = fl_part (exact_amount n) low high in
+    (lin (value & above) (reify atom) unfold follows in tt, lin (value & below) (reify atom) unfold follows in tt,
+      (lin (value & near.0) (reify atom) unfold follows in tt, lin (value & near.1) (reify atom) unfold follows in tt))
+
+pub parts_order : (n m : ℕ) (it other : Float) → N.◌≤◌ n m → IsPartOf n it → IsPartOf m other → val it ≤ val other
+parts_order n m it other order (_, one_is) (_, two_is) =
+    let below = fl_mono binary32 (exact_amount n) (exact_amount m) (lin (Q.nat_mono n m order) (reify atom) unfold follows in tt) in
+    lin (one_is & two_is & below) (reify atom) unfold follows in tt
+
+-- ---- A quotient, where the divisor isn't too small
+
+mod _ (n d q : Float) (n_fits : T (fits binary32 n)) (d_fits : T (fits binary32 d)) (n_finite : IsFinite n) (d_finite : IsFinite d)
+    (is : canonicalize q ≡ F.div binary32 (rounded binary32 n) (rounded binary32 d)) (low : 1 // 256 ≤ val d) where
+  pub ratio : ℚ
+  ratio = val n / val d
+
+  nonzero : ¬ (val d ≡ 𝟘)
+  nonzero zero = lin (low & zero) (reify atom) unfold follows in tt
+
+  pub times : ratio * val d ≡ val n
+  unfolding ratio
+  times = lin (multiple (val n) (Q.mul-inv (val d) nonzero)) (reify atom) unfold follows in tt
+
+  pub ratio_low : 𝟘 ≤ val n → 𝟘 ≤ ratio
+  ratio_low from = elim (Q.≤_dec 𝟘 ratio) [
+      | inl it ↦ it
+      | inr other ↦ lin (Q.total _ _ other ✕ low & times & from) (reify atom) unfold follows in tt
+    ]
+
+  pub ratio_high : val n ≤ 𝟘 → ratio ≤ 𝟘
+  ratio_high to = elim (Q.≤_dec ratio 𝟘) [
+      | inl it ↦ it
+      | inr other ↦ lin (Q.total _ _ other ✕ low & times & to) (reify atom) unfold follows in tt
+    ]
+
+  pub ratio_part : val n ≤ val d → ratio ≤ 𝟙
+  ratio_part to = elim (Q.≤_dec ratio 𝟙) [
+      | inl it ↦ it
+      | inr other ↦ lin (Q.total _ _ other ✕ low & times & to) (reify atom) unfold follows in tt
+    ]
+
+  pub ratio_near : (x error : ℚ) → 𝟘 ≤ error → Within ℚ_algebra error (val n) (x * val d) → Within ℚ_algebra (nat 256 * error) ratio x
+  ratio_near x error room near =
+      (elim (Q.≤_dec ratio (x + nat 256 * error)) [
+          | inl it ↦ it
+          | inr other ↦ lin (Q.total _ _ other ✕ low & times & near & room ✕ low) (reify atom) unfold follows in tt
+        ],
+        elim (Q.≤_dec x (ratio + nat 256 * error)) [
+          | inl it ↦ it
+          | inr other ↦ lin (Q.total _ _ other ✕ low & times & near & room ✕ low) (reify atom) unfold follows in tt
+        ])
+
+  pub ratio_val : Bounded 2 ratio → HasVal q (fl binary32 ratio) × Within ℚ_algebra (nat 2 * tiny) (val q) ratio
+  unfolding ratio
+  ratio_val bounded =
+      let steps = is ∙ λ i. F.div binary32 (again n n_fits n_finite i) (again d d_fits d_finite i) in
+      let given = plain q _ steps (div_val binary32 n d n_finite d_finite nonzero (in_range 2 _ omega bounded)) in
+      let near = off_by 2 _ omega bounded in
+      (given, (lin (given.1 & near.0) (reify atom) unfold follows in tt, lin (given.1 & near.1) (reify atom) unfold follows in tt))
+
+-- ---- Lightness
+
+mod _ (most least : ℕ) (most_small : N.◌<◌ most (2 ^ 8)) (least_small : N.◌<◌ least (2 ^ 8)) where
+  -- `(part(max) + part(min)) / 2.0`
+  pub lightness_is : (a b sum it : Float) → T (fits binary32 a) → T (fits binary32 b) → T (fits binary32 sum)
+      → IsPartOf most a → IsPartOf least b
+      → canonicalize sum ≡ F.add binary32 (rounded binary32 a) (rounded binary32 b)
+      → canonicalize it ≡ F.div binary32 (rounded binary32 sum) (rounded binary32 two)
+      → IsLightness most least it
+  unfolding fits
+  lightness_is a b sum it a_fits b_fits sum_fits a_is b_is sum_is it_is =
+      let (a_low, a_high, a_near) = part_facts most a most_small a_is in
+      let (b_low, b_high, b_near) = part_facts least b least_small b_is in
+      let whole = val a + val b in
+      let bounded : Bounded 2 whole = (lin (a_low & b_low) (reify atom) unfold follows in tt, lin (a_high & b_high) (reify atom) unfold follows in tt) in
+      let steps = sum_is ∙ λ i. F.add binary32 (again a a_fits a_is.0 i) (again b b_fits b_is.0 i) in
+      let (sum_finite, sum_value) = plain sum _ steps (add_val binary32 a b a_is.0 b_is.0 (in_range 2 whole omega bounded)) in
+      let near = off_by 2 whole omega bounded in
+      let above = fl_nonneg binary32 whole (lin (a_low & b_low) (reify atom) unfold follows in tt) in
+      let below : fl binary32 whole ≤ nat 2 =
+        subst (λ q. fl binary32 whole ≤ q) (fl-nat binary32 2 omega)
+          (fl_mono binary32 whole (nat 2) (lin (a_high & b_high) (reify atom) unfold follows in tt)) in
+      let half = val sum * 1 // 2 in
+      let half_low : 𝟘 ≤ half = lin (sum_value & above) (reify atom) unfold follows in tt in
+      let half_high : half ≤ 𝟙 = lin (sum_value & below) (reify atom) unfold follows in tt in
+      let part : Bounded 1 half = (lin half_low (reify atom) unfold follows in tt, lin half_high (reify atom) unfold follows in tt) in
+      let (finite, value) = over_val sum two it (val sum) 2 sum_fits tt (sum_finite, std.Path.refl) two_val omega it_is (in_range 1 half omega part) in
+      let it_near = off_by 1 half omega part in
+      let (it_above, it_below) = fl_part half half_low half_high in
+      ((finite, lin (value & it_above) (reify atom) unfold follows in tt, lin (value & it_below) (reify atom) unfold follows in tt),
+        (lin (value & it_near.0 & sum_value & near.0 & a_near & b_near) (reify atom) unfold follows in tt,
+          lin (value & it_near.1 & sum_value & near.1 & a_near & b_near) (reify atom) unfold follows in tt))
+
+  -- `part(max) - part(min)`
+  mod _ (order : N.◌<◌ least most) (a b d : Float) (a_fits : T (fits binary32 a)) (b_fits : T (fits binary32 b))
+      (a_is : IsPartOf most a) (b_is : IsPartOf least b)
+      (d_is : canonicalize d ≡ F.sub binary32 (rounded binary32 a) (rounded binary32 b)) where
+    apart : 1 // 255 ≤ exact_amount most - exact_amount least
+    apart = lin (Q.nat_mono (N.◌+◌ least 1) most omega & Q.nat-add least 1) (reify atom) unfold follows in tt
+
+    pub difference_is : HasVal d (fl binary32 (val a - val b)) × (𝟘 ≤ val d) × (val d ≤ 𝟙)
+        × Within ℚ_algebra (nat 3 * tiny) (val d) (exact_amount most - exact_amount least)
+        × (1 // 256 ≤ val d)
+    difference_is =
+        let (a_low, a_high, a_near) = part_facts most a most_small a_is in
+        let (b_low, b_high, b_near) = part_facts least b least_small b_is in
+        let less = parts_order least most b a omega b_is a_is in
+        let exact = val a - val b in
+        let from_0 : 𝟘 ≤ exact = lin less (reify atom) unfold follows in tt in
+        let to_1 : exact ≤ 𝟙 = lin (a_high & b_low) (reify atom) unfold follows in tt in
+        let bounded : Bounded 1 exact = (lin from_0 (reify atom) unfold follows in tt, lin to_1 (reify atom) unfold follows in tt) in
+        let steps = d_is ∙ λ i. F.sub binary32 (again a a_fits a_is.0 i) (again b b_fits b_is.0 i) in
+        let (finite, value) = plain d _ steps (sub_val binary32 a b a_is.0 b_is.0 (in_range 1 exact omega bounded)) in
+        let near = off_by 1 exact omega bounded in
+        let (above, below) = fl_part exact from_0 to_1 in
+        let d_near : Within ℚ_algebra (nat 3 * tiny) (val d) (exact_amount most - exact_amount least) =
+          (lin (value & near.0 & a_near & b_near) (reify atom) unfold follows in tt, lin (value & near.1 & a_near & b_near) (reify atom) unfold follows in tt) in
+        ((finite, value), lin (value & above) (reify atom) unfold follows in tt, lin (value & below) (reify atom) unfold follows in tt,
+          d_near, lin (d_near & apart) (reify atom) unfold follows in tt)
+
+    -- What both ways to the saturation have in common: the divisor is twice the room that the lightness leaves.
+    settle : (l u q : Float) (room : ℚ) → T (fits binary32 d) → T (fits binary32 u) → IsFinite u
+        → canonicalize q ≡ F.div binary32 (rounded binary32 d) (rounded binary32 u)
+        → 1 // 256 ≤ val u → val d ≤ val u
+        → min (val l) (𝟙 - val l) ≡ room → (𝟘 ≤ room) × (room ≤ 𝟙) → Within ℚ_algebra (nat 14 * tiny) (nat 2 * room) (val u)
+        → IsSaturation most least l q
+    settle l u q room d_fits u_fits u_finite q_is u_low d_most is (room_low, room_high) near =
+        let (d_val, d_low, d_high, d_near, _) = difference_is in
+        let r = ratio d u q d_fits u_fits d_val.0 u_finite q_is u_low in
+        let r_times = times d u q d_fits u_fits d_val.0 u_finite q_is u_low in
+        let r_low = ratio_low d u q d_fits u_fits d_val.0 u_finite q_is u_low d_low in
+        let r_high = ratio_part d u q d_fits u_fits d_val.0 u_finite q_is u_low d_most in
+        let ((finite, value), _) = ratio_val d u q d_fits u_fits d_val.0 u_finite q_is u_low
+          (lin r_low (reify atom) unfold follows in tt, lin r_high (reify atom) unfold follows in tt) in
+        let (above, below) = fl_part r r_low r_high in
+        let q_near = off_by 1 r omega (lin r_low (reify atom) unfold follows in tt, lin r_high (reify atom) unfold follows in tt) in
+        let one_off = product_up tiny 𝟙 (val q - r) room
+          (lin (value & q_near) (reify atom) unfold follows in tt, lin (value & q_near) (reify atom) unfold follows in tt)
+          (lin room_low (reify atom) unfold follows in tt, room_high) in
+        let other_off = product_up 𝟙 (nat 7 * tiny) r (room - val u * 1 // 2)
+          (lin r_low (reify atom) unfold follows in tt, r_high)
+          (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt) in
+        let same : spread (val q) (val l) ≡ val q * room = ap (λ m. val q * m) is in
+        ((finite, lin (value & above) (reify atom) unfold follows in tt, lin (value & below) (reify atom) unfold follows in tt),
+          (lin (same & one_off & other_off & r_times & d_near) (reify atom) unfold follows in tt,
+            lin (same & one_off & other_off & r_times & d_near) (reify atom) unfold follows in tt))
+
+    -- `difference / (part(max) + part(min))`
+    pub saturation_dark : (l a' b' u q : Float)
+        → T (fits binary32 d) → T (fits binary32 a') → T (fits binary32 b') → T (fits binary32 u)
+        → IsLightness most least l → F.lt a_half l ≡ false
+        → IsPartOf most a' → IsPartOf least b'
+        → canonicalize u ≡ F.add binary32 (rounded binary32 a') (rounded binary32 b')
+        → canonicalize q ≡ F.div binary32 (rounded binary32 d) (rounded binary32 u)
+        → IsSaturation most least l q
+    saturation_dark l a' b' u q d_fits a'_fits b'_fits u_fits ((l_finite, l_low, l_high), l_near) test a'_is b'_is u_is q_is =
+        let dark : val l ≤ 1 // 2 = subst (λ q. val l ≤ q) half_val.1 (fails a_half l half_val.0 l_finite test) in
+        let (a_low, a_high, a_near) = part_facts most a' most_small a'_is in
+        let (b_low, b_high, b_near) = part_facts least b' least_small b'_is in
+        let same_a : val a ≡ val a' = a_is.1 ∙ sym a'_is.1 in
+        let same_b : val b ≡ val b' = b_is.1 ∙ sym b'_is.1 in
+        let whole = val a' + val b' in
+        let bounded : Bounded 2 whole = (lin (a_low & b_low) (reify atom) unfold follows in tt, lin (a_high & b_high) (reify atom) unfold follows in tt) in
+        let steps = u_is ∙ λ i. F.add binary32 (again a' a'_fits a'_is.0 i) (again b' b'_fits b'_is.0 i) in
+        let (u_finite, u_value) = plain u _ steps (add_val binary32 a' b' a'_is.0 b'_is.0 (in_range 2 whole omega bounded)) in
+        let near = off_by 2 whole omega bounded in
+        let u_near : Within ℚ_algebra (nat 4 * tiny) (val u) (exact_amount most + exact_amount least) =
+          (lin (u_value & near.0 & a_near & b_near) (reify atom) unfold follows in tt, lin (u_value & near.1 & a_near & b_near) (reify atom) unfold follows in tt) in
+        let (least_low, _) = amount_from least least_small in
+        let u_low : 1 // 256 ≤ val u = lin (u_near & apart & least_low) (reify atom) unfold follows in tt in
+        let below = fl_mono binary32 (val a - val b) whole (lin (same_a & same_b & b_low) (reify atom) unfold follows in tt) in
+        let d_most : val d ≤ val u = lin (difference_is.0.1 & u_value & below) (reify atom) unfold follows in tt in
+        let room : min (val l) (𝟙 - val l) ≡ val l = ℚ_algebra.min-eq_left _ _ (lin dark (reify atom) unfold follows in tt) in
+        settle l u q (val l) d_fits u_fits u_finite q_is u_low d_most room (l_low, l_high)
+          (lin (l_near & u_near) (reify atom) unfold follows in tt, lin (l_near & u_near) (reify atom) unfold follows in tt)
+
+    -- `difference / (2.0 - part(max) - part(min))`
+    pub saturation_light : (l a' b' w u q : Float)
+        → T (fits binary32 d) → T (fits binary32 a') → T (fits binary32 b') → T (fits binary32 w) → T (fits binary32 u)
+        → IsLightness most least l → F.lt a_half l ≡ true
+        → IsPartOf most a' → IsPartOf least b'
+        → canonicalize w ≡ F.sub binary32 (rounded binary32 two) (rounded binary32 a')
+        → canonicalize u ≡ F.sub binary32 (rounded binary32 w) (rounded binary32 b')
+        → canonicalize q ≡ F.div binary32 (rounded binary32 d) (rounded binary32 u)
+        → IsSaturation most least l q
+    unfolding fits
+    saturation_light l a' b' w u q d_fits a'_fits b'_fits w_fits u_fits ((l_finite, l_low, l_high), l_near) test a'_is b'_is w_is u_is q_is =
+        let light : 1 // 2 ≤ val l = subst (λ q. q ≤ val l) half_val.1 (Q.total _ _ (passes a_half l half_val.0 l_finite test)) in
+        let (a_low, a_high, a_near) = part_facts most a' most_small a'_is in
+        let (b_low, b_high, b_near) = part_facts least b' least_small b'_is in
+        let same_a : val a ≡ val a' = a_is.1 ∙ sym a'_is.1 in
+        let same_b : val b ≡ val b' = b_is.1 ∙ sym b'_is.1 in
+        let left = val two - val a' in
+        let two_is = two_val.1 in
+        let left_from : 𝟙 ≤ left = lin (two_is & a_high) (reify atom) unfold follows in tt in
+        let left_to : left ≤ nat 2 = lin (two_is & a_low) (reify atom) unfold follows in tt in
+        let w_bounded : Bounded 2 left = (lin left_from (reify atom) unfold follows in tt, left_to) in
+        let w_steps = w_is ∙ λ i. F.sub binary32 (again two tt two_val.0 i) (again a' a'_fits a'_is.0 i) in
+        let (w_finite, w_value) = plain w _ w_steps (sub_val binary32 two a' two_val.0 a'_is.0 (in_range 2 left omega w_bounded)) in
+        let w_near = off_by 2 left omega w_bounded in
+        let w_from : 𝟙 ≤ fl binary32 left = subst (λ q. q ≤ fl binary32 left) (fl-nat binary32 1 omega) (fl_mono binary32 𝟙 left left_from) in
+        let w_to : fl binary32 left ≤ nat 2 = subst (λ q. fl binary32 left ≤ q) (fl-nat binary32 2 omega) (fl_mono binary32 left (nat 2) left_to) in
+        let whole = val w - val b' in
+        let bounded : Bounded 2 whole = (lin (w_value & w_from & b_high) (reify atom) unfold follows in tt, lin (w_value & w_to & b_low) (reify atom) unfold follows in tt) in
+        let steps = u_is ∙ λ i. F.sub binary32 (again w w_fits w_finite i) (again b' b'_fits b'_is.0 i) in
+        let (u_finite, u_value) = plain u _ steps (sub_val binary32 w b' w_finite b'_is.0 (in_range 2 whole omega bounded)) in
+        let near = off_by 2 whole omega bounded in
+        let u_near : Within ℚ_algebra (nat 6 * tiny) (val u) (nat 2 - exact_amount most - exact_amount least) =
+          (lin (u_value & near.0 & w_value & w_near.0 & two_is & a_near & b_near) (reify atom) unfold follows in tt,
+            lin (u_value & near.1 & w_value & w_near.1 & two_is & a_near & b_near) (reify atom) unfold follows in tt) in
+        let (_, most_high) = amount_from most most_small in
+        let u_low : 1 // 256 ≤ val u = lin (u_near & apart & most_high) (reify atom) unfold follows in tt in
+        let below = fl_mono binary32 (val a - val b) whole (lin (same_a & same_b & w_value & w_from & a_high) (reify atom) unfold follows in tt) in
+        let d_most : val d ≤ val u = lin (difference_is.0.1 & u_value & below) (reify atom) unfold follows in tt in
+        let room : min (val l) (𝟙 - val l) ≡ 𝟙 - val l = ℚ_algebra.min-eq_right _ _ (lin light (reify atom) unfold follows in tt) in
+        settle l u q (𝟙 - val l) d_fits u_fits u_finite q_is u_low d_most room
+          (lin l_high (reify atom) unfold follows in tt, lin l_low (reify atom) unfold follows in tt)
+          (lin (l_near & u_near) (reify atom) unfold follows in tt, lin (l_near & u_near) (reify atom) unfold follows in tt)
+
+    -- `(part(value) - part(other)) / (part(max) - part(min))`
+    pub slope_is : (value other : ℕ) (v o n q : Float) → N.◌<◌ value (2 ^ 8) → N.◌<◌ other (2 ^ 8)
+        → N.◌≤◌ least value → N.◌≤◌ value most → N.◌≤◌ least other → N.◌≤◌ other most
+        → T (fits binary32 d) → T (fits binary32 v) → T (fits binary32 o) → T (fits binary32 n)
+        → IsPartOf value v → IsPartOf other o
+        → canonicalize n ≡ F.sub binary32 (rounded binary32 v) (rounded binary32 o)
+        → canonicalize q ≡ F.div binary32 (rounded binary32 n) (rounded binary32 d)
+        → IsSlope value other most least q
+    slope_is value other v o n q value_small other_small l1 l2 l3 l4 d_fits v_fits o_fits n_fits v_is o_is n_is q_is =
+        let (v_low, v_high, v_near) = part_facts value v value_small v_is in
+        let (o_low, o_high, o_near) = part_facts other o other_small o_is in
+        let ((d_finite, _), _, _, d_near, d_low) = difference_is in
+        let exact = val v - val o in
+        let bounded : Bounded 1 exact = (lin (v_low & o_high) (reify atom) unfold follows in tt, lin (v_high & o_low) (reify atom) unfold follows in tt) in
+        let steps = n_is ∙ λ i. F.sub binary32 (again v v_fits v_is.0 i) (again o o_fits o_is.0 i) in
+        let (n_finite, n_value) = plain n _ steps (sub_val binary32 v o v_is.0 o_is.0 (in_range 1 exact omega bounded)) in
+        let near = off_by 1 exact omega bounded in
+        let zero_kept = fl-nat binary32 0 omega in
+        let n_low : N.◌≤◌ other value → 𝟘 ≤ val n = λ order.
+          let less = parts_order other value o v order o_is v_is in
+          let from = fl_nonneg binary32 exact (lin less (reify atom) unfold follows in tt) in
+          lin (n_value & from) (reify atom) unfold follows in tt in
+        let n_high : N.◌≤◌ value other → val n ≤ 𝟘 = λ order.
+          let less = parts_order value other v o order v_is o_is in
+          let to : fl binary32 exact ≤ 𝟘 =
+            subst (λ q. fl binary32 exact ≤ q) zero_kept (fl_mono binary32 exact 𝟘 (lin less (reify atom) unfold follows in tt)) in
+          lin (n_value & to) (reify atom) unfold follows in tt in
+        -- The exact slope
+        let gap = N.◌-◌ most least in
+        let positive : N.◌<◌ 0 gap = omega in
+        let part = Q.//-mul 1 gap positive in
+        let split : most ≡ N.◌+◌ gap least = omega in
+        let whole : nat most ≡ nat gap + nat least = ap nat split ∙ Q.nat-add gap least in
+        let rise = nat value - nat other in
+        let x = rise * 1 // gap in
+        let x_is : x * (nat most - nat least) ≡ rise =
+          lin (multiple rise part & multiple x whole) (reify atom) unfold follows in tt in
+        let u_low = Q.//_nonneg 1 gap in
+        let to : rise ≤ nat gap = lin (whole & Q.nat_mono value most l2 & Q.nat_mono least other l3) (reify atom) unfold follows in tt in
+        let from : neg (nat gap) ≤ rise = lin (whole & Q.nat_mono other most l4 & Q.nat_mono least value l1) (reify atom) unfold follows in tt in
+        let x_low : neg 𝟙 ≤ x = lin (from ✕ u_low & part) (reify atom) unfold follows in tt in
+        let x_high : x ≤ 𝟙 = lin (to ✕ u_low & part) (reify atom) unfold follows in tt in
+        -- The quotient of the two differences
+        let off = product_up 𝟙 (nat 3 * tiny) x (exact_amount most - exact_amount least - val d) (x_low, x_high)
+          (lin d_near (reify atom) unfold follows in tt, lin d_near (reify atom) unfold follows in tt) in
+        let r = ratio n d q n_fits d_fits n_finite d_finite q_is d_low in
+        let r_near = ratio_near n d q n_fits d_fits n_finite d_finite q_is d_low x (nat 6 * tiny) (lin some (reify atom) unfold follows in tt)
+          (lin (n_value & near.0 & v_near & o_near & off & x_is) (reify atom) unfold follows in tt,
+            lin (n_value & near.1 & v_near & o_near & off & x_is) (reify atom) unfold follows in tt) in
+        let r_size : Bounded 2 r = (lin (r_near & x_low & some) (reify atom) unfold follows in tt, lin (r_near & x_high & some) (reify atom) unfold follows in tt) in
+        let ((q_finite, q_value), q_near) = ratio_val n d q n_fits d_fits n_finite d_finite q_is d_low r_size in
+        (q_finite,
+          (λ order.
+            let above = fl_nonneg binary32 r (ratio_low n d q n_fits d_fits n_finite d_finite q_is d_low (n_low order)) in
+            lin (q_value & above) (reify atom) unfold follows in tt),
+          (λ order.
+            let below : fl binary32 r ≤ 𝟘 =
+              subst (λ q. fl binary32 r ≤ q) zero_kept (fl_mono binary32 r 𝟘 (ratio_high n d q n_fits d_fits n_finite d_finite q_is d_low (n_high order))) in
+            lin (q_value & below) (reify atom) unfold follows in tt),
+          x, x_is, x_low, x_high,
+          (lin (q_near & r_near) (reify atom) unfold follows in tt, lin (q_near & r_near) (reify atom) unfold follows in tt))

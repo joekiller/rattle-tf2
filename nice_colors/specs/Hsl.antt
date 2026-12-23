@@ -1,0 +1,183 @@
+-- Hue, saturation and lightness, as CSS Color Module Level 3 turns them into red, green and blue. This is exact, on fractions.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ
+from native.Bool use leb
+from std.Bool use cond
+from Rattle.float_facts.specs use About, Bounded, clamped, clamped_float, whole
+from Rattle.nice_colors.specs.Shades use EachNearHalf, Exact, IsPart, NearHalf
+from Rattle.nice_colors.types use color-Color as Color
+from RattleIntegers.Integer use ℤ
+from RattleFloats.Ieee use Float, binary32, of_bits
+from RattleFloats.Ordered use Within
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+from reals.Rational.Rat use max, min, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Path use ◌≡◌
+
+-- The hue is a part of a turn. From red at 0 this rises for a sixth, stays at 1 for a third, and falls for a sixth.
+abbrev pub hill : (hue : ℚ) → ℚ
+hill hue = max 𝟘 (min 𝟙 (min (nat 6 * hue) (nat 4 - nat 6 * hue)))
+
+-- The same for a hue that is up to a turn too low or too high.
+abbrev pub level : (hue : ℚ) → ℚ
+level hue = max (hill hue) (max (hill (hue + 𝟙)) (hill (hue - 𝟙)))
+
+-- How far the most and the least of the three are from the lightness.
+abbrev pub spread : (saturation lightness : ℚ) → ℚ
+spread saturation lightness = saturation * min lightness (𝟙 - lightness)
+
+abbrev pub channel : (hue saturation lightness : ℚ) → ℚ
+channel hue saturation lightness =
+    nat 255 * (lightness - spread saturation lightness + nat 2 * spread saturation lightness * level hue)
+
+abbrev pub rgb_of_turn : (hue saturation lightness : ℚ) → Exact
+rgb_of_turn hue saturation lightness = record {
+  red = channel (hue + 1 // 3) saturation lightness;
+  green = channel hue saturation lightness;
+  blue = channel (hue - 1 // 3) saturation lightness;
+}
+
+abbrev pub rgb_of_hsl : (degrees saturation lightness : ℚ) → Exact
+rgb_of_hsl degrees = rgb_of_turn (degrees * 1 // 360)
+
+abbrev pub degrees_of : Float → ℚ
+degrees_of = clamped_float (nat 360)
+
+abbrev pub rgb_of_floats : (hue saturation lightness : Float) → Exact
+rgb_of_floats hue saturation lightness = rgb_of_turn (val hue) (val saturation) (val lightness)
+
+abbrev pub AreNear : (parts : ℕ) → ℕ × ℕ × ℕ → Exact → Type 0
+AreNear parts it exact =
+    NearHalf parts it.0 exact.red × NearHalf parts it.1 exact.green × NearHalf parts it.2 exact.blue
+
+abbrev pub IsClamped : (high : ℕ) → Float → Float → Type 0
+IsClamped high x it = IsFinite it × (val it ≡ clamped_float (nat high) x)
+
+-- ---- The steps
+
+abbrev pub small : ℚ
+small = 1 // 524288
+
+abbrev pub AreBounds : (low high : Float) → Type 0
+AreBounds low high =
+    IsFinite low × IsFinite high × (neg small ≤ val low) × (val low ≤ val high + small) × (val high ≤ 𝟙 + small)
+
+abbrev pub IsMost : (saturation lightness result : Float) → Type 0
+IsMost saturation lightness result = About (5 // 8388608) result (val lightness + spread (val saturation) (val lightness))
+
+abbrev pub IsShiftedHue : Float → Type 0
+IsShiftedHue hue = IsFinite hue × (neg (1 // 2) ≤ val hue) × (val hue ≤ 3 // 2)
+
+-- The rest of the turn doesn't matter to `hill`, which is steep enough to make a rounding error 6 times as large.
+abbrev pub IsWithinTurn : (hue it : Float) → Type 0
+IsWithinTurn hue it = IsPart it × Within ℚ_algebra (12 // 8388608) (hill (val it)) (level (val hue))
+
+abbrev pub IsChannel : (low high hue result : Float) → Type 0
+IsChannel low high hue result = About (1 // 32768) result (val low + (val high - val low) * level (val hue))
+
+-- ---- From red, green and blue
+
+abbrev pub greater : ℕ → ℕ → ℕ
+greater a b = cond (leb a b) b a
+
+abbrev pub lesser : ℕ → ℕ → ℕ
+lesser a b = cond (leb a b) a b
+
+abbrev pub exact_amount : ℕ → ℚ
+exact_amount value = 1 // 255 * nat value
+
+-- The nearest `f32`.
+abbrev pub IsPartOf : ℕ → Float → Type 0
+IsPartOf value it = HasVal it (fl binary32 (exact_amount value))
+
+abbrev pub AreEnds : (r g b most least : ℕ) → Type 0
+AreEnds r g b most least = (most ≡ greater r (greater g b)) × (least ≡ lesser r (lesser g b))
+
+abbrev pub AreBetween : (least most value other : ℕ) → Type 0
+AreBetween least most value other = (N.◌≤◌ least value) × (N.◌≤◌ value most) × (N.◌≤◌ least other) × (N.◌≤◌ other most)
+
+abbrev pub IsLightness : (most least : ℕ) → Float → Type 0
+IsLightness most least it = IsPart it × Within ℚ_algebra (4 // 8388608) (val it) (1 // 510 * (nat most + nat least))
+
+-- With this saturation and lightness, the most and the least of the three are as far apart as they are here.
+abbrev pub IsSaturation : (most least : ℕ) (lightness it : Float) → Type 0
+IsSaturation most least lightness it =
+    IsPart it × Within ℚ_algebra (16 // 8388608) (spread (val it) (val lightness)) (1 // 510 * (nat most - nat least))
+
+abbrev pub IsSlope : (value other most least : ℕ) → Float → Type 0
+IsSlope value other most least it =
+    IsFinite it
+      × (N.◌≤◌ other value → 𝟘 ≤ val it)
+      × (N.◌≤◌ value other → val it ≤ 𝟘)
+      × (exact : ℚ) × (exact * (nat most - nat least) ≡ nat value - nat other) × (neg 𝟙 ≤ exact) × (exact ≤ 𝟙)
+      × Within ℚ_algebra (1600 // 8388608) (val it) exact
+
+-- At this hue, each of the three is where it should be between the least and the most.
+abbrev pub AreSixths : (r g b most least : ℕ) → Float → Type 0
+AreSixths r g b most least it =
+    let at : (shift : ℚ) (value : ℕ) → Type 0 = λ shift value.
+      Within ℚ_algebra (1 // 20) ((nat most - nat least) * level (val it * 1 // 6 + shift)) (nat value - nat least) in
+    IsFinite it × (𝟘 ≤ val it) × (val it ≤ nat 6) × at (1 // 3) r × at 𝟘 g × at (neg (1 // 3)) b
+
+-- This hue, saturation and lightness are those of the color: red, green and blue come out of them, but for a small part of 1.
+abbrev pub IsHslOf : (r g b : ℕ) → Float × Float × Float → Type 0
+IsHslOf r g b (hue, saturation, lightness) =
+    let exact = rgb_of_turn (val hue * 1 // 360) (val saturation) (val lightness) in
+    IsFinite hue × (𝟘 ≤ val hue) × (val hue ≤ nat 360) × IsPart saturation × IsPart lightness
+      × Within ℚ_algebra (1 // 16) exact.red (nat r)
+      × Within ℚ_algebra (1 // 16) exact.green (nat g)
+      × Within ℚ_algebra (1 // 16) exact.blue (nat b)
+
+-- ---- Changing one of the three
+
+abbrev pub zero : Float
+zero = of_bits binary32 0
+
+-- The contracts of these say nothing about an infinite amount or a NaN, nor about one above this.
+abbrev pub IsUsable : (most : ℕ) → Float → Type 0
+IsUsable most amount = IsFinite amount × Bounded most (val amount)
+
+-- `it` is so many whole turns away from the hue.
+abbrev pub IsWithinDegrees : (hue it : Float) → Type 0
+IsWithinDegrees hue it =
+    IsFinite hue
+      → IsFinite it × (𝟘 ≤ val it) × (val it ≤ nat 360)
+        × (turns : ℤ) × Within ℚ_algebra (1 // 8192) (val it + nat 360 * whole turns) (val hue)
+
+-- The same for the sum.
+abbrev pub IsRotated : (hue amount it : Float) → Type 0
+IsRotated hue amount it =
+    IsUsable 32768 hue → IsUsable 32768 amount
+      → IsFinite it × (𝟘 ≤ val it) × (val it ≤ nat 360)
+        × (turns : ℤ) × Within ℚ_algebra (1 // 64) (val it + nat 360 * whole turns) (val hue + val amount)
+
+-- `x * (1 + amount)`, from 0 to 1
+abbrev pub scaled : (x amount : ℚ) → ℚ
+scaled x amount = clamped 𝟙 (x + amount * x)
+
+mod _ (it : Color) (amount : Float) (result : Color) where
+  -- There is a hue, a saturation and a lightness of the color, and the result has them but for the change.
+  abbrev Changed : (ℚ → ℚ → ℚ → Exact) → Type 0
+  Changed exact =
+      IsUsable 1048576 amount
+        → (hue saturation lightness : Float)
+          × IsHslOf it.red it.green it.blue (hue, saturation, lightness)
+          × EachNearHalf 60 result (exact (val hue * 1 // 360) (val saturation) (val lightness))
+
+  abbrev pub IsLightened : Type 0
+  IsLightened = Changed λ hue saturation lightness. rgb_of_turn hue saturation (scaled lightness (val amount))
+
+  abbrev pub IsSaturated : Type 0
+  IsSaturated = Changed λ hue saturation lightness. rgb_of_turn hue (scaled saturation (val amount)) lightness
+
+  abbrev pub IsDesaturated : Type 0
+  IsDesaturated = Changed λ hue saturation lightness. rgb_of_turn hue (scaled saturation (neg (val amount))) lightness
+
+  abbrev pub IsTurned : Type 0
+  IsTurned =
+      IsUsable 32768 amount
+        → (hue saturation lightness : Float)
+          × IsHslOf it.red it.green it.blue (hue, saturation, lightness)
+          × (turned : ℚ) × (turns : ℤ) × Within ℚ_algebra (1 // 64) (turned + nat 360 * whole turns) (val hue + val amount)
+          × EachNearHalf 64 result (rgb_of_turn (turned * 1 // 360) (val saturation) (val lightness))

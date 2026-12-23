@@ -1,0 +1,224 @@
+-- Which texts are colors, as `rgb(255 0 0)`, `rgba(255, 0, 0, 50%)`, `hsl(120 100% 50%)` and `hsla(120, 100%, 50%, 0.5)`. What a
+-- text says is an exact fraction here, and the contracts say how near to it the results are.
+
+from Prim.Native.Nat use ℕ, ◌^◌, ◌-◌
+from Rattle.core.specs.Text.Char use is_whitespace
+from Rattle.core.specs.Text.Str use in_lowercase
+from Rattle.core.specs.Text.Str.Pattern use Trims
+from Rattle.float_facts.specs use clamped, whole
+from Rattle.nice_colors.specs.Hsl use rgb_of_turn
+from Rattle.nice_colors.specs.Names use color_named
+from Rattle.nice_colors.specs.Hex use maybe_color, read_hex
+from Rattle.nice_colors.specs.Shades use EachNearHalf, Exact, IsPart, NearHalf
+from Rattle.nice_colors.types use color-Color as Color
+from Rattle.text_facts.specs use Gives, finite_float, integer, is_empty, natural, starts, then, without_back, without_front
+from RattleFloats.Ieee use Float
+from RattleFloats.Ordered use Within
+from RattleFloats.Value use IsFinite, val
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use positive_part, ℤ
+from RattleOwnership.References use RefValue
+from native.Bool use eqb, ltb
+from reals.Rational.Rat use nat, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌//◌, ◌≤◌
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- ---- Bytes and words
+
+abbrev pub Piece : Type 0
+Piece = RefValue (List ℕ)
+
+abbrev pub percent_sign : List ℕ
+percent_sign = [ 37 ]
+
+abbrev pub close : List ℕ
+close = [ 41 ]
+
+abbrev pub zero_point : List ℕ
+zero_point = [ 48, 46 ]
+
+abbrev pub point : List ℕ
+point = [ 46 ]
+
+-- "rgb("
+abbrev pub rgb_open : List ℕ
+rgb_open = [ 114, 103, 98, 40 ]
+
+-- "rgba("
+abbrev pub rgba_open : List ℕ
+rgba_open = [ 114, 103, 98, 97, 40 ]
+
+-- "hsl("
+abbrev pub hsl_open : List ℕ
+hsl_open = [ 104, 115, 108, 40 ]
+
+-- "hsla("
+abbrev pub hsla_open : List ℕ
+hsla_open = [ 104, 115, 108, 97, 40 ]
+
+-- ---- What is between the parentheses
+
+-- And whether an alpha has to be there, which the first word says.
+abbrev pub inside : (name name_alpha : List ℕ) → List ℕ → Option (List ℕ × Bool)
+inside name name_alpha text = elim (without_front name text) [
+  | some rest ↦ then (without_back close rest) λ it. some (it, false)
+  | none ↦ then (without_front name_alpha text) λ rest. then (without_back close rest) λ it. some (it, true)
+]
+
+abbrev pub maybe_inside : Option (Piece × Bool) → Option (List ℕ × Bool)
+maybe_inside (some (body, has_alpha)) = some (body.now, has_alpha)
+maybe_inside none = none
+
+-- A comma or a space.
+abbrev pub is_separator : ℕ → Bool
+is_separator byte = eqb byte 44 || eqb byte 32
+
+abbrev pub onto_first : ℕ → List (List ℕ) → List (List ℕ)
+onto_first byte [] = [ [ byte ] ]
+onto_first byte (part ∷ later) = (byte ∷ part) ∷ later
+
+abbrev pub parts : List ℕ → List (List ℕ)
+parts [] = [ [] ]
+parts (byte ∷ rest) = cond (is_separator byte) ([] ∷ parts rest) (onto_first byte (parts rest))
+
+abbrev pub unless_empty : Piece → List Piece → List Piece
+unless_empty it others = cond (is_empty it.now) others (it ∷ others)
+
+-- Whitespace around each part is left out, and then so are the empty ones.
+abbrev pub ArePieces : List (List ℕ) → List Piece → Type 0
+ArePieces [] pieces = pieces ≡ []
+ArePieces (part ∷ rest) pieces =
+    (it : Piece) × (others : List Piece)
+      × Trims is_whitespace part it.now × ArePieces rest others × (pieces ≡ unless_empty it others)
+
+-- ---- What a piece says
+
+-- A percentage, or a number that starts with `0.` or a point. Below 0 it is 0, and above 1 it is 1.
+abbrev pub percent_of : List ℕ → Option ℚ
+percent_of text = elim (without_back percent_sign text) [
+  | some number ↦ then (finite_float number) λ x. some (clamped 𝟙 (val x * 1 // 100))
+  | none ↦ cond (starts zero_point text || starts point text) (then (finite_float text) λ x. some (clamped 𝟙 (val x))) none
+]
+
+abbrev pub i64_max : ℕ
+i64_max = 2 ^ 63 - 1
+
+-- A number above 255 is 255, and one below 0 is 0.
+abbrev pub byte_of : ℤ → ℕ
+byte_of n = let up = positive_part n in cond (ltb 255 up) 255 up
+
+abbrev pub channel_of : List ℕ → Option ℚ
+channel_of text = elim (without_back percent_sign text) [
+  | some _ ↦ then (percent_of text) λ part. some (nat 255 * part)
+  | none ↦ then (integer i64_max text) λ n. some (nat (byte_of n))
+]
+
+-- A whole number from 2 to 255 is out of 255.
+abbrev pub alpha_of : List ℕ → Option ℚ
+alpha_of text = elim (without_back percent_sign text) [
+  | some _ ↦ percent_of text
+  | none ↦ elim (then (natural 255 text) λ n. cond (ltb 1 n) (some n) none) [
+    | some n ↦ some (1 // 255 * nat n)
+    | none ↦ then (finite_float text) λ x. some (clamped 𝟙 (val x))
+  ]
+]
+
+-- In degrees, and any number will do.
+abbrev pub degrees_in : List ℕ → Option ℚ
+degrees_in text = then (finite_float text) λ x. some (val x)
+
+-- ---- What the pieces say
+
+-- The alpha is 1 if there can't be one.
+abbrev pub last_of : (has_alpha : Bool) → List Piece → Option ℚ
+last_of false [] = some 𝟙
+last_of true (a ∷ []) = alpha_of a.now
+last_of _ _ = none
+
+-- Red, green, blue and the alpha.
+abbrev pub rgb_of : (has_alpha : Bool) → List Piece → Option (Exact × ℚ)
+rgb_of has_alpha (r ∷ g ∷ b ∷ rest) =
+    then (channel_of r.now) λ red. then (channel_of g.now) λ green. then (channel_of b.now) λ blue.
+      then (last_of has_alpha rest) λ alpha. some (record { red = red; green = green; blue = blue; }, alpha)
+rgb_of _ _ = none
+
+-- The degrees, the saturation, the lightness and the alpha.
+abbrev pub hsl_of : (has_alpha : Bool) → List Piece → Option (ℚ × ℚ × ℚ × ℚ)
+hsl_of has_alpha (h ∷ s ∷ l ∷ rest) =
+    then (degrees_in h.now) λ degrees. then (percent_of s.now) λ saturation. then (percent_of l.now) λ lightness.
+      then (last_of has_alpha rest) λ alpha. some (degrees, saturation, lightness, alpha)
+hsl_of _ _ = none
+
+-- ---- What the results come near to
+
+abbrev pub IsAmount : Float → ℚ → Type 0
+IsAmount it exact = IsPart it × Within ℚ_algebra (1 // 8388608) (val it) exact
+
+abbrev pub IsMaybeAmount : Option Float → Option ℚ → Type 0
+IsMaybeAmount (some it) (some exact) = IsAmount it exact
+IsMaybeAmount none none = Unit {0}
+IsMaybeAmount _ _ = ⊥
+
+abbrev pub IsMaybeByte : Option ℕ → Option ℚ → Type 0
+IsMaybeByte (some it) (some exact) = NearHalf 1024 it exact
+IsMaybeByte none none = Unit {0}
+IsMaybeByte _ _ = ⊥
+
+-- A part of a turn, after so many whole turns.
+abbrev pub IsTurnOf : (degrees turn : ℚ) → Type 0
+IsTurnOf degrees turn =
+    (𝟘 ≤ turn) × (turn ≤ 𝟙) × (turns : ℤ) × Within ℚ_algebra (1 // 1048576) (turn + whole turns) (degrees * 1 // 360)
+
+abbrev pub IsMaybeTurn : Option Float → Option ℚ → Type 0
+IsMaybeTurn (some it) (some degrees) = IsFinite it × IsTurnOf degrees (val it)
+IsMaybeTurn none none = Unit {0}
+IsMaybeTurn _ _ = ⊥
+
+abbrev pub Read : Type 0
+Read = Option (Color × Float)
+
+abbrev pub IsRgb : Read → Option (Exact × ℚ) → Type 0
+IsRgb (some (it, alpha)) (some (exact, exact_alpha)) = EachNearHalf 1024 it exact × IsAmount alpha exact_alpha
+IsRgb none none = Unit {0}
+IsRgb _ _ = ⊥
+
+abbrev pub IsHsl : Read → Option (ℚ × ℚ × ℚ × ℚ) → Type 0
+IsHsl (some (it, alpha)) (some (degrees, saturation, lightness, exact_alpha)) =
+    (turn : ℚ) × IsTurnOf degrees turn × EachNearHalf 64 it (rgb_of_turn turn saturation lightness) × IsAmount alpha exact_alpha
+IsHsl none none = Unit {0}
+IsHsl _ _ = ⊥
+
+-- ---- Whole texts
+
+abbrev pub ReadsRgb : List ℕ → Read → Type 0
+ReadsRgb text result = elim (inside rgb_open rgba_open text) [
+  | some (body, has_alpha) ↦ (pieces : List Piece) × ArePieces (parts body) pieces × IsRgb result (rgb_of has_alpha pieces)
+  | none ↦ result ≡ none
+]
+
+abbrev pub ReadsHsl : List ℕ → Read → Type 0
+ReadsHsl text result = elim (inside hsl_open hsla_open text) [
+  | some (body, has_alpha) ↦ (pieces : List Piece) × ArePieces (parts body) pieces × IsHsl result (hsl_of has_alpha pieces)
+  | none ↦ result ≡ none
+]
+
+-- The same without the alpha.
+abbrev pub ColorOf : (Read → Type 0) → Option Color → Type 0
+ColorOf Reads (some color) = (alpha : Float) × Reads (some (color, alpha))
+ColorOf Reads none = Reads none
+
+-- A hexadecimal code with its `#`, or else an rgb text, an hsl text or a name in any case, in this order.
+abbrev pub ReadsColor : {Error : Type 0} → List ℕ → Result Color Error → Type 0
+ReadsColor text result = elim (maybe_color (read_hex true text)) [
+  | some color ↦ Gives (some color) result
+  | none ↦ (rgb : Option Color) × ColorOf (ReadsRgb text) rgb × elim rgb [
+      | some color ↦ Gives (some color) result
+      | none ↦ (hsl : Option Color) × ColorOf (ReadsHsl text) hsl × elim hsl [
+          | some color ↦ Gives (some color) result
+          | none ↦ Gives (color_named (in_lowercase text)) result
+        ]
+    ]
+]

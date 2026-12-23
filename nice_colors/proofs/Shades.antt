@@ -1,0 +1,132 @@
+-- Darkening and blending: each step's error, added up.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌^◌
+from Rattle.float_facts.specs use About, Bounded, clamped_float
+from Rattle.float_facts.specs.Lemmas.Steps use added, again, in_range, multiplied, off_by, plain, subtracted, tiny
+from Rattle.float_facts.specs.Lemmas.Whole use
+    byte_is, clamp_float_nearer, clamp_steps, clamped_from, fl_part, one, one_val, zero
+from Rattle.core.specs.Numbers.F64.Plain use greatest, least
+from Rattle.nice_colors.specs use IsNearest, IsPart, NearHalf, exact_mix, exact_part
+from Rattle.nice_colors.specs.Shades use mix
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, fits, of_int, rounded
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.FloatOps use sub_val
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+from RattleIntegers.Integer use pos
+from RattleSep.Proofs.Ieee.Fits use of_int-fits
+from reals.Rational.Rat use nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+some : 𝟘 ≤ tiny
+some = Q.//_nonneg 1 (2 ^ 23)
+
+-- What is left of 1 is a part too, and it is nearly exact.
+pub left_of : (x r : Float) → T (fits binary32 x) → IsPart x
+    → canonicalize r ≡ F.sub binary32 (rounded binary32 one) (rounded binary32 x)
+    → IsPart r × Within ℚ_algebra tiny (val r) (𝟙 - val x)
+unfolding fits
+left_of x r x_fits (finite, low, high) is =
+    let exact = val one - val x in
+    let from_0 : 𝟘 ≤ exact = lin (one_val.1 & high) (reify atom) unfold follows in tt in
+    let to_1 : exact ≤ 𝟙 = lin (one_val.1 & low) (reify atom) unfold follows in tt in
+    let bounded : Bounded 1 exact = (lin from_0 (reify atom) unfold follows in tt, lin to_1 (reify atom) unfold follows in tt) in
+    let same = is ∙ λ i. F.sub binary32 (again one tt one_val.0 i) (again x x_fits finite i) in
+    let (r_finite, value) = plain r _ same (sub_val binary32 one x one_val.0 finite (in_range 1 exact omega bounded)) in
+    let near = off_by 1 exact omega bounded in
+    let (above, below) = fl_part exact from_0 to_1 in
+    ((r_finite, lin (value & above) (reify atom) unfold follows in tt, lin (value & below) (reify atom) unfold follows in tt),
+      (lin (value & near.0 & one_val.1) (reify atom) unfold follows in tt,
+        lin (value & near.1 & one_val.1) (reify atom) unfold follows in tt))
+
+byte_from : (n : ℕ) → N.◌<◌ n (2 ^ 8) → (𝟘 ≤ nat n) × (nat n ≤ nat 255)
+byte_from n small = (Q.//_nonneg n 1, Q.nat_mono n 255 omega)
+
+-- The product of a byte and a part, if the part is only nearly the one that is meant.
+product : (n : ℕ) (x r : Float) (part : ℚ) → N.◌<◌ n (2 ^ 8) → T (fits binary32 x) → IsPart x
+    → Within ℚ_algebra tiny (val x) part
+    → canonicalize r ≡ F.mul binary32 (rounded binary32 (of_int binary32 (pos n))) (rounded binary32 x)
+    → About (nat 255 * tiny + nat 256 * tiny) r (nat n * part)
+product n x r part small x_fits (finite, low, high) near is =
+    let cast = byte_is n small in
+    let (from_0, to_255) = byte_from n small in
+    let same = multiple (val x) cast.1 in
+    let above = from_0 ✕ low in
+    let below = from_0 ✕ high in
+    multiplied _ x r (nat n * part) (nat 255 * tiny) 256 (of_int-fits binary32 (pos n)) x_fits cast.0 finite is omega
+      (lin (same & above) (reify atom) unfold follows in tt, lin (same & below & to_255) (reify atom) unfold follows in tt)
+      (lin (same & from_0 ✕ near.0 & to_255 ✕ some) (reify atom) unfold follows in tt,
+        lin (same & from_0 ✕ near.1 & to_255 ✕ some) (reify atom) unfold follows in tt)
+
+part_from : (n : ℕ) (t : ℚ) → N.◌<◌ n (2 ^ 8) → 𝟘 ≤ t → t ≤ 𝟙 → (𝟘 ≤ nat n * t) × (nat n * t ≤ nat 255)
+part_from n t small low high =
+    let (from_0, to_255) = byte_from n small in
+    (lin (from_0 ✕ low) (reify atom) unfold follows in tt, lin (from_0 ✕ high & to_255) (reify atom) unfold follows in tt)
+
+pub part_near : (n : ℕ) (x r : Float) (it : ℕ) → N.◌<◌ n (2 ^ 8) → T (fits binary32 x) → IsPart x
+    → canonicalize r ≡ F.mul binary32 (rounded binary32 (of_int binary32 (pos n))) (rounded binary32 x)
+    → IsNearest r it
+    → NearHalf 2048 it (exact_part n x)
+part_near n x r it small x_fits part is nearest =
+    let exact : Within ℚ_algebra tiny (val x) (val x) =
+      (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt) in
+    let (finite, near) = product n x r (val x) small x_fits part exact is in
+    let (from_0, to_255) = part_from n (val x) small part.1 part.2 in
+    let kept = clamp_float_nearer (nat 255) (nat n * val x) (nat 255 * tiny + nat 256 * tiny) r from_0 to_255 (lin some (reify atom) unfold follows in tt) finite near in
+    (lin (nearest & kept) (reify atom) unfold follows in tt, lin (nearest & kept) (reify atom) unfold follows in tt)
+
+pub mix_near : (a b : ℕ) (t left first second sum : Float) (it : ℕ)
+    → N.◌<◌ a (2 ^ 8) → N.◌<◌ b (2 ^ 8)
+    → T (fits binary32 t) → T (fits binary32 left) → T (fits binary32 first) → T (fits binary32 second)
+    → IsPart t
+    → canonicalize left ≡ F.sub binary32 (rounded binary32 one) (rounded binary32 t)
+    → canonicalize first ≡ F.mul binary32 (rounded binary32 (of_int binary32 (pos a))) (rounded binary32 left)
+    → canonicalize second ≡ F.mul binary32 (rounded binary32 (of_int binary32 (pos b))) (rounded binary32 t)
+    → canonicalize sum ≡ F.add binary32 (rounded binary32 first) (rounded binary32 second)
+    → IsNearest sum it
+    → NearHalf 1024 it (exact_mix a b t)
+mix_near a b t left first second sum it a_small b_small t_fits left_fits first_fits second_fits part left_is first_is second_is sum_is nearest =
+    let (left_part, left_near) = left_of t left t_fits part left_is in
+    let (first_finite, first_near) = product a left first (𝟙 - val t) a_small left_fits left_part left_near first_is in
+    let exact : Within ℚ_algebra tiny (val t) (val t) =
+      (lin some (reify atom) unfold follows in tt, lin some (reify atom) unfold follows in tt) in
+    let (second_finite, second_near) = product b t second (val t) b_small t_fits part exact second_is in
+    let first_from = part_from a (𝟙 - val t) a_small
+      (lin part.2 (reify atom) unfold follows in tt) (lin part.1 (reify atom) unfold follows in tt) in
+    let second_from = part_from b (val t) b_small part.1 part.2 in
+    let whole = mix a b (val t) in
+    let error = nat 1022 * tiny in
+    let (finite, near) = added first second sum whole error 512 first_fits second_fits first_finite second_finite sum_is omega
+      (lin (first_near & second_near & first_from & second_from) (reify atom) unfold follows in tt,
+        lin (first_near & second_near & first_from & second_from) (reify atom) unfold follows in tt)
+      (lin (first_near & second_near) (reify atom) unfold follows in tt, lin (first_near & second_near) (reify atom) unfold follows in tt) in
+    let from_0 : 𝟘 ≤ whole = lin (first_from & second_from) (reify atom) unfold follows in tt in
+    -- A mix is no more than the greater of the two.
+    let (_, a_most) = byte_from a a_small in
+    let (_, b_most) = byte_from b b_small in
+    let to_255 : whole ≤ nat 255 = lin (a_most ✕ part.2 & b_most ✕ part.1) (reify atom) unfold follows in tt in
+    let kept = clamp_float_nearer (nat 255) whole (error + nat 512 * tiny) sum from_0 to_255 (lin some (reify atom) unfold follows in tt) finite near in
+    (lin (nearest & kept) (reify atom) unfold follows in tt, lin (nearest & kept) (reify atom) unfold follows in tt)
+
+pub amount_is : (x raised it : Float) → raised ≡ greatest x zero → it ≡ least raised one
+    → IsPart it × (val it ≡ clamped_float 𝟙 x)
+amount_is x raised it is_raised is_it =
+    let room : 𝟘 ≤ 𝟙 = Q.//_nonneg 1 1 in
+    let (finite, value) = clamp_steps x raised it one 𝟙 one_val room is_raised is_it in
+    let (low, high) = subst (λ q. (𝟘 ≤ q) × (q ≤ 𝟙)) (sym value) (clamped_from 𝟙 x room) in
+    ((finite, low, high), value)
+
+-- `part_near` is about what is left as a float. This is about what should be left.
+pub darkened_near : (n it : ℕ) (left : Float) (amount : ℚ) → N.◌<◌ n (2 ^ 8)
+    → Within ℚ_algebra tiny (val left) (𝟙 - amount)
+    → NearHalf 2048 it (exact_part n left)
+    → NearHalf 1024 it (nat n * (𝟙 - amount))
+darkened_near n it left amount small near result =
+    let (from_0, to_255) = byte_from n small in
+    (lin (result & from_0 ✕ near.0 & to_255 ✕ some) (reify atom) unfold follows in tt,
+      lin (result & from_0 ✕ near.1 & to_255 ✕ some) (reify atom) unfold follows in tt)

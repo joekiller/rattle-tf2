@@ -22,6 +22,11 @@ inputs (prices, SKUs, colors, codes and machine IDs).
 | `parse.rs`, `rgba` | `rgb(256 0 0)` is black | Clamp to 255 | Seen |
 | `parse.rs`, `hex` | `+FFFFF` is a color | Digits only | Seen |
 | `parse.rs`, `hsl` | A negative or fractional hue is refused | Read it as an angle | Seen |
+| `html.rs` | `darkseagreen` is not a color. The table has it as `darksea_green`. | Its CSS name | Seen |
+| `helpers.rs`, `parse_percent` | `rgb(nan% 0 0)` is a color, and so is `rgb(inf% 0 0)`, since Rust's parser takes these words | Numbers only | Seen |
+| `parse.rs`, `rgba` | An alpha can be `nan` or `inf`, and `rgba(0 0 0 1.5)` has an alpha of 1.5 | Numbers only, from 0 to 1 | Seen |
+| `parse.rs`, `rgba` | `rgb(-+5 0 0)` is a color | One sign at most | Seen |
+| `color.rs`, `blend` | Gives black for an amount that is NaN, while `darken` leaves the color as it is | Leave it | Seen |
 | `hsl_color.rs`, `rotate_hue` | Takes off one turn at most: 10 + 800 gives 450 | Take off every turn | Seen |
 
 ## tf2-price 0.14.0

@@ -1,0 +1,74 @@
+-- What `level` is at the hues where one value is the greatest and another the least. `x` is how far the third is between them.
+
+from Prim.Native.Nat use ℕ
+from Rattle.nice_colors.crate.proofs.Hue use falling, flat_after, flat_before, level_high, level_low, level_mid, on_top, rising
+from Rattle.nice_colors.specs.Hsl use hill, level
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from reals.Rational.Rat use nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+nothing : 𝟘 ≤ 𝟘
+nothing = Ord.≤_refl ℚ_algebra 𝟘
+
+small : 𝟘 ≤ 1 // 8
+small = Q.//_nonneg 1 8
+
+up : (x : ℚ) → 𝟘 ≤ x → x ≤ 1 // 6 → hill x ≡ nat 6 * x
+up x low high =
+    let near = rising x 𝟘 nothing small low (lin high (reify atom) unfold follows in tt) in
+    Q.≤_antisymm _ _ (lin near (reify atom) unfold follows in tt) (lin near (reify atom) unfold follows in tt)
+
+top : (x : ℚ) → 1 // 6 ≤ x → x ≤ 1 // 2 → hill x ≡ 𝟙
+top x low high =
+    let near = on_top x 𝟘 nothing small (lin low (reify atom) unfold follows in tt) (lin high (reify atom) unfold follows in tt) in
+    Q.≤_antisymm _ _ (lin near (reify atom) unfold follows in tt) (lin near (reify atom) unfold follows in tt)
+
+down : (x : ℚ) → 1 // 2 ≤ x → x ≤ 2 // 3 → hill x ≡ nat 4 - nat 6 * x
+down x low high =
+    let near = falling x 𝟘 nothing small (lin low (reify atom) unfold follows in tt) (lin high (reify atom) unfold follows in tt) in
+    Q.≤_antisymm _ _ (lin near (reify atom) unfold follows in tt) (lin near (reify atom) unfold follows in tt)
+
+-- ---- With the hue in sixths: `h` is how far it is from where the three pieces meet.
+
+mod _ (x : ℚ) where
+  -- Between 1/6 and 1/2
+  pub level_one : (h : ℚ) → h ≡ x → 1 // 6 ≤ x → x ≤ 1 // 2 → level h ≡ 𝟙
+  level_one h is low high =
+      ap level is ∙ level_mid x (lin low (reify atom) unfold follows in tt) (lin high (reify atom) unfold follows in tt) ∙ top x low high
+
+  pub level_one_after : (h : ℚ) → h ≡ x + 𝟙 → 1 // 6 ≤ x → x ≤ 1 // 2 → level h ≡ 𝟙
+  level_one_after h is low high =
+      let past = level_high h (lin (is & low) (reify atom) unfold follows in tt) in
+      let back : h - 𝟙 ≡ x = lin is (reify atom) unfold follows in tt in
+      past ∙ ap hill back ∙ top x low high
+
+  pub level_none : (h : ℚ) → h ≡ x → 2 // 3 ≤ x → x ≤ 𝟙 → level h ≡ 𝟘
+  level_none h is low high =
+      ap level is ∙ level_mid x (lin low (reify atom) unfold follows in tt) high ∙ flat_after x low
+
+  pub level_none_before : (h : ℚ) → h ≡ x - 𝟙 → 2 // 3 ≤ x → x ≤ 𝟙 → level h ≡ 𝟘
+  level_none_before h is low high =
+      let before = level_low h (lin (is & high) (reify atom) unfold follows in tt) in
+      let back : h + 𝟙 ≡ x = lin is (reify atom) unfold follows in tt in
+      before ∙ ap hill back ∙ flat_after x low
+
+  pub level_up : (h : ℚ) → h ≡ x * 1 // 6 → 𝟘 ≤ x → x ≤ 𝟙 → level h ≡ x
+  level_up h is low high =
+      let mid = level_mid h (lin (is & low) (reify atom) unfold follows in tt) (lin (is & high) (reify atom) unfold follows in tt) in
+      let rises = up h (lin (is & low) (reify atom) unfold follows in tt) (lin (is & high) (reify atom) unfold follows in tt) in
+      mid ∙ rises ∙ lin is (reify atom) unfold follows in tt
+
+  pub level_up_after : (h : ℚ) → h ≡ 𝟙 + x * 1 // 6 → 𝟘 ≤ x → x ≤ 𝟙 → level h ≡ x
+  level_up_after h is low high =
+      let past = level_high h (lin (is & low) (reify atom) unfold follows in tt) in
+      let rises = up (h - 𝟙) (lin (is & low) (reify atom) unfold follows in tt) (lin (is & high) (reify atom) unfold follows in tt) in
+      past ∙ rises ∙ lin is (reify atom) unfold follows in tt
+
+  pub level_down : (h : ℚ) → h ≡ 2 // 3 + x * 1 // 6 → neg 𝟙 ≤ x → x ≤ 𝟘 → level h ≡ neg x
+  level_down h is low high =
+      let mid = level_mid h (lin (is & low) (reify atom) unfold follows in tt) (lin (is & high) (reify atom) unfold follows in tt) in
+      let falls = down h (lin (is & low) (reify atom) unfold follows in tt) (lin (is & high) (reify atom) unfold follows in tt) in
+      mid ∙ falls ∙ lin is (reify atom) unfold follows in tt

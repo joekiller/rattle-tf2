@@ -1,0 +1,62 @@
+-- What the functions on decimal amounts come near to, as exact fractions.
+
+from Prim.Native.Nat use ℕ
+from Rattle.float_facts.specs use clamped_float
+from Rattle.nice_colors.types use color-Color as Color
+from RattleFloats.Ieee use Float
+from RattleFloats.Ordered use Within
+from RattleFloats.Value use IsFinite, val
+from reals.Rational.Rat use nat, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+from reals.Rational.RatLaws use ℚ_algebra
+
+-- `error` is how far off it may be.
+abbrev pub Near : (error : ℚ) (value : ℕ) (exact : ℚ) → Type 0
+Near error value exact = Within ℚ_algebra error (nat value) exact
+
+-- The nearest whole number, for what lies from 0 to 255.
+abbrev pub IsNearest : Float → ℕ → Type 0
+IsNearest x value = Near (1 // 2) value (clamped_float (nat 255) x)
+
+-- As near as rounding to a whole number allows, but for a small part of 1.
+abbrev pub NearHalf : (parts : ℕ) (value : ℕ) (exact : ℚ) → Type 0
+NearHalf parts = Near (1 // 2 + 1 // parts)
+
+-- A red, a green and a blue that needn't be whole.
+pub record Exact : Type 0 where
+  pub red : ℚ
+  pub green : ℚ
+  pub blue : ℚ
+
+abbrev pub EachNearHalf : (parts : ℕ) → Color → Exact → Type 0
+EachNearHalf parts it exact =
+    NearHalf parts it.red exact.red × NearHalf parts it.green exact.green × NearHalf parts it.blue exact.blue
+
+-- ---- Darkening and blending
+
+abbrev pub IsPart : Float → Type 0
+IsPart x = IsFinite x × (𝟘 ≤ val x) × (val x ≤ 𝟙)
+
+abbrev pub exact_part : ℕ → Float → ℚ
+exact_part value part = nat value * val part
+
+abbrev pub mix : (first second : ℕ) (amount : ℚ) → ℚ
+mix first second amount = nat first * (𝟙 - amount) + nat second * amount
+
+abbrev pub exact_mix : (first second : ℕ) → Float → ℚ
+exact_mix first second amount = mix first second (val amount)
+
+-- An amount below 0 counts as 0, and one above 1 as 1. One that isn't a number is 0 too.
+abbrev pub amount_of : Float → ℚ
+amount_of = clamped_float 𝟙
+
+abbrev pub darkened : Color → Float → Exact
+darkened it amount =
+    let left = 𝟙 - amount_of amount in
+    record { red = nat it.red * left; green = nat it.green * left; blue = nat it.blue * left; }
+
+abbrev pub blended : (first second : Color) → Float → Exact
+blended first second amount = record {
+  red = mix first.red second.red (amount_of amount);
+  green = mix first.green second.green (amount_of amount);
+  blue = mix first.blue second.blue (amount_of amount);
+}

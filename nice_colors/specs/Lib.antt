@@ -1,0 +1,110 @@
+-- What the contracts of this crate mean. A value is a number below 2^8, and text is its bytes.
+
+pub mod Hex
+pub mod Hsl
+pub mod Lemmas
+pub mod Names
+pub mod Shades
+pub mod Text
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌
+from Rattle.core.specs.Numbers.Bits use of_f32
+from Rattle.core.specs.Numbers.Decimal use of_integer, of_natural
+from Rattle.core.specs.Numbers.FloatDigits use binary32, text
+from Rattle.float_facts.specs use whole
+pub from Rattle.core.specs.Numbers.Int use unsigned
+pub from Rattle.nice_colors.specs.Hex use hex_pair, hex_text, maybe_color, read_digit, read_hex, read_pair
+pub from Rattle.nice_colors.specs.Hsl use
+    AreBetween, AreBounds, AreEnds, AreNear, AreSixths, IsChannel, IsClamped, IsDesaturated, IsHslOf, IsLightened,
+    IsLightness, IsMost, IsPartOf, IsRotated, IsSaturated, IsSaturation, IsTurned,
+    IsShiftedHue, IsSlope, IsWithinDegrees, IsWithinTurn, degrees_of, exact_amount, rgb_of_floats, rgb_of_hsl, zero
+pub from Rattle.nice_colors.specs.Names use color_named, maybe_text, name_of
+pub from Rattle.nice_colors.specs.Shades use
+    EachNearHalf, IsNearest, IsPart, NearHalf, amount_of, blended, darkened, exact_mix, exact_part
+pub from Rattle.nice_colors.specs.Text use
+    ArePieces, ColorOf, IsMaybeAmount, IsMaybeByte, IsMaybeTurn, ReadsColor, ReadsHsl, ReadsRgb, alpha_of, byte_of, channel_of,
+    degrees_in, inside, last_of, maybe_inside, parts, percent_of
+pub from Rattle.text_facts.specs use finite_float
+pub from Rattle.nice_colors.types use color-Color as Color
+pub from Rattle.core.specs.Text.Str use in_lowercase
+pub from Rattle.std.specs.Fmt use exactly
+from RattleFloats.Ieee use Float
+from RattleFloats.Ordered use Within
+from RattleFloats.Value use IsFinite, val
+from RattleIntegers.Integer use pos, ℤ
+from reals.Rational.Rat use nat, 𝟘, ◌*◌ as ◌*ℚ◌, ◌//◌, ◌≤◌
+from reals.Rational.RatLaws use ℚ_algebra
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+
+abbrev pub black : Color
+black = record { red = 0; green = 0; blue = 0; }
+
+abbrev pub values_of : Color → List ℕ
+values_of it = [ it.red, it.green, it.blue ]
+
+-- ---- Numbers, as in 0xRRGGBB
+
+abbrev pub number_of : Color → ℕ
+number_of it = it.red * 65536 + it.green * 256 + it.blue
+
+-- What is above the lowest 24 bits is left out.
+abbrev pub of_number : ℕ → Color
+of_number n = record { red = n / 65536 % 256; green = n / 256 % 256; blue = n % 256; }
+
+abbrev pub integer : ℕ → ℤ
+integer = pos
+
+-- ---- Text
+
+-- "rgb(RED GREEN BLUE)"
+abbrev pub rgb_text : Color → List ℕ
+rgb_text it =
+    [ 114, 103, 98, 40 ] ++ of_natural it.red ++ [ 32 ] ++ of_natural it.green ++ [ 32 ] ++ of_natural it.blue ++ [ 41 ]
+
+abbrev pub float_text : Float → List ℕ
+float_text it = text binary32 (of_f32 it)
+
+-- "rgba(RED GREEN BLUE ALPHA)"
+abbrev pub rgba_text : Color → Float → List ℕ
+rgba_text it alpha =
+    [ 114, 103, 98, 97, 40 ] ++ of_natural it.red ++ [ 32 ] ++ of_natural it.green ++ [ 32 ] ++ of_natural it.blue ++ [ 32 ]
+    ++ float_text alpha ++ [ 41 ]
+
+-- The alpha is brought between 0 and 1 first.
+abbrev pub IsRgbaText : Color → Float → List ℕ → Type 0
+IsRgbaText it alpha result = (shown : Float) × IsClamped 1 alpha shown × (result ≡ rgba_text it shown)
+
+-- "HUE SATURATION% LIGHTNESS%", and the rest
+abbrev pub hsl_values : ℤ → Float → Float → (rest : List ℕ) → List ℕ
+hsl_values hue saturation lightness rest =
+    of_integer hue ++ [ 32 ] ++ float_text saturation ++ [ 37, 32 ] ++ float_text lightness ++ [ 37 ] ++ rest
+
+-- The number is the percentage that the part is, to three decimal places.
+abbrev pub IsPercentage : Float → Float → Type 0
+IsPercentage part it =
+    IsPart part → (thousandths : ℕ)
+      × Within ℚ_algebra (1 // 65536) (val it) (1 // 1000 *ℚ nat thousandths)
+      × Within ℚ_algebra (35 // 64) (nat thousandths) (nat 100000 *ℚ val part)
+
+abbrev pub AreWholeDegrees : Float → ℤ → Type 0
+AreWholeDegrees hue it =
+    IsFinite hue → 𝟘 ≤ val hue → val hue ≤ nat 360 → Within ℚ_algebra (1 // 2) (whole it) (val hue)
+
+-- What is written in place of the color's hue, saturation and lightness: a whole number of degrees, and two percentages.
+abbrev pub AreShown : Color → (hue : ℤ) (saturation lightness : Float) → Type 0
+AreShown it hue saturation lightness =
+    (h s l : Float) × IsHslOf it.red it.green it.blue (h, s, l)
+      × Within ℚ_algebra (1 // 2) (whole hue) (val h) × IsPercentage s saturation × IsPercentage l lightness
+
+-- "hsl(HUE SATURATION% LIGHTNESS%)"
+abbrev pub IsHslText : Color → List ℕ → Type 0
+IsHslText it result =
+    (hue : ℤ) × (saturation lightness : Float) × AreShown it hue saturation lightness
+      × (result ≡ [ 104, 115, 108, 40 ] ++ hsl_values hue saturation lightness [ 41 ])
+
+-- "hsla(HUE SATURATION% LIGHTNESS% ALPHA)"
+abbrev pub IsHslaText : Color → Float → List ℕ → Type 0
+IsHslaText it alpha result =
+    (hue : ℤ) × (saturation lightness shown : Float) × AreShown it hue saturation lightness × IsClamped 1 alpha shown
+      × (result ≡ [ 104, 115, 108, 97, 40 ] ++ hsl_values hue saturation lightness ([ 32 ] ++ float_text shown ++ [ 41 ]))

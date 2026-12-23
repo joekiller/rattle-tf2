@@ -1,0 +1,720 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Change
+pub mod Convert
+pub mod Hue
+pub mod Levels
+pub mod Names
+pub mod Reading
+pub mod Remainder
+pub mod Shades
+pub mod Sixths
+pub mod Splitting
+pub mod Turn
+pub mod Whole
+pub mod Writing
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from RattleIntegers.Proofs.Integer use integers
+from Rattle.nice_colors.crate.proofs.Reading use
+    alpha_number, alpha_percent, byte_part, byte_says, channel_number, channel_percent, degrees_say, finite_is, fitted,
+    has_text, hundredth, just_so, number_says, one_amount, percent_says
+from Rattle.nice_colors.crate.proofs.Remainder use euclid_is, part_of_turn, same_degrees
+from Rattle.nice_colors.crate.proofs.Splitting use Follows, all_done, empty_length, next_part, one_more
+from Rattle.nice_colors.crate.proofs.Whole use byte_missing, hsl_near, hsl_reads, rgb_near, rgb_no_blue, rgb_no_green, rgb_reads
+from Rattle.nice_colors.crate.proofs.Writing use degrees_are, percentage_is
+from Rattle.text_facts.specs.Lemmas.Ends use back_is, begins_is, front_is, now_of
+from Rattle.text_facts.specs.Lemmas.Numbers use gives_float, gives_integer, gives_natural
+from Rattle.nice_colors.crate.proofs.Turn use
+    amounts_near, clamped_part, degrees_near, f360, f360_val, hue_down, hue_kept, hue_up, least_of, most_dark, most_light, shifted, value_near
+from Rattle.nice_colors.specs use color_named
+from Rattle.float_facts.specs.Lemmas.Whole use clamp_steps, clamped_byte, one, one_val
+from Rattle.nice_colors.crate.proofs.Hue use at_bottom, at_top, first_sixth, last_sixth, not_turned, turned_down, turned_up
+from Rattle.nice_colors.crate.proofs.Change use color_from, color_wider, few_degrees, itself, less_near, more_near, rotated
+from Rattle.nice_colors.crate.proofs.Convert use lightness_is, part_is, saturation_dark, saturation_light, slope_is
+from Rattle.nice_colors.crate.proofs.Hue use six, six_val, some as some_tiny, two, two_val
+from Rattle.nice_colors.crate.proofs.Sixths use
+    blue_down, blue_up, color_is, either, four, four_fits, four_val, gray, green_down, green_up, moved_by, red_down, red_up,
+    six_fits, two_fits
+from Rattle.nice_colors.crate.proofs.Names use is_found, is_passed
+from Rattle.nice_colors.crate.proofs.Shades use amount_is, darkened_near, left_of, mix_near, part_near
+from Rattle.nice_colors.specs use EachNearHalf, IsLightness, NearHalf, amount_of, degrees_of, rgb_of_hsl
+from Rattle.nice_colors.specs.Hsl use scaled
+from Rattle.nice_colors.specs.Text use
+    IsMaybeAmount, IsMaybeByte, IsMaybeTurn, byte_of, channel_of, close, degrees_in, i64_max, last_of, percent_of, percent_sign, point, zero_point
+from Rattle.text_facts.specs use finite_float, integer, natural, starts, then
+from Rattle.float_facts.specs use clamped
+from native.Bool use ltb
+from std.Bool use cond, false, true, ◌||◌
+from std.Option use none, some
+from Rattle.nice_colors.specs.Shades use mix
+from Rattle.float_facts.specs.Lemmas.Steps use tiny
+from RattleFloats.Ordered use Within
+from RattleFloats.Value use val
+from reals.Rational.Rat use nat, neg, 𝟙, ◌*◌, ◌-◌, ◌//◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+from std.List use [], append-nil, append_assoc, ◌∷◌
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+use Rattle.nice_colors.crate.needs as needs
+
+pub ruleset default_tactic = (auto, integers, append-nil, append_assoc)
+
+
+-- ---- Color names
+
+pub html-from_html_color_name-returns-then-eq {𝓁} : needs.html-from_html_color_name-returns-then-eq-goal {𝓁}
+html-from_html_color_name-returns-then-eq known =
+    let taken : known.loop-name.name-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new =
+      grind only (known.next.ensures.value.lower, known.in-Some.is) in
+    is_found known.loop-name.invariant taken (grind only (known.eq.ensures.value, known.as_str.ensures.value)) known.if-eq.is
+      ∙ ap color_named known.to_ascii_lowercase-lowercase.ensures.value
+
+pub html-from_html_color_name-loop-name-preserved {𝓁} : needs.html-from_html_color_name-loop-name-preserved-goal {𝓁}
+html-from_html_color_name-loop-name-preserved known =
+    let taken : known.loop-name.name-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new =
+      grind only (known.next.ensures.value.lower, known.in-Some.is) in
+    is_passed known.loop-name.invariant taken (grind only (known.eq.ensures.value, known.as_str.ensures.value)) known.if-eq.is
+
+-- ---- Decimal amounts
+
+pub helpers-float_to_value-returns {𝓁} : needs.helpers-float_to_value-returns-goal {𝓁}
+helpers-float_to_value-returns known =
+    clamped_byte known.args.value known.max.result known.min.result known.round.result known.cast.result
+      known.max.ensures.value known.min.ensures.value known.round.ensures.value known.cast.ensures.value
+
+pub helpers-part_of-returns {𝓁} : needs.helpers-part_of-returns-goal {𝓁}
+helpers-part_of-returns known =
+    part_near known.args.value known.args.part known.mul.result known.float_to_value.result known.ranges.value
+      known.ranges.part.0 known.requires known.mul.ensures.value known.float_to_value.ensures.value
+
+pub helpers-mix-returns {𝓁} : needs.helpers-mix-returns-goal {𝓁}
+helpers-mix-returns known =
+    mix_near known.args.first known.args.second known.args.amount known.sub.result known.mul.result known.mul-2.result
+      known.add.result known.float_to_value.result known.ranges.first known.ranges.second known.ranges.amount.0
+      known.sub.range.0 known.mul.range.0 known.mul-2.range.0 known.requires known.sub.ensures.value
+      known.mul.ensures.value known.mul-2.ensures.value known.add.ensures.value known.float_to_value.ensures.value
+
+-- What is left after darkening, for all three.
+pub color-impl-Color-darken-part_of-requires {𝓁} : needs.color-impl-Color-darken-part_of-requires-goal {𝓁}
+color-impl-Color-darken-part_of-requires known =
+    let (part, _) = amount_is known.args.amount known.max.result known.min.result known.max.ensures.value known.min.ensures.value in
+    (left_of known.min.result known.sub-left.result known.min.range.0 part known.sub-left.ensures.value).0
+
+pub color-impl-Color-darken-part_of-2-requires {𝓁} : needs.color-impl-Color-darken-part_of-2-requires-goal {𝓁}
+color-impl-Color-darken-part_of-2-requires known = color-impl-Color-darken-part_of-requires known.at-part_of-requires
+
+pub color-impl-Color-darken-part_of-3-requires {𝓁} : needs.color-impl-Color-darken-part_of-3-requires-goal {𝓁}
+color-impl-Color-darken-part_of-3-requires known = color-impl-Color-darken-part_of-requires known.at-part_of-requires
+
+pub color-impl-Color-darken-returns {𝓁} : needs.color-impl-Color-darken-returns-goal {𝓁}
+color-impl-Color-darken-returns known =
+    let (part, value) = amount_is known.args.amount known.max.result known.min.result known.max.ensures.value known.min.ensures.value in
+    let (_, near) = left_of known.min.result known.sub-left.result known.min.range.0 part known.sub-left.ensures.value in
+    let near' = subst (λ q. Within ℚ_algebra tiny (val known.sub-left.result) (𝟙 - q)) value near in
+    (darkened_near _ _ known.sub-left.result _ known.ranges.self-red near' known.part_of.ensures.value,
+      darkened_near _ _ known.sub-left.result _ known.ranges.self-green near' known.part_of-2.ensures.value,
+      darkened_near _ _ known.sub-left.result _ known.ranges.self-blue near' known.part_of-3.ensures.value)
+
+pub color-impl-Color-blend-mix-requires {𝓁} : needs.color-impl-Color-blend-mix-requires-goal {𝓁}
+color-impl-Color-blend-mix-requires known =
+    (amount_is known.args.amount known.max.result known.min-amount.result known.max.ensures.value known.min-amount.ensures.value).0
+
+pub color-impl-Color-blend-mix-2-requires {𝓁} : needs.color-impl-Color-blend-mix-2-requires-goal {𝓁}
+color-impl-Color-blend-mix-2-requires known = color-impl-Color-blend-mix-requires known.at-mix-requires
+
+pub color-impl-Color-blend-mix-3-requires {𝓁} : needs.color-impl-Color-blend-mix-3-requires-goal {𝓁}
+color-impl-Color-blend-mix-3-requires known = color-impl-Color-blend-mix-requires known.at-mix-requires
+
+pub color-impl-Color-blend-returns {𝓁} : needs.color-impl-Color-blend-returns-goal {𝓁}
+color-impl-Color-blend-returns known =
+    let (_, value) = amount_is known.args.amount known.max.result known.min-amount.result known.max.ensures.value known.min-amount.ensures.value in
+    (subst (λ q. NearHalf 1024 known.mix.result (mix known.args.self.now.red known.args.other.red q)) value known.mix.ensures.value,
+      subst (λ q. NearHalf 1024 known.mix-2.result (mix known.args.self.now.green known.args.other.green q)) value known.mix-2.ensures.value,
+      subst (λ q. NearHalf 1024 known.mix-3.result (mix known.args.self.now.blue known.args.other.blue q)) value known.mix-3.ensures.value)
+
+-- ---- Hue, saturation and lightness
+
+pub helpers-fit_percent-returns {𝓁} : needs.helpers-fit_percent-returns-goal {𝓁}
+helpers-fit_percent-returns known =
+    clamp_steps known.args.value known.max.result known.min.result one 𝟙 one_val (Q.//_nonneg 1 1)
+      known.max.ensures.value known.min.ensures.value
+
+pub helpers-conversions-within_turn-returns-then-hue-lt0 {𝓁} : needs.helpers-conversions-within_turn-returns-then-hue-lt0-goal {𝓁}
+helpers-conversions-within_turn-returns-then-hue-lt0 known =
+    turned_up known.args.hue known.add.result known.ranges.hue.0 known.requires known.if-hue-lt0.is known.add.ensures.value
+
+pub helpers-conversions-within_turn-returns-then-hue-gt {𝓁} : needs.helpers-conversions-within_turn-returns-then-hue-gt-goal {𝓁}
+helpers-conversions-within_turn-returns-then-hue-gt known =
+    turned_down known.args.hue known.sub.result known.ranges.hue.0 known.requires known.if-hue-gt.is known.sub.ensures.value
+
+pub helpers-conversions-within_turn-returns {𝓁} : needs.helpers-conversions-within_turn-returns-goal {𝓁}
+helpers-conversions-within_turn-returns known =
+    not_turned known.args.hue known.requires known.if-hue-lt0.is known.if-hue-gt.is
+
+pub helpers-conversions-hue_to_rgb-returns-then-hue-div {𝓁} : needs.helpers-conversions-hue_to_rgb-returns-then-hue-div-goal {𝓁}
+helpers-conversions-hue_to_rgb-returns-then-hue-div known =
+    first_sixth known.args.m1 known.args.m2 known.ranges.m1.0 known.ranges.m2.0 known.requires.0
+      known.args.hue known.within_turn-hue.result known.div.result known.sub.result known.mul.result
+      known.mul-then-hue-div.result known.add.result
+      known.within_turn-hue.range.0 known.sub.range.0 known.mul.range.0 known.mul-then-hue-div.range.0
+      known.within_turn-hue.ensures.value known.div.ensures.value known.if-hue-div.is
+      known.sub.ensures.value known.mul.ensures.value known.mul-then-hue-div.ensures.value known.add.ensures.value
+
+pub helpers-conversions-hue_to_rgb-returns-then-hue-div-2 {𝓁} : needs.helpers-conversions-hue_to_rgb-returns-then-hue-div-2-goal {𝓁}
+helpers-conversions-hue_to_rgb-returns-then-hue-div-2 known =
+    at_top known.args.m1 known.args.m2 known.ranges.m1.0 known.ranges.m2.0 known.requires.0
+      known.args.hue known.within_turn-hue.result known.div.result known.div-2.result
+      known.within_turn-hue.ensures.value known.div.ensures.value known.if-hue-div.is
+      known.div-2.ensures.value known.if-hue-div-2.is
+
+pub helpers-conversions-hue_to_rgb-returns-then-hue-div-3 {𝓁} : needs.helpers-conversions-hue_to_rgb-returns-then-hue-div-3-goal {𝓁}
+helpers-conversions-hue_to_rgb-returns-then-hue-div-3 known =
+    last_sixth known.args.m1 known.args.m2 known.ranges.m1.0 known.ranges.m2.0 known.requires.0
+      known.args.hue known.within_turn-hue.result known.div-2.result known.div-3.result known.div-then-hue-div.result
+      known.sub-then-hue-div-2.result known.sub-then-hue-div.result known.mul-then-hue-div-2.result
+      known.mul-then-hue-div-3.result known.add-then-hue-div.result
+      known.within_turn-hue.range.0 known.div-then-hue-div.range.0 known.sub-then-hue-div-2.range.0
+      known.sub-then-hue-div.range.0 known.mul-then-hue-div-2.range.0 known.mul-then-hue-div-3.range.0
+      known.within_turn-hue.ensures.value known.div-2.ensures.value known.if-hue-div-2.is
+      known.div-3.ensures.value known.if-hue-div-3.is
+      known.sub-then-hue-div.ensures.value known.div-then-hue-div.ensures.value known.sub-then-hue-div-2.ensures.value
+      known.mul-then-hue-div-2.ensures.value known.mul-then-hue-div-3.ensures.value known.add-then-hue-div.ensures.value
+
+pub helpers-conversions-hue_to_rgb-returns {𝓁} : needs.helpers-conversions-hue_to_rgb-returns-goal {𝓁}
+helpers-conversions-hue_to_rgb-returns known =
+    at_bottom known.args.m1 known.args.m2 known.ranges.m1.0 known.ranges.m2.0 known.requires.0
+      known.args.hue known.within_turn-hue.result known.div-3.result
+      known.within_turn-hue.ensures.value known.div-3.ensures.value known.if-hue-div-3.is
+
+pub helpers-conversions-most_of-returns-then-lightness-le {𝓁} : needs.helpers-conversions-most_of-returns-then-lightness-le-goal {𝓁}
+helpers-conversions-most_of-returns-then-lightness-le known =
+    most_dark known.args.saturation known.args.lightness known.ranges.saturation.0 known.ranges.lightness.0
+      known.requires.0 known.requires.1 known.add.result known.mul.result known.add.range.0
+      known.if-lightness-le.is known.add.ensures.value known.mul.ensures.value
+
+pub helpers-conversions-most_of-returns {𝓁} : needs.helpers-conversions-most_of-returns-goal {𝓁}
+helpers-conversions-most_of-returns known =
+    most_light known.args.saturation known.args.lightness known.ranges.saturation.0 known.ranges.lightness.0
+      known.requires.0 known.requires.1 known.add-2.result known.mul-2.result known.sub.result
+      known.add-2.range.0 known.mul-2.range.0
+      known.if-lightness-le.is known.add-2.ensures.value known.mul-2.ensures.value known.sub.ensures.value
+
+pub helpers-conversions-turn_to_rgb-hue_to_rgb-requires {𝓁} : needs.helpers-conversions-turn_to_rgb-hue_to_rgb-requires-goal {𝓁}
+helpers-conversions-turn_to_rgb-hue_to_rgb-requires known =
+    let (hue_part, s_part, l_part) = known.requires in
+    ((least_of known.args.saturation known.args.lightness known.ranges.saturation.0 known.ranges.lightness.0 s_part l_part
+        known.mul.result known.sub-m1.result known.most_of-m2.result known.mul.range.0 known.most_of-m2.range.0
+        known.most_of-m2.ensures.value known.mul.ensures.value known.sub-m1.ensures.value).0,
+      (hue_up known.args.hue known.ranges.hue.0 hue_part known.div.result known.add.result known.div.range.0
+        known.div.ensures.value known.add.ensures.value).0)
+
+pub helpers-conversions-turn_to_rgb-hue_to_rgb-2-requires {𝓁} : needs.helpers-conversions-turn_to_rgb-hue_to_rgb-2-requires-goal {𝓁}
+helpers-conversions-turn_to_rgb-hue_to_rgb-2-requires known =
+    ((helpers-conversions-turn_to_rgb-hue_to_rgb-requires known.at-hue_to_rgb-requires).0,
+      (hue_kept known.args.hue known.ranges.hue.0 known.requires.0).0)
+
+pub helpers-conversions-turn_to_rgb-hue_to_rgb-3-requires {𝓁} : needs.helpers-conversions-turn_to_rgb-hue_to_rgb-3-requires-goal {𝓁}
+helpers-conversions-turn_to_rgb-hue_to_rgb-3-requires known =
+    ((helpers-conversions-turn_to_rgb-hue_to_rgb-requires known.at-hue_to_rgb-requires).0,
+      (hue_down known.args.hue known.ranges.hue.0 known.requires.0 known.div-2.result known.sub.result known.div-2.range.0
+        known.div-2.ensures.value known.sub.ensures.value).0)
+
+pub helpers-conversions-turn_to_rgb-returns {𝓁} : needs.helpers-conversions-turn_to_rgb-returns-goal {𝓁}
+helpers-conversions-turn_to_rgb-returns known =
+    let (hue_part, s_part, l_part) = known.requires in
+    let s_fits = known.ranges.saturation.0 in
+    let l_fits = known.ranges.lightness.0 in
+    let most = known.most_of-m2.ensures.value in
+    let low = known.sub-m1.result in
+    let high = known.most_of-m2.result in
+    let (_, least) = least_of known.args.saturation known.args.lightness s_fits l_fits s_part l_part
+      known.mul.result low high known.mul.range.0 known.most_of-m2.range.0 most known.mul.ensures.value known.sub-m1.ensures.value in
+    let hue_fits = known.ranges.hue.0 in
+    let (_, up) = hue_up known.args.hue hue_fits hue_part known.div.result known.add.result known.div.range.0
+      known.div.ensures.value known.add.ensures.value in
+    let (_, kept) = hue_kept known.args.hue hue_fits hue_part in
+    let (_, down) = hue_down known.args.hue hue_fits hue_part known.div-2.result known.sub.result known.div-2.range.0
+      known.div-2.ensures.value known.sub.ensures.value in
+    (value_near _ _ s_fits l_fits s_part l_part low high _ _ known.mul-2.result _ _ known.hue_to_rgb.range.0 most least up
+        known.hue_to_rgb.ensures.value known.mul-2.ensures.value known.float_to_value-r.ensures.value,
+      value_near _ _ s_fits l_fits s_part l_part low high _ _ known.mul-3.result _ _ known.hue_to_rgb-2.range.0 most least kept
+        known.hue_to_rgb-2.ensures.value known.mul-3.ensures.value known.float_to_value-g.ensures.value,
+      value_near _ _ s_fits l_fits s_part l_part low high _ _ known.mul-4.result _ _ known.hue_to_rgb-3.range.0 most least down
+        known.hue_to_rgb-3.ensures.value known.mul-4.ensures.value known.float_to_value-b.ensures.value)
+
+pub helpers-conversions-hsl_to_rgb-turn_to_rgb-requires {𝓁} : needs.helpers-conversions-hsl_to_rgb-turn_to_rgb-requires-goal {𝓁}
+helpers-conversions-hsl_to_rgb-turn_to_rgb-requires known =
+    ((degrees_near known.args.hue known.max.result known.min-hue.result known.div.result known.min-hue.range.0
+        known.max.ensures.value known.min-hue.ensures.value known.div.ensures.value).0,
+      clamped_part known.args.saturation known.fit_percent.result known.fit_percent.ensures.value,
+      clamped_part known.args.lightness known.fit_percent-2.result known.fit_percent-2.ensures.value)
+
+pub helpers-conversions-hsl_to_rgb-returns {𝓁} : needs.helpers-conversions-hsl_to_rgb-returns-goal {𝓁}
+helpers-conversions-hsl_to_rgb-returns known =
+    let (_, near) = degrees_near known.args.hue known.max.result known.min-hue.result known.div.result known.min-hue.range.0
+      known.max.ensures.value known.min-hue.ensures.value known.div.ensures.value in
+    let s_is = known.fit_percent.ensures.value in
+    let l_is = known.fit_percent-2.ensures.value in
+    let s_part = clamped_part known.args.saturation known.fit_percent.result s_is in
+    let l_part = clamped_part known.args.lightness known.fit_percent-2.result l_is in
+    let (red, green, blue) = known.turn_to_rgb.ensures.value in
+    let each = amounts_near known.fit_percent.result known.fit_percent-2.result (amount_of known.args.saturation) (amount_of known.args.lightness) in
+    (each _ _ _ s_part l_part s_is.1 l_is.1 (shifted _ _ (1 // 3) near) red,
+      each _ _ _ s_part l_part s_is.1 l_is.1 near green,
+      each _ _ _ s_part l_part s_is.1 l_is.1 (shifted _ _ (neg (1 // 3)) near) blue)
+
+-- ---- Text
+
+pub parse-inside-returns-in_err-strip_suffix {𝓁} : needs.parse-inside-returns-in_err-strip_suffix-goal {𝓁}
+parse-inside-returns-in_err-strip_suffix known =
+    let front = front_is known.args.name.now known.args.text.now known.strip_prefix.result known.strip_prefix.ensures.value in
+    let back = back_is close known.in-Some.field-0.now known.strip_suffix.result known.strip_suffix.ensures.value in
+    grind only (front, back, known.in-Some.is, known.in_err-strip_suffix.is)
+
+pub parse-inside-returns-in-Some {𝓁} : needs.parse-inside-returns-in-Some-goal {𝓁}
+parse-inside-returns-in-Some known =
+    let front = front_is known.args.name.now known.args.text.now known.strip_prefix.result known.strip_prefix.ensures.value in
+    let back = back_is close known.in-Some.field-0.now known.strip_suffix.result known.strip_suffix.ensures.value in
+    grind only (front, back, known.in-Some.is, known.in_ok-strip_suffix.is)
+
+pub parse-inside-returns-in_err-rest {𝓁} : needs.parse-inside-returns-in_err-rest-goal {𝓁}
+parse-inside-returns-in_err-rest known =
+    let front = front_is known.args.name.now known.args.text.now known.strip_prefix.result known.strip_prefix.ensures.value in
+    let front' = front_is known.args.name_alpha.now known.args.text.now known.strip_prefix-rest.result known.strip_prefix-rest.ensures.value in
+    grind only (front, front', known.in-None.is, known.in_err-rest.is)
+
+pub parse-inside-returns-in_err-strip_suffix-2 {𝓁} : needs.parse-inside-returns-in_err-strip_suffix-2-goal {𝓁}
+parse-inside-returns-in_err-strip_suffix-2 known =
+    let front = front_is known.args.name.now known.args.text.now known.strip_prefix.result known.strip_prefix.ensures.value in
+    let front' = front_is known.args.name_alpha.now known.args.text.now known.strip_prefix-rest.result known.strip_prefix-rest.ensures.value in
+    let back = back_is close known.in_ok-rest.field-0.now known.strip_suffix-2.result known.strip_suffix-2.ensures.value in
+    grind only (front, front', back, known.in-None.is, known.in_ok-rest.is, known.in_err-strip_suffix-2.is)
+
+pub parse-inside-returns {𝓁} : needs.parse-inside-returns-goal {𝓁}
+parse-inside-returns known =
+    let front = front_is known.args.name.now known.args.text.now known.strip_prefix.result known.strip_prefix.ensures.value in
+    let front' = front_is known.args.name_alpha.now known.args.text.now known.strip_prefix-rest.result known.strip_prefix-rest.ensures.value in
+    let back = back_is close known.in_ok-rest.field-0.now known.strip_suffix-2.result known.strip_suffix-2.ensures.value in
+    grind only (front, front', back, known.in-None.is, known.in_ok-rest.is, known.in_ok-strip_suffix-2.is)
+
+pub parse-pieces-loop-part-preserved {𝓁} : needs.parse-pieces-loop-part-preserved-goal {𝓁}
+parse-pieces-loop-part-preserved known =
+    let (splits, so_far) = known.loop-part.invariant in
+    let next = subst (λ it. Follows known.loop-part.part-iterator it known.borrow-next.new) known.in-Some.is
+      (next_part _ _ _ _ splits known.next.ensures.value.lower) in
+    let empty = empty_length known.trim-piece.result.now in
+    (next.0,
+      one_more _ _ _ _ _ known.in-Some.field-0 known.trim-piece.result next.1 known.trim-piece.ensures.value
+        (λ others. grind (auto, empty, append_assoc known.loop-part.pieces [ known.trim-piece.result ] others)) so_far)
+
+pub parse-pieces-returns {𝓁} : needs.parse-pieces-returns-goal {𝓁}
+parse-pieces-returns known =
+    let (splits, so_far) = known.loop-part.invariant in
+    let next = subst (λ it. Follows known.loop-part.part-iterator it known.borrow-next.new) known.in-None.is
+      (next_part _ _ _ _ splits known.next.ensures.value.lower) in
+    all_done _ _ _ next.1 so_far
+
+pub parse-finite-returns-in_err-value {𝓁} : needs.parse-finite-returns-in_err-value-goal {𝓁}
+parse-finite-returns-in_err-value known =
+    grind (auto, gives_float known.args.text.now known.parse.result known.parse.ensures.value)
+
+pub parse-finite-returns {𝓁} : needs.parse-finite-returns-goal {𝓁}
+parse-finite-returns known =
+    grind (auto, gives_float known.args.text.now known.parse.result known.parse.ensures.value)
+
+pub parse-percent-returns-in-Some {𝓁} : needs.parse-percent-returns-in-Some-goal {𝓁}
+parse-percent-returns-in-Some known =
+    let back = back_is percent_sign known.args.text.now known.strip_suffix.result known.strip_suffix.ensures.value in
+    let x = known.in_ok-finite.field-0 in
+    let read : finite_float known.in-Some.field-0.now ≡ some x = sym known.finite.ensures.value ∙ known.in_ok-finite.is in
+    let near = hundredth x known.div.result known.fit_percent.result known.ranges-value-field-0.value.0
+      (finite_is known.in-Some.field-0.now x read) known.div.ensures.value known.fit_percent.ensures.value in
+    let says : percent_of known.args.text.now ≡ some (clamped 𝟙 (val x * 1 // 100)) =
+      percent_says known.args.text.now known.in-Some.field-0.now x (back ∙ ap now_of known.in-Some.is) read in
+    subst (IsMaybeAmount (some known.fit_percent.result)) (sym says) near
+
+pub parse-percent-returns-then-starts_with {𝓁} : needs.parse-percent-returns-then-starts_with-goal {𝓁}
+parse-percent-returns-then-starts_with known =
+    let text = known.args.text.now in
+    let back = back_is percent_sign text known.strip_suffix.result known.strip_suffix.ensures.value in
+    let x = known.in_ok-finite-2.field-0 in
+    let read : finite_float text ≡ some x = sym known.finite-then-starts_with.ensures.value ∙ known.in_ok-finite-2.is in
+    let near = fitted x known.fit_percent-then-starts_with.result (finite_is text x read) known.fit_percent-then-starts_with.ensures.value in
+    let one = begins_is zero_point text known.starts_with.result known.starts_with.ensures.value in
+    let begins : starts zero_point text || starts point text ≡ true = grind (auto, one, begins_is point text) in
+    let says : percent_of text ≡ some (clamped 𝟙 (val x)) = number_says text x (back ∙ ap now_of known.in-None.is) begins read in
+    subst (IsMaybeAmount (some known.fit_percent-then-starts_with.result)) (sym says) near
+
+pub parse-turn-returns {𝓁} : needs.parse-turn-returns-goal {𝓁}
+parse-turn-returns known =
+    let text = known.args.text.now in
+    let x = known.in_ok-finite.field-0 in
+    let read : finite_float text ≡ some x = sym known.finite.ensures.value ∙ known.in_ok-finite.is in
+    let near = part_of_turn x known.rem.result known.add.result known.rem-2.result known.div.result
+      known.rem.range.0 known.rem-2.range.0 (finite_is text x read) known.rem.ensures.value known.add.ensures.value
+      known.rem-2.ensures.value known.div.ensures.value in
+    subst (IsMaybeTurn (some known.div.result)) (sym (degrees_say text x read)) near
+
+pub parse-channel-returns-then-is_some {𝓁} : needs.parse-channel-returns-then-is_some-goal {𝓁}
+parse-channel-returns-then-is_some known =
+    let text = known.args.text.now in
+    let found = known.strip_suffix.result in
+    let some_text : has_text found ≡ true = grind only (known.is_some.ensures.value, known.if-is_some.is) in
+    channel_percent text found (back_is percent_sign text found known.strip_suffix.ensures.value) known.part_of.result known.in_ok-percent.field-0
+      some_text (subst (λ it. IsMaybeAmount it (percent_of text)) known.in_ok-percent.is known.percent.ensures.value) known.part_of.ensures.value
+
+pub parse-channel-returns-in_err-ok {𝓁} : needs.parse-channel-returns-in_err-ok-goal {𝓁}
+parse-channel-returns-in_err-ok known =
+    let text = known.args.text.now in
+    let found = known.strip_suffix.result in
+    let no_text : has_text found ≡ false = grind only (known.is_some.ensures.value, known.if-is_some.is) in
+    let says = channel_number text found (back_is percent_sign text found known.strip_suffix.ensures.value) no_text in
+    let nothing : integer i64_max text ≡ none =
+      grind only (gives_integer i64_max text known.parse.result known.parse.ensures.value, known.ok.ensures.value, known.in_err-ok.is) in
+    rw says (rw nothing tt)
+
+pub parse-channel-returns {𝓁} : needs.parse-channel-returns-goal {𝓁}
+parse-channel-returns known =
+    let text = known.args.text.now in
+    let found = known.strip_suffix.result in
+    let no_text : has_text found ≡ false = grind only (known.is_some.ensures.value, known.if-is_some.is) in
+    let says = channel_number text found (back_is percent_sign text found known.strip_suffix.ensures.value) no_text in
+    let n = known.in_ok-ok.field-0 in
+    let reads : integer i64_max text ≡ some n =
+      grind only (gives_integer i64_max text known.parse.result known.parse.ensures.value, known.ok.ensures.value, known.in_ok-ok.is) in
+    rw says (rw reads (subst (λ it. NearHalf 1024 it (nat (byte_of n))) (sym known.fit_value.ensures.value) (just_so (byte_of n))))
+
+pub parse-alpha-returns-then-is_some {𝓁} : needs.parse-alpha-returns-then-is_some-goal {𝓁}
+parse-alpha-returns-then-is_some known =
+    let text = known.args.text.now in
+    let found = known.strip_suffix.result in
+    let some_text : has_text found ≡ true = grind only (known.is_some.ensures.value, known.if-is_some.is) in
+    let says = alpha_percent text found (back_is percent_sign text found known.strip_suffix.ensures.value) some_text in
+    subst (IsMaybeAmount known.percent.result) (sym says) known.percent.ensures.value
+
+pub parse-alpha-returns-then-value-gt1 {𝓁} : needs.parse-alpha-returns-then-value-gt1-goal {𝓁}
+parse-alpha-returns-then-value-gt1 known =
+    let text = known.args.text.now in
+    let found = known.strip_suffix.result in
+    let no_text : has_text found ≡ false = grind only (known.is_some.ensures.value, known.if-is_some.is) in
+    let says = alpha_number text found (back_is percent_sign text found known.strip_suffix.ensures.value) no_text in
+    let n = known.in-Ok.field-0 in
+    let reads : natural 255 text ≡ some n =
+      grind only (gives_natural 255 text known.parse.result known.parse.ensures.value, known.in-Ok.is) in
+    rw says (rw (byte_says text n reads known.if-value-gt1.is)
+      (byte_part n known.div.result (grind (auto)) known.div.ensures.value))
+
+pub parse-alpha-returns-in_err-finite {𝓁} : needs.parse-alpha-returns-in_err-finite-goal {𝓁}
+parse-alpha-returns-in_err-finite known =
+    let text = known.args.text.now in
+    let found = known.strip_suffix.result in
+    let no_text : has_text found ≡ false = grind only (known.is_some.ensures.value, known.if-is_some.is) in
+    let says = alpha_number text found (back_is percent_sign text found known.strip_suffix.ensures.value) no_text in
+    let byte = gives_natural 255 text known.parse.result known.parse.ensures.value in
+    let no_byte : then (natural 255 text) (λ k. cond (ltb 1 k) (some k) none) ≡ none = grind (byte, known.after-match-parse.branch) in
+    let read : finite_float text ≡ none = grind only (known.finite.ensures.value, known.in_err-finite.is) in
+    rw says (rw no_byte (rw read tt))
+
+pub parse-alpha-returns {𝓁} : needs.parse-alpha-returns-goal {𝓁}
+parse-alpha-returns known =
+    let text = known.args.text.now in
+    let found = known.strip_suffix.result in
+    let no_text : has_text found ≡ false = grind only (known.is_some.ensures.value, known.if-is_some.is) in
+    let says = alpha_number text found (back_is percent_sign text found known.strip_suffix.ensures.value) no_text in
+    let byte = gives_natural 255 text known.parse.result known.parse.ensures.value in
+    let no_byte : then (natural 255 text) (λ k. cond (ltb 1 k) (some k) none) ≡ none = grind (byte, known.after-match-parse.branch) in
+    let x = known.in_ok-finite.field-0 in
+    let read : finite_float text ≡ some x = sym known.finite.ensures.value ∙ known.in_ok-finite.is in
+    rw says (rw no_byte (rw read (fitted x known.fit_percent.result (finite_is text x read) known.fit_percent.ensures.value)))
+
+pub parse-last-returns {𝓁} : needs.parse-last-returns-goal {𝓁}
+parse-last-returns known = grind (auto, one_amount)
+
+pub parse-rgba-returns-in_err-channel-2 {𝓁} : needs.parse-rgba-returns-in_err-channel-2-goal {𝓁}
+parse-rgba-returns-in_err-channel-2 known =
+    rgb_reads known.args.text.now known.inside-body.result known.in_ok-body.field-0 known.pieces-pieces.result
+      known.inside-body.ensures.value known.in_ok-body.is known.pieces-pieces.ensures.value _
+      (rgb_no_green known.in_ok-body.field-0.1 known.pieces-pieces.result known.middle-rest.result.now
+        known.element-value.value known.element-value-2.value known.element-value-3.value (grind (auto))
+        (byte_missing _ (subst (λ it. IsMaybeByte it (channel_of known.element-value-2.value.now)) known.in_err-channel-2.is known.channel-2.ensures.value)))
+
+pub parse-rgba-returns-in_err-channel-3 {𝓁} : needs.parse-rgba-returns-in_err-channel-3-goal {𝓁}
+parse-rgba-returns-in_err-channel-3 known =
+    rgb_reads known.args.text.now known.inside-body.result known.in_ok-body.field-0 known.pieces-pieces.result
+      known.inside-body.ensures.value known.in_ok-body.is known.pieces-pieces.ensures.value _
+      (rgb_no_blue known.in_ok-body.field-0.1 known.pieces-pieces.result known.middle-rest.result.now
+        known.element-value.value known.element-value-2.value known.element-value-3.value (grind (auto))
+        (byte_missing _ (subst (λ it. IsMaybeByte it (channel_of known.element-value-3.value.now)) known.in_err-channel-3.is known.channel-3.ensures.value)))
+
+pub parse-rgba-returns-in_err-last {𝓁} : needs.parse-rgba-returns-in_err-last-goal {𝓁}
+parse-rgba-returns-in_err-last known =
+    rgb_reads known.args.text.now known.inside-body.result known.in_ok-body.field-0 known.pieces-pieces.result
+      known.inside-body.ensures.value known.in_ok-body.is known.pieces-pieces.ensures.value _
+      (rgb_near known.in_ok-body.field-0.1 known.pieces-pieces.result known.middle-rest.result.now
+        known.element-value.value known.element-value-2.value known.element-value-3.value 
+        known.channel.result known.channel-2.result known.channel-3.result known.last.result none (grind (auto))
+        known.channel.ensures.value known.channel-2.ensures.value known.channel-3.ensures.value known.last.ensures.value
+        (grind only (known.in_ok-channel.is, known.in_ok-channel-2.is, known.in_ok-channel-3.is, known.in_err-last.is)))
+
+pub parse-rgba-returns {𝓁} : needs.parse-rgba-returns-goal {𝓁}
+parse-rgba-returns known =
+    rgb_reads known.args.text.now known.inside-body.result known.in_ok-body.field-0 known.pieces-pieces.result
+      known.inside-body.ensures.value known.in_ok-body.is known.pieces-pieces.ensures.value _
+      (rgb_near known.in_ok-body.field-0.1 known.pieces-pieces.result known.middle-rest.result.now
+        known.element-value.value known.element-value-2.value known.element-value-3.value 
+        known.channel.result known.channel-2.result known.channel-3.result known.last.result
+        (some (record { red = known.in_ok-channel.field-0; green = known.in_ok-channel-2.field-0; blue = known.in_ok-channel-3.field-0; }, known.in_ok-last.field-0))
+        (grind (auto))
+        known.channel.ensures.value known.channel-2.ensures.value known.channel-3.ensures.value known.last.ensures.value
+        (grind only (known.in_ok-channel.is, known.in_ok-channel-2.is, known.in_ok-channel-3.is, known.in_ok-last.is)))
+
+pub parse-hsl-returns {𝓁} : needs.parse-hsl-returns-goal {𝓁}
+parse-hsl-returns known =
+    let pieces = known.pieces-pieces.result in
+    let rest = known.middle-rest.result.now in
+    let has_alpha = known.in_ok-body.field-0.1 in
+    let h = known.element-value.value in
+    let s = known.element-value-2.value in
+    let l = known.element-value-3.value in
+    let is : pieces ≡ h ∷ (s ∷ (l ∷ rest)) = grind (auto) in
+    hsl_reads known.args.text.now known.inside-body.result known.in_ok-body.field-0 pieces
+      known.inside-body.ensures.value known.in_ok-body.is known.pieces-pieces.ensures.value _
+      (hsl_near has_alpha pieces rest h s l known.turn_to_rgb-red.result
+        known.in_ok-turn.field-0 known.in_ok-percent.field-0 known.in_ok-percent-2.field-0 known.in_ok-last.field-0 is
+        (subst (λ it. IsMaybeTurn it (degrees_in h.now)) known.in_ok-turn.is known.turn.ensures.value)
+        (subst (λ it. IsMaybeAmount it (percent_of s.now)) known.in_ok-percent.is known.percent.ensures.value)
+        (subst (λ it. IsMaybeAmount it (percent_of l.now)) known.in_ok-percent-2.is known.percent-2.ensures.value)
+        (subst (λ it. IsMaybeAmount it (last_of has_alpha rest)) known.in_ok-last.is known.last.ensures.value)
+        known.turn_to_rgb-red.ensures.value)
+
+-- ---- From red, green and blue
+
+pub helpers-conversions-part-returns {𝓁} : needs.helpers-conversions-part-returns-goal {𝓁}
+helpers-conversions-part-returns known =
+    part_is known.args.value known.div.result known.ranges.value known.div.ensures.value
+
+pub helpers-conversions-lightness_of-returns {𝓁} : needs.helpers-conversions-lightness_of-returns-goal {𝓁}
+helpers-conversions-lightness_of-returns known =
+    lightness_is known.args.max known.args.min known.ranges.max known.ranges.min
+      known.part.result known.part-2.result known.add.result known.div.result
+      known.part.range.0 known.part-2.range.0 known.add.range.0 known.part.ensures.value known.part-2.ensures.value
+      known.add.ensures.value known.div.ensures.value
+
+pub helpers-conversions-saturation_of-returns-then-lightness-gt {𝓁} : needs.helpers-conversions-saturation_of-returns-then-lightness-gt-goal {𝓁}
+helpers-conversions-saturation_of-returns-then-lightness-gt known =
+    saturation_light known.args.max known.args.min known.ranges.max known.ranges.min known.requires.0
+      known.part.result known.part-2.result known.sub-difference.result known.part.range.0 known.part-2.range.0
+      known.part.ensures.value known.part-2.ensures.value known.sub-difference.ensures.value
+      known.args.lightness known.part-then-lightness-gt.result known.part-then-lightness-gt-2.result known.sub.result
+      known.sub-then-lightness-gt.result known.div.result
+      known.sub-difference.range.0 known.part-then-lightness-gt.range.0 known.part-then-lightness-gt-2.range.0 known.sub.range.0
+      known.sub-then-lightness-gt.range.0 known.requires.1 known.if-lightness-gt.is
+      known.part-then-lightness-gt.ensures.value known.part-then-lightness-gt-2.ensures.value
+      known.sub.ensures.value known.sub-then-lightness-gt.ensures.value known.div.ensures.value
+
+pub helpers-conversions-saturation_of-returns {𝓁} : needs.helpers-conversions-saturation_of-returns-goal {𝓁}
+helpers-conversions-saturation_of-returns known =
+    saturation_dark known.args.max known.args.min known.ranges.max known.ranges.min known.requires.0
+      known.part.result known.part-2.result known.sub-difference.result known.part.range.0 known.part-2.range.0
+      known.part.ensures.value known.part-2.ensures.value known.sub-difference.ensures.value
+      known.args.lightness known.part-3.result known.part-4.result known.add.result known.div-2.result
+      known.sub-difference.range.0 known.part-3.range.0 known.part-4.range.0 known.add.range.0
+      known.requires.1 known.if-lightness-gt.is known.part-3.ensures.value known.part-4.ensures.value
+      known.add.ensures.value known.div-2.ensures.value
+
+pub helpers-conversions-slope-returns {𝓁} : needs.helpers-conversions-slope-returns-goal {𝓁}
+helpers-conversions-slope-returns known =
+    let (order, (l1, l2, l3, l4)) = known.requires in
+    slope_is known.args.max known.args.min known.ranges.max known.ranges.min order
+      known.part-3.result known.part-4.result known.sub-2.result known.part-3.range.0 known.part-4.range.0
+      known.part-3.ensures.value known.part-4.ensures.value known.sub-2.ensures.value
+      known.args.value known.args.other known.part.result known.part-2.result known.sub.result known.div.result
+      known.ranges.value known.ranges.other l1 l2 l3 l4
+      known.sub-2.range.0 known.part.range.0 known.part-2.range.0 known.sub.range.0
+      known.part.ensures.value known.part-2.ensures.value known.sub.ensures.value known.div.ensures.value
+
+pub helpers-conversions-sixths_of-returns-then-g-b {𝓁} : needs.helpers-conversions-sixths_of-returns-then-g-b-goal {𝓁}
+helpers-conversions-sixths_of-returns-then-g-b known =
+    let (q_finite, below, above, x, x_is, x_low, x_high, near) = known.slope.ensures.value in
+    let (finite, low, high, moved) = moved_by known.slope.result six known.add.result 6 x known.slope.range.0 six_fits six_val omega omega
+      q_finite x_low x_high near (λ _. above (omega only known.if-g-b.is)) known.add.ensures.value in
+    red_down known.args.r known.args.g known.args.b known.args.max known.args.min known.ranges.max known.requires.1
+      known.add.result finite low high x x_low x_high known.if-max-r.is (grind (known.requires.0, known.if-max-r.is, known.if-g-b.is)) (omega only known.if-g-b.is) x_is moved
+
+pub helpers-conversions-sixths_of-returns-then-max-r {𝓁} : needs.helpers-conversions-sixths_of-returns-then-max-r-goal {𝓁}
+helpers-conversions-sixths_of-returns-then-max-r known =
+    let (finite, above, _, x, x_is, x_low, x_high, near) = known.slope-then-max-r.ensures.value in
+    red_up known.args.r known.args.g known.args.b known.args.max known.args.min known.ranges.max known.requires.1
+      known.slope-then-max-r.result finite (above known.if-g-b.is)
+      (lin (near & x_high & some_tiny) (reify atom) unfold follows in tt) x x_low x_high known.if-max-r.is
+      (grind (known.requires.0, known.if-max-r.is, known.if-g-b.is)) known.if-g-b.is x_is
+      (lin (near & some_tiny) (reify atom) unfold follows in tt, lin (near & some_tiny) (reify atom) unfold follows in tt)
+
+pub helpers-conversions-sixths_of-returns-then-max-g {𝓁} : needs.helpers-conversions-sixths_of-returns-then-max-g-goal {𝓁}
+helpers-conversions-sixths_of-returns-then-max-g known =
+    let (q_finite, below, above, x, x_is, x_low, x_high, near) = known.slope-then-max-g.ensures.value in
+    let (finite, low, high, moved) = moved_by known.slope-then-max-g.result two known.add-then-max-g.result 2 x known.slope-then-max-g.range.0 two_fits two_val omega omega
+      q_finite x_low x_high near (λ never. absurd (omega only never)) known.add-then-max-g.ensures.value in
+    elim (either known.args.r known.args.b) [
+      | inl up ↦ green_up known.args.r known.args.g known.args.b known.args.max known.args.min known.ranges.max known.requires.1
+          known.add-then-max-g.result finite low high x x_low x_high known.if-max-g.is x_is moved (grind (known.requires.0, known.if-max-g.is, known.if-max-r.is, up)) up
+      | inr down ↦ green_down known.args.r known.args.g known.args.b known.args.max known.args.min known.ranges.max known.requires.1
+          known.add-then-max-g.result finite low high x x_low x_high known.if-max-g.is x_is moved (grind (known.requires.0, known.if-max-g.is, known.if-max-r.is, down)) down
+    ]
+
+pub helpers-conversions-sixths_of-returns {𝓁} : needs.helpers-conversions-sixths_of-returns-goal {𝓁}
+helpers-conversions-sixths_of-returns known =
+    let (q_finite, below, above, x, x_is, x_low, x_high, near) = known.slope-2.ensures.value in
+    let (finite, low, high, moved) = moved_by known.slope-2.result four known.add-2.result 4 x known.slope-2.range.0 four_fits four_val omega omega
+      q_finite x_low x_high near (λ never. absurd (omega only never)) known.add-2.ensures.value in
+    elim (either known.args.g known.args.r) [
+      | inl up ↦ blue_up known.args.r known.args.g known.args.b known.args.max known.args.min known.ranges.max known.requires.1
+          known.add-2.result finite low high x x_low x_high (grind (known.requires.0, known.if-max-r.is, known.if-max-g.is)) x_is moved (grind (known.requires.0, known.if-max-g.is, known.if-max-r.is, up)) up
+      | inr down ↦ blue_down known.args.r known.args.g known.args.b known.args.max known.args.min known.ranges.max known.requires.1
+          known.add-2.result finite low high x x_low x_high (grind (known.requires.0, known.if-max-r.is, known.if-max-g.is)) x_is moved (grind (known.requires.0, known.if-max-g.is, known.if-max-r.is, down)) down
+    ]
+
+pub helpers-conversions-rgb_to_hsl-returns-then-max-min {𝓁} : needs.helpers-conversions-rgb_to_hsl-returns-then-max-min-goal {𝓁}
+helpers-conversions-rgb_to_hsl-returns-then-max-min known =
+    let n = known.min-min.result in
+    gray known.args.r known.args.g known.args.b n known.lightness_of-lightness.result (grind (known.max.ensures.value, known.max-max.ensures.value, known.min.ensures.value, known.min-min.ensures.value, known.if-max-min.is)) (grind (known.max.ensures.value, known.max-max.ensures.value, known.min.ensures.value, known.min-min.ensures.value, known.if-max-min.is)) (grind (known.max.ensures.value, known.max-max.ensures.value, known.min.ensures.value, known.min-min.ensures.value, known.if-max-min.is))
+      (subst (λ m. IsLightness m n known.lightness_of-lightness.result) known.if-max-min.is known.lightness_of-lightness.ensures.value)
+
+pub helpers-conversions-rgb_to_hsl-returns {𝓁} : needs.helpers-conversions-rgb_to_hsl-returns-goal {𝓁}
+helpers-conversions-rgb_to_hsl-returns known =
+    color_is known.args.r known.args.g known.args.b known.max-max.result known.min-min.result known.sixths_of.result known.div.result
+      known.mul.result known.saturation_of.result known.lightness_of-lightness.result
+      known.max-max.range (grind (auto, known.if-max-min.is)) known.sixths_of.range.0 known.div.range.0
+      known.sixths_of.ensures.value known.saturation_of.ensures.value known.lightness_of-lightness.ensures.value
+      known.div.ensures.value known.mul.ensures.value
+
+-- ---- Changing one of the three
+
+pub helpers-conversions-within_degrees-returns-then-hue-lt0 {𝓁} : needs.helpers-conversions-within_degrees-returns-then-hue-lt0-goal {𝓁}
+helpers-conversions-within_degrees-returns-then-hue-lt0 known =
+    λ finite. euclid_is known.args.hue known.rem_euclid.result finite known.rem_euclid.ensures.value finite
+
+pub helpers-conversions-within_degrees-returns {𝓁} : needs.helpers-conversions-within_degrees-returns-goal {𝓁}
+helpers-conversions-within_degrees-returns known =
+    same_degrees known.args.hue known.if-hue-gt.is known.if-hue-lt0.is
+
+pub hsl_color-impl-HSLColor-hue-returns {𝓁} : needs.hsl_color-impl-HSLColor-hue-returns-goal {𝓁}
+hsl_color-impl-HSLColor-hue-returns known =
+    (clamp_steps known.args.hue known.max.result known.min-hue.result f360 (nat 360) f360_val (Q.//_nonneg 360 1)
+      known.max.ensures.value known.min-hue.ensures.value, refl)
+
+pub hsl_color-impl-HSLColor-saturation-returns {𝓁} : needs.hsl_color-impl-HSLColor-saturation-returns-goal {𝓁}
+hsl_color-impl-HSLColor-saturation-returns known =
+    (clamp_steps known.args.saturation known.max.result known.min-saturation.result one 𝟙 one_val (Q.//_nonneg 1 1)
+      known.max.ensures.value known.min-saturation.ensures.value, refl)
+
+pub hsl_color-impl-HSLColor-lightness-returns {𝓁} : needs.hsl_color-impl-HSLColor-lightness-returns-goal {𝓁}
+hsl_color-impl-HSLColor-lightness-returns known =
+    (clamp_steps known.args.lightness known.max.result known.min-lightness.result one 𝟙 one_val (Q.//_nonneg 1 1)
+      known.max.ensures.value known.min-lightness.ensures.value, refl)
+
+pub hsl_color-impl-HSLColor-rotate_hue-returns {𝓁} : needs.hsl_color-impl-HSLColor-rotate_hue-returns-goal {𝓁}
+hsl_color-impl-HSLColor-rotate_hue-returns known =
+    (rotated known.args.self.hue known.args.hue known.add.result known.within_degrees-hue.result known.ranges.self-hue.0 known.ranges.hue.0
+      known.add.ensures.value known.within_degrees-hue.ensures.value, refl)
+
+pub color-impl-Color-lighten-returns {𝓁} : needs.color-impl-Color-lighten-returns-goal {𝓁}
+color-impl-Color-lighten-returns known =
+    λ usable.
+      let hsl = known.into-hsl.result in
+      let it = known.lightness.result.lightness in
+      let color = known.into-hsl.ensures.value in
+      let (finite, low, high, s_part, l_part, _, _, _) = color in
+      let (clamped_is, rest_is) = known.lightness.ensures.value in
+      let (part, near) = more_near hsl.lightness known.args.amount known.mul.result known.add.result it
+        known.into-hsl.range-lightness.0 known.ranges.amount.0 known.mul.range.0 l_part usable known.mul.ensures.value clamped_is known.add.ensures.value in
+      (hsl.hue, hsl.saturation, hsl.lightness, color,
+        color_wider known.into.result (val hsl.hue * 1 // 360) (val hsl.saturation) (scaled (val hsl.lightness) (val known.args.amount))
+        (val hsl.saturation) (val it) (s_part.1, s_part.2) (part.1, part.2) (itself _) near
+        (color_from known.into.result hsl.hue hsl.saturation it finite low high s_part part
+          (subst (λ made. EachNearHalf 64 known.into.result (rgb_of_hsl (degrees_of made.hue) (amount_of made.saturation) (amount_of made.lightness)))
+            rest_is known.into.ensures.value)))
+
+pub color-impl-Color-saturate-returns {𝓁} : needs.color-impl-Color-saturate-returns-goal {𝓁}
+color-impl-Color-saturate-returns known =
+    λ usable.
+      let hsl = known.into-hsl.result in
+      let it = known.saturation.result.saturation in
+      let color = known.into-hsl.ensures.value in
+      let (finite, low, high, s_part, l_part, _, _, _) = color in
+      let (clamped_is, rest_is) = known.saturation.ensures.value in
+      let (part, near) = more_near hsl.saturation known.args.amount known.mul.result known.add.result it
+        known.into-hsl.range-saturation.0 known.ranges.amount.0 known.mul.range.0 s_part usable known.mul.ensures.value clamped_is known.add.ensures.value in
+      (hsl.hue, hsl.saturation, hsl.lightness, color,
+        color_wider known.into.result (val hsl.hue * 1 // 360) (scaled (val hsl.saturation) (val known.args.amount)) (val hsl.lightness)
+        (val it) (val hsl.lightness) (part.1, part.2) (l_part.1, l_part.2) near (itself _)
+        (color_from known.into.result hsl.hue it hsl.lightness finite low high part l_part
+          (subst (λ made. EachNearHalf 64 known.into.result (rgb_of_hsl (degrees_of made.hue) (amount_of made.saturation) (amount_of made.lightness)))
+            rest_is known.into.ensures.value)))
+
+pub color-impl-Color-desaturate-returns {𝓁} : needs.color-impl-Color-desaturate-returns-goal {𝓁}
+color-impl-Color-desaturate-returns known =
+    λ usable.
+      let hsl = known.into-hsl.result in
+      let it = known.saturation.result.saturation in
+      let color = known.into-hsl.ensures.value in
+      let (finite, low, high, s_part, l_part, _, _, _) = color in
+      let (clamped_is, rest_is) = known.saturation.ensures.value in
+      let (part, near) = less_near hsl.saturation known.args.amount known.mul.result known.sub.result it
+        known.into-hsl.range-saturation.0 known.ranges.amount.0 known.mul.range.0 s_part usable known.mul.ensures.value clamped_is known.sub.ensures.value in
+      (hsl.hue, hsl.saturation, hsl.lightness, color,
+        color_wider known.into.result (val hsl.hue * 1 // 360) (scaled (val hsl.saturation) (neg (val known.args.amount))) (val hsl.lightness)
+        (val it) (val hsl.lightness) (part.1, part.2) (l_part.1, l_part.2) near (itself _)
+        (color_from known.into.result hsl.hue it hsl.lightness finite low high part l_part
+          (subst (λ made. EachNearHalf 64 known.into.result (rgb_of_hsl (degrees_of made.hue) (amount_of made.saturation) (amount_of made.lightness)))
+            rest_is known.into.ensures.value)))
+
+pub color-impl-Color-rotate_hue-returns {𝓁} : needs.color-impl-Color-rotate_hue-returns-goal {𝓁}
+color-impl-Color-rotate_hue-returns known =
+    λ usable.
+      let hsl = known.from.result in
+      let hue = known.rotate_hue.result.hue in
+      let color = known.from.ensures.value in
+      let (finite, low, high, s_part, l_part, _, _, _) = color in
+      let (turned, rest_is) = known.rotate_hue.ensures.value in
+      let (hue_finite, hue_low, hue_high, turns, near) = turned (few_degrees hsl.hue finite low high) usable in
+      (hsl.hue, hsl.saturation, hsl.lightness, color, val hue, turns, near,
+        color_from known.into.result hue hsl.saturation hsl.lightness hue_finite hue_low hue_high s_part l_part
+          (subst (λ made. EachNearHalf 64 known.into.result (rgb_of_hsl (degrees_of made.hue) (amount_of made.saturation) (amount_of made.lightness)))
+            rest_is known.into.ensures.value))
+
+-- ---- Writing
+
+pub helpers-whole_degrees-returns {𝓁} : needs.helpers-whole_degrees-returns-goal {𝓁}
+helpers-whole_degrees-returns known =
+    degrees_are known.args.hue known.round.result known.cast.result known.round.ensures.value known.cast.ensures.value
+
+pub helpers-float_to_percent-returns {𝓁} : needs.helpers-float_to_percent-returns-goal {𝓁}
+helpers-float_to_percent-returns known =
+    percentage_is known.args.value known.mul-percent.result known.mul.result known.round.result known.div.result
+      known.ranges.value.0 known.mul-percent.range.0 known.round.range.0 known.mul-percent.ensures.value known.mul.ensures.value
+      known.round.ensures.value known.div.ensures.value
+
+pub color-impl-Color-to_hsl_string-returns {𝓁} : needs.color-impl-Color-to_hsl_string-returns-goal {𝓁}
+color-impl-Color-to_hsl_string-returns known =
+    let hsl = known.into-hsl.result in
+    let color = known.into-hsl.ensures.value in
+    let (finite, low, high, _, _, _, _, _) = color in
+    (known.whole_degrees-hue.result, known.float_to_percent-saturation.result, known.float_to_percent-lightness.result, 
+      (hsl.hue, hsl.saturation, hsl.lightness, color, known.whole_degrees-hue.ensures.value finite low high,
+        known.float_to_percent-saturation.ensures.value, known.float_to_percent-lightness.ensures.value),
+      grind (auto, append_assoc))
+
+pub color-impl-Color-to_hsla_string-returns {𝓁} : needs.color-impl-Color-to_hsla_string-returns-goal {𝓁}
+color-impl-Color-to_hsla_string-returns known =
+    let hsl = known.into-hsl.result in
+    let color = known.into-hsl.ensures.value in
+    let (finite, low, high, _, _, _, _, _) = color in
+    (known.whole_degrees-hue.result, known.float_to_percent-saturation.result, known.float_to_percent-lightness.result, known.fit_percent-alpha.result, 
+      (hsl.hue, hsl.saturation, hsl.lightness, color, known.whole_degrees-hue.ensures.value finite low high,
+        known.float_to_percent-saturation.ensures.value, known.float_to_percent-lightness.ensures.value),
+      known.fit_percent-alpha.ensures.value, grind (auto, append_assoc))

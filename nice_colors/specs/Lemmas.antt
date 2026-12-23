@@ -1,0 +1,2 @@
+-- What holds of every color, and what the tests expect, computed from `specs/`.
+pub mod RoundTrip

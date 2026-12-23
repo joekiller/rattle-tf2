@@ -1,0 +1,240 @@
+-- `%` on floats, and the part of a turn that a number of degrees is.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, ℕ, ◌^◌
+from Rattle.float_facts.specs use About, Bounded, whole
+from Rattle.float_facts.specs.Lemmas.Steps use again as same_again, in_range, off_by, over_val, plain, tiny
+from Rattle.float_facts.specs.Lemmas.Whole use fails, fl_part, passes, zero, zero_val
+from Rattle.nice_colors.crate.proofs.Hue use some
+from Rattle.nice_colors.crate.proofs.Turn use f360, f360_val
+from Rattle.core.specs.Numbers.F64.Methods use rem_euclid
+from Rattle.nice_colors.specs.Hsl use IsWithinDegrees
+from Rattle.nice_colors.specs.Text use IsTurnOf
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, down, fin, fits, inf, nan, rounded, up
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.FloatOps use add_val, round_gives
+from RattleFloats.Proofs.Fractions use //_le_iff
+from RattleFloats.Proofs.RoundRat use fl-nat
+from RattleFloats.Proofs.Rounding use fl-neg, fl_mono, fl_nonneg
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, signed, val
+from RattleIntegers.Integer use neg_ℤ, negsuc, pos, ℤ, ◌+ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from RattleSep.Proofs.Ieee.Fits use down_pos
+use native.Nat as Nat
+from reals.Rational.Rat use nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Bool use Bool, cond, false, true
+from std.Logic use inl
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Without the sign
+
+mod _ (a c : ℕ) (positive : N.◌<◌ 0 c) where
+  rest : ℕ
+  rest = N.◌%◌ a (N.◌*◌ 360 c)
+
+  turns : ℕ
+  turns = N.◌/◌ a (N.◌*◌ 360 c)
+
+  split : a // c ≡ nat 360 * nat turns + rest // c
+  unfolding rest turns
+  split =
+      let u = 1 // c in
+      let one : u * nat c ≡ 𝟙 = Q.//-mul 1 c positive in
+      let whole_a = Q.//-mul a c positive in
+      let whole_rest = Q.//-mul rest c positive in
+      let counts : a ≡ N.◌+◌ (N.◌*◌ (N.◌*◌ 360 c) turns) rest = sym (Nat.div-add-mod a (N.◌*◌ 360 c)) in
+      let sums : nat a ≡ nat 360 * nat c * nat turns + nat rest =
+        ap nat counts ∙ Q.nat-add _ _ ∙ ap (λ q. q + nat rest) (Q.nat-mul _ _ ∙ ap (λ q. q * nat turns) (Q.nat-mul 360 c)) in
+      lin (multiple u whole_a & multiple u whole_rest & multiple u sums
+          & multiple (a // c) one & multiple (rest // c) one & multiple (nat turns) one) (reify atom) unfold follows in tt
+
+  size : (𝟘 ≤ rest // c) × (rest // c ≤ nat 360)
+  unfolding rest
+  size =
+      let below : N.◌<◌ rest (N.◌*◌ 360 c) = Nat.mod-lt a omega in
+      (Q.//_nonneg rest c, (//_le_iff rest c 360 1 positive omega).1 (omega only below))
+
+none : nat 0 ≡ 𝟘
+none = refl
+
+-- ---- `%`
+
+-- What is left is less than a turn, on the same side of 0.
+abbrev pub IsLeft : (x it : Float) → Type 0
+IsLeft x it =
+    IsFinite it × (neg (nat 360) ≤ val it) × (val it ≤ nat 360) × (𝟘 ≤ val x → 𝟘 ≤ val it)
+      × (more fewer : ℕ) × Within ℚ_algebra (nat 512 * tiny) (val it + nat 360 * nat more) (val x + nat 360 * nat fewer)
+
+left_over : (s : Bool) (a c : ℕ) (it : Float) → (positive : N.◌<◌ 0 c)
+    → HasVal it (fl binary32 (signed s (rest a c positive // c)))
+    → IsFinite it × (neg (nat 360) ≤ val it) × (val it ≤ nat 360) × (𝟘 ≤ signed s (a // c) → 𝟘 ≤ val it)
+      × (more fewer : ℕ)
+      × Within ℚ_algebra (nat 512 * tiny) (val it + nat 360 * nat more) (signed s (a // c) + nat 360 * nat fewer)
+left_over false a c it positive (finite, value) =
+    let part = rest a c positive // c in
+    let (low, high) = size a c positive in
+    let is = split a c positive in
+    let near = off_by 512 part omega (lin low (reify atom) unfold follows in tt, lin high (reify atom) unfold follows in tt) in
+    let above = fl_nonneg binary32 part low in
+    let below : fl binary32 part ≤ nat 360 =
+      subst (λ q. fl binary32 part ≤ q) (fl-nat binary32 360 omega) (fl_mono binary32 part (nat 360) high) in
+    (finite, lin (value & above) (reify atom) unfold follows in tt, lin (value & below) (reify atom) unfold follows in tt,
+      λ _. lin (value & above) (reify atom) unfold follows in tt,
+      turns a c positive, 0,
+      (lin (value & near.0 & is & none) (reify atom) unfold follows in tt, lin (value & near.1 & is & none) (reify atom) unfold follows in tt))
+left_over true a c it positive (finite, value) =
+    let part = rest a c positive // c in
+    let (low, high) = size a c positive in
+    let is = split a c positive in
+    let value' = value ∙ fl-neg binary32 part in
+    let near = off_by 512 part omega (lin low (reify atom) unfold follows in tt, lin high (reify atom) unfold follows in tt) in
+    let above = fl_nonneg binary32 part low in
+    let below : fl binary32 part ≤ nat 360 =
+      subst (λ q. fl binary32 part ≤ q) (fl-nat binary32 360 omega) (fl_mono binary32 part (nat 360) high) in
+    let some_turns = Q.//_nonneg (turns a c positive) 1 in
+    let none_left : 𝟘 ≤ neg (a // c) → 𝟘 ≤ val it = λ small.
+      let nothing : part ≤ 𝟘 = lin (small & is & some_turns) (reify atom) unfold follows in tt in
+      let kept : fl binary32 part ≤ 𝟘 = subst (λ q. fl binary32 part ≤ q) (fl-nat binary32 0 omega) (fl_mono binary32 part 𝟘 nothing) in
+      lin (value' & kept) (reify atom) unfold follows in tt in
+    (finite, lin (value' & below) (reify atom) unfold follows in tt, lin (value' & above) (reify atom) unfold follows in tt,
+      none_left,
+      0, turns a c positive,
+      (lin (value' & near.1 & is & none) (reify atom) unfold follows in tt, lin (value' & near.0 & is & none) (reify atom) unfold follows in tt))
+
+part_range : (s : Bool) (a c : ℕ) (positive : N.◌<◌ 0 c) → Bounded 512 (signed s (rest a c positive // c))
+part_range false a c positive =
+    let (low, high) = size a c positive in
+    (lin low (reify atom) unfold follows in tt, lin high (reify atom) unfold follows in tt)
+part_range true a c positive =
+    let (low, high) = size a c positive in
+    (lin high (reify atom) unfold follows in tt, lin low (reify atom) unfold follows in tt)
+
+times_one : (n : ℕ) → N.◌*◌ n 1 ≡ n
+times_one n = omega
+
+pub rem_left : (x : Float) → IsFinite x → IsLeft x (F.rem binary32 x f360)
+unfolding val rest
+rem_left (fin s m e) _ =
+    let a = N.◌*◌ m (up e) in
+    let c = down e in
+    let positive = down_pos e in
+    let left : N.◌%◌ (N.◌*◌ a 1) (N.◌*◌ 360 c) ≡ rest a c positive = ap (λ k. N.◌%◌ k (N.◌*◌ 360 c)) omega in
+    let same : F.rem binary32 (fin s m e) f360 ≡ F.round binary32 s (rest a c positive) c =
+      λ i. F.round binary32 s (left i) (times_one c i) in
+    let given = round_gives binary32 s (rest a c positive) c positive (inl (in_range 512 _ omega (part_range s a c positive))) in
+    left_over s a c (F.rem binary32 (fin s m e) f360) positive
+      (subst (λ y. HasVal y (fl binary32 (signed s (rest a c positive // c)))) (sym same) given)
+rem_left (inf _) never = absurd never
+rem_left (nan _ _ _) never = absurd never
+
+pub left_is : (x it : Float) → IsFinite x → canonicalize it ≡ F.rem binary32 x f360 → IsLeft x it
+left_is x it finite is =
+    let (left_finite, low, high, keeps, more, fewer, near) = rem_left x finite in
+    let (it_finite, same) = plain it _ is (left_finite, refl) in
+    (it_finite, lin (same & low) (reify atom) unfold follows in tt, lin (same & high) (reify atom) unfold follows in tt,
+      (λ from. subst (λ q. 𝟘 ≤ q) (sym same) (keeps from)), more, fewer,
+      (lin (same & near) (reify atom) unfold follows in tt, lin (same & near) (reify atom) unfold follows in tt))
+
+-- ---- Whole turns
+
+whole_is : (n : ℤ) (more fewer : ℕ) → n +ℤ pos fewer ≡ pos more → whole n + nat fewer ≡ nat more
+whole_is (pos k) more fewer is =
+    sym (Q.nat-add k fewer) ∙ ap nat (omega only (integers, is))
+whole_is (negsuc k) more fewer is =
+    let sum : fewer ≡ N.◌+◌ more (suc k) = omega only (integers, is) in
+    let sums = ap nat sum ∙ Q.nat-add more (suc k) in
+    lin sums (reify atom) unfold follows in tt
+
+pub part_of_turn : (x left up again it : Float)
+    → T (fits binary32 left) → T (fits binary32 again)
+    → IsFinite x
+    → canonicalize left ≡ F.rem binary32 x f360
+    → canonicalize up ≡ F.add binary32 (rounded binary32 left) (rounded binary32 f360)
+    → canonicalize again ≡ F.rem binary32 up f360
+    → canonicalize it ≡ F.div binary32 (rounded binary32 again) (rounded binary32 f360)
+    → IsFinite it × IsTurnOf (val x) (val it)
+unfolding fits
+part_of_turn x left up again it left_fits again_fits x_finite left_so up_so again_so it_so =
+    let (left_finite, left_low, left_high, _, more, fewer, left_near) = left_is x left x_finite left_so in
+    let sum = val left + val f360 in
+    let bounded : Bounded 1024 sum =
+      (lin (left_low & f360_val.1) (reify atom) unfold follows in tt, lin (left_high & f360_val.1) (reify atom) unfold follows in tt) in
+    let same = up_so ∙ λ i. F.add binary32 (same_again left left_fits left_finite i) (same_again f360 tt f360_val.0 i) in
+    let (up_finite, up_value) = plain up _ same (add_val binary32 left f360 left_finite f360_val.0 (in_range 1024 sum omega bounded)) in
+    let up_near = off_by 1024 sum omega bounded in
+    let from_0 = fl_nonneg binary32 sum (lin (left_low & f360_val.1) (reify atom) unfold follows in tt) in
+    let up_low : 𝟘 ≤ val up = subst (λ q. 𝟘 ≤ q) (sym up_value) from_0 in
+    let (finite, _, high, keeps, more', fewer', near) = left_is up again up_finite again_so in
+    let low = keeps up_low in
+    let turn = val again * 1 // 360 in
+    let turn_low : 𝟘 ≤ turn = lin low (reify atom) unfold follows in tt in
+    let turn_high : turn ≤ 𝟙 = lin high (reify atom) unfold follows in tt in
+    let part : Bounded 1 turn = (lin turn_low (reify atom) unfold follows in tt, lin turn_high (reify atom) unfold follows in tt) in
+    let (it_finite, it_value) = over_val again f360 it (val again) 360 again_fits tt (finite, refl) f360_val omega it_so (in_range 1 turn omega part) in
+    let it_near = off_by 1 turn omega part in
+    let (above, below) = fl_part turn turn_low turn_high in
+    let n = neg_ℤ (pos (N.◌+◌ (N.◌+◌ 1 fewer) fewer')) +ℤ pos (N.◌+◌ more more') in
+    let n_is = whole_is n (N.◌+◌ more more') (N.◌+◌ (N.◌+◌ 1 fewer) fewer') (omega only integers) in
+    let mores = Q.nat-add more more' in
+    let fewers = Q.nat-add (N.◌+◌ 1 fewer) fewer' ∙ ap (λ q. q + nat fewer') (Q.nat-add 1 fewer) in
+    (it_finite, (
+      lin (it_value & above) (reify atom) unfold follows in tt,
+      lin (it_value & below) (reify atom) unfold follows in tt,
+      n,
+      (lin (left_near.0 & up_value & up_near.0 & near.0 & it_value & it_near.0 & n_is & mores & fewers & f360_val.1) (reify atom) unfold follows in tt,
+        lin (left_near.1 & up_value & up_near.1 & near.1 & it_value & it_near.1 & n_is & mores & fewers & f360_val.1) (reify atom) unfold follows in tt)))
+
+turns_of : (more fewer : ℕ) → (n : ℤ) × (whole n + nat fewer ≡ nat more)
+turns_of more fewer =
+    let n = neg_ℤ (pos fewer) +ℤ pos more in (n, whole_is n more fewer (omega only integers))
+
+-- `rem_euclid`
+pub euclid_is : (x it : Float) → IsFinite x → canonicalize it ≡ rem_euclid binary32 x f360 → IsWithinDegrees x it
+euclid_is x it finite is _ = by (F.lt left zero) refl
+  where
+    left : Float
+    left = F.rem binary32 x f360
+
+    by : (below : Bool) → F.lt left zero ≡ below
+        → IsFinite it × (𝟘 ≤ val it) × (val it ≤ nat 360)
+          × (n : ℤ) × Within ℚ_algebra (1 // 8192) (val it + nat 360 * whole n) (val x)
+    by false test =
+      let (left_finite, low, high, _, more, fewer, near) = rem_left x finite in
+      let from : 𝟘 ≤ val left = subst (λ q. q ≤ val left) zero_val.1 (fails left zero left_finite zero_val.0 test) in
+      let steps : canonicalize it ≡ left = is ∙ λ i. cond (test i) (F.add binary32 left f360) left in
+      let (it_finite, same) = plain it _ steps (left_finite, refl) in
+      let (n, n_is) = turns_of more fewer in
+      (it_finite, lin (same & from) (reify atom) unfold follows in tt, lin (same & high) (reify atom) unfold follows in tt, n,
+        (lin (same & near & n_is & some) (reify atom) unfold follows in tt, lin (same & near & n_is & some) (reify atom) unfold follows in tt))
+    by true test =
+      let (left_finite, low, high, _, more, fewer, near) = rem_left x finite in
+      let to : val left ≤ 𝟘 = subst (λ q. val left ≤ q) zero_val.1 (Q.total _ _ (passes left zero left_finite zero_val.0 test)) in
+      let steps : canonicalize it ≡ F.add binary32 left f360 = is ∙ λ i. cond (test i) (F.add binary32 left f360) left in
+      let sum = val left + val f360 in
+      let three = f360_val.1 in
+      let from_0 : 𝟘 ≤ sum = lin (three & low) (reify atom) unfold follows in tt in
+      let to_360 : sum ≤ nat 360 = lin (three & to) (reify atom) unfold follows in tt in
+      let bounded : Bounded 512 sum = (lin from_0 (reify atom) unfold follows in tt, lin to_360 (reify atom) unfold follows in tt) in
+      let (it_finite, value) = plain it _ steps (add_val binary32 left f360 left_finite f360_val.0 (in_range 512 sum omega bounded)) in
+      let off = off_by 512 sum omega bounded in
+      let above = fl_nonneg binary32 sum from_0 in
+      let below : fl binary32 sum ≤ nat 360 =
+        subst (λ q. fl binary32 sum ≤ q) (fl-nat binary32 360 omega) (fl_mono binary32 sum (nat 360) to_360) in
+      let (n, n_is) = turns_of more (N.◌+◌ 1 fewer) in
+      let one_more = Q.nat-add 1 fewer in
+      (it_finite, lin (value & above) (reify atom) unfold follows in tt, lin (value & below) (reify atom) unfold follows in tt, n,
+        (lin (value & off & three & near & n_is & one_more & some) (reify atom) unfold follows in tt,
+          lin (value & off & three & near & n_is & one_more & some) (reify atom) unfold follows in tt))
+
+pub same_degrees : (x : Float) → F.lt f360 x ≡ false → F.lt x zero ≡ false → IsWithinDegrees x x
+same_degrees x at_most at_least finite =
+    let low : 𝟘 ≤ val x = subst (λ q. q ≤ val x) zero_val.1 (fails x zero finite zero_val.0 at_least) in
+    let high : val x ≤ nat 360 = subst (λ q. val x ≤ q) f360_val.1 (fails f360 x f360_val.0 finite at_most) in
+    let (n, n_is) = turns_of 0 0 in
+    (finite, low, high, n,
+      (lin (n_is & some) (reify atom) unfold follows in tt, lin (n_is & some) (reify atom) unfold follows in tt))
