@@ -217,6 +217,23 @@ What no contract covers, so that only tests back it:
 `specs/Text.antt` follows the original where CSS is stricter: commas and spaces are the same, `0.5` counts as `50%`, and a whole alpha
 from 2 to 255 is out of 255.
 
+### What can't be proved, and what isn't
+
+Some things lie outside of the code, so no proof about the code can show them:
+
+- **The game's data:** that the names, numbers and colors are the ones that the game uses. The proofs show that the tables fit together.
+- **Steam's side:** that Steam accepts the login codes, the confirmation keys and the machine IDs. The proofs show that they are what RFC 6238,
+  RFC 2104, FIPS 180-4 and the original's own formats define.
+- **The system:** what the clock says, and that `/dev/urandom` is random.
+- **Limits of floats:** a decimal price has no exact answer once the amounts are too large for a float. So those contracts name a limit.
+
+Others could have a contract, but it would only repeat the code, or Rattle's library says too little to rest it on:
+
+- What an error says, and the position in it.
+- A `{}` with a width or with decimal places. The library's contract for writing covers a plain `{}` alone.
+- `iter`, `iter_mut`, `retain`, `extend` and `collect` of the sets, which take or give a function or an iterator of the caller's.
+- `==` between `Currencies` and `FloatCurrencies`, which is a conversion that has a contract and then an `==` that has one.
+
 ## What was changed
 
 - **Bugs:** [BUGS.md](BUGS.md) lists the ones fixed. Some of the fixes change results.
