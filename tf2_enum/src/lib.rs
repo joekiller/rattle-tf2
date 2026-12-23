@@ -70,6 +70,7 @@ mod wear;
 pub use repr_enum::{Enumerated as EnumCount, Enumerated as IntoEnumIterator};
 pub use repr_enum::Numbered as TryFromPrimitive;
 pub use traits::{
+    whole_number,
     Attribute,
     Attributes,
     AttributeSet,

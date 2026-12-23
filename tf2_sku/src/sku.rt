@@ -5,6 +5,7 @@
 use crate::error::ParseError;
 use crate::helpers::{parse_enum_u32, parse_i32, parse_u32, spell_label};
 use crate::numbers::Numbered;
+use crate::order::{Order, Part};
 use std::convert::TryFrom;
 use std::fmt;
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
@@ -80,6 +81,8 @@ pub struct SKU {
     pub quality: Quality,
     /// Whether the item is craftable.
     pub craftable: bool,
+    /// Whether the item can be traded. tf2-sku has no such field, and drops `untradable`, which TF2Autobot's codes have.
+    pub tradable: bool,
     /// Whether the item is australium.
     pub australium: bool,
     /// Whether the item is strange. Not to be confused with strange quality items.
@@ -120,7 +123,7 @@ impl Default for SKU {
     ghost is_default = { λ it. it ≡ specs.default_item };
 
     /// Creates a SKU with default values. All `Option` fields will be `None`, and all `bool` fields
-    /// will be `false`, with the exception of craftable, which is `true`. `quality` will be
+    /// will be `false`, with the exception of `craftable` and `tradable`, which are `true`. `quality` will be
     /// [`Quality::Normal`]. 
     #[total]
     fn default() -> Self {
@@ -128,6 +131,7 @@ impl Default for SKU {
             defindex: 0,
             quality: Quality::Normal,
             craftable: true,
+            tradable: true,
             australium: false,
             strange: false,
             festivized: false,
@@ -151,8 +155,8 @@ impl Default for SKU {
 
 impl SKU {
     /// Creates a new SKU using the given `defindex` and `quality`. All `Option` fields will be
-    /// `None`, and all `bool` fields will be `false`, with the exception of craftable, which is
-    /// `true`. 
+    /// `None`, and all `bool` fields will be `false`, with the exception of `craftable` and
+    /// `tradable`, which are `true`. 
     /// 
     /// # Examples
     /// ```
@@ -228,6 +232,41 @@ impl SKU {
         
         parsed
     }
+    
+    /// Writes the code in the order of another library, for comparing texts with those that it wrote.
+    /// 
+    /// # Examples
+    /// ```
+    /// use tf2_sku::{Order, SKU};
+    /// 
+    /// let sku = "205;15;u703;w3;pk290;strange".parse::<SKU>().unwrap();
+    /// 
+    /// assert_eq!(sku.to_string(), "205;15;u703;strange;w3;pk290");
+    /// assert_eq!(sku.in_order(Order::Node).to_string(), "205;15;u703;w3;pk290;strange");
+    /// ```
+    #[total]
+    pub fn in_order(&self, order: Order) -> InOrder<'_>
+        ensures { result ≡ record { sku = self; order = order } }
+    {
+        InOrder { sku: self, order }
+    }
+}
+
+/// An item that is written in the order of another library. [`SKU::in_order`] makes it.
+#[derive(Clone, Copy)]
+pub struct InOrder<'a> {
+    sku: &'a SKU,
+    order: Order,
+}
+
+impl fmt::Display for InOrder<'_> {
+    /// The text that a plain `{}` writes.
+    ghost shows = { λ it. Some (specs.exactly (specs.written_in it.order it.sku.now)) };
+
+    #[total]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_in_order(f, self.sku, self.order)
+    }
 }
 
 impl SKUString for SKU {
@@ -267,28 +306,51 @@ impl fmt::Display for SKU {
     /// The text that a plain `{}` writes.
     ghost shows = { λ it. Some (specs.exactly (specs.written it)) };
 
-    /// Writes the elements in the order of `specs.elements`, each after a semicolon.
     #[total]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{};{}", self.defindex, self.quality.number())?;
-        write_number(f, "u", self.particle)?;
-        write_flag(f, "uncraftable", !self.craftable)?;
-        write_flag(f, "australium", self.australium)?;
-        write_flag(f, "strange", self.strange)?;
-        write_variant(f, "w", self.wear)?;
-        write_number(f, "pk", self.skin)?;
-        write_variant(f, "kt-", self.killstreak_tier)?;
-        write_flag(f, "festive", self.festivized)?;
-        write_number(f, "c", self.crate_number)?;
-        write_number(f, "n", self.craft_number)?;
-        write_number(f, "td-", self.target_defindex)?;
-        write_number(f, "od-", self.output_defindex)?;
-        write_variant(f, "oq-", self.output_quality)?;
-        write_variant(f, "p", self.paint)?;
-        write_variant(f, "ks-", self.sheen)?;
-        write_variant(f, "ke-", self.killstreaker)?;
-        write_strange_parts(f, self.strange_parts.as_slice())?;
-        write_spells(f, self.spells.as_slice())
+        write_in_order(f, self, Order::Rust)
+    }
+}
+
+/// Writes the defindex, the quality and then each part, in the given order.
+#[total]
+fn write_in_order(f: &mut fmt::Formatter<'_>, it: &SKU, order: Order) -> fmt::Result
+    ensures { specs.Shows (specs.exactly (specs.written_in order it.now)) f.old f.new result }
+{
+    write!(f, "{};{}", it.defindex, it.quality.number())?;
+    
+    for part in order.parts() {
+        write_part(f, it, *part)?;
+    }
+    
+    Ok(())
+}
+
+/// Writes the elements of a part, each after a semicolon. Most have one, or none if the item has nothing to say there.
+#[total]
+fn write_part(f: &mut fmt::Formatter<'_>, it: &SKU, part: Part) -> fmt::Result
+    ensures { specs.Writes (specs.part_elements part it.now) f.old f.new result }
+{
+    match part {
+        Part::Particle => write_number(f, "u", it.particle),
+        Part::Uncraftable => write_flag(f, "uncraftable", !it.craftable),
+        Part::Untradable => write_flag(f, "untradable", !it.tradable),
+        Part::Australium => write_flag(f, "australium", it.australium),
+        Part::Strange => write_flag(f, "strange", it.strange),
+        Part::Wear => write_variant(f, "w", it.wear),
+        Part::Skin => write_number(f, "pk", it.skin),
+        Part::KillstreakTier => write_variant(f, "kt-", it.killstreak_tier),
+        Part::Festive => write_flag(f, "festive", it.festivized),
+        Part::CrateNumber => write_number(f, "c", it.crate_number),
+        Part::CraftNumber => write_number(f, "n", it.craft_number),
+        Part::TargetDefindex => write_number(f, "td-", it.target_defindex),
+        Part::OutputDefindex => write_number(f, "od-", it.output_defindex),
+        Part::OutputQuality => write_variant(f, "oq-", it.output_quality),
+        Part::Paint => write_variant(f, "p", it.paint),
+        Part::Sheen => write_variant(f, "ks-", it.sheen),
+        Part::Killstreaker => write_variant(f, "ke-", it.killstreaker),
+        Part::StrangeParts => write_strange_parts(f, it.strange_parts.as_slice()),
+        Part::Spells => write_spells(f, it.spells.as_slice()),
     }
 }
 
@@ -492,6 +554,8 @@ fn set_flag(parsed: &mut SKU, name: &str)
             parsed.spells.insert(Spell::PumpkinBombs);
         },
         "uncraftable" => parsed.craftable = false,
+        // TF2Autobot writes the first and reads both.
+        "untradable" | "untradeable" => parsed.tradable = false,
         "australium" => parsed.australium = true,
         "strange" => parsed.strange = true,
         "festive" => parsed.festivized = true,
@@ -553,7 +617,7 @@ mod tests {
     
     #[test]
     fn rereads_a_code_with_everything_in_it() {
-        let text = "-100;6;u43;uncraftable;australium;strange;w3;pk102;kt-3;festive;c1;n4294967295;td-5;od-6;oq-11;p7511618;ks-7;ke-2008;sp-10;sp-28;sp-87;paintspell-0;footprints-8421376";
+        let text = "-100;6;u43;uncraftable;untradable;australium;strange;w3;pk102;kt-3;festive;c1;n4294967295;td-5;od-6;oq-11;p7511618;ks-7;ke-2008;sp-10;sp-28;sp-87;paintspell-0;footprints-8421376";
         let sku = text.parse::<SKU>().unwrap();
         
         assert_eq!(sku.to_string(), text);
@@ -693,6 +757,7 @@ mod tests {
                 StrangePart::BuildingsDestroyed,
             ),
             craftable: false,
+            tradable: false,
             australium: true,
             strange: true,
             festivized: true,
@@ -709,8 +774,37 @@ mod tests {
     // New in the port. Fails on tf2-sku 0.7.0, which reads "uncraftable7" as "uncraftable".
     #[test]
     fn regression_a_flag_with_a_number_is_unknown() {
-        for element in ["uncraftable7", "australium1", "strange2", "festive0", "voices3", "exorcism1"] {
+        for element in ["uncraftable7", "untradable1", "australium1", "strange2", "festive0", "voices3", "exorcism1"] {
             assert_eq!(format!("5021;6;{element}").parse::<SKU>(), "5021;6".parse::<SKU>(), "{element}");
+        }
+    }
+    
+    // New in the port. tf2-sku 0.7.0 drops it.
+    #[test]
+    fn reads_untradable() {
+        for text in ["440;6;untradable", "440;6;untradeable"] {
+            let sku = text.parse::<SKU>().unwrap();
+            
+            assert!(!sku.tradable && sku.craftable);
+            assert_eq!(sku.to_string(), "440;6;untradable");
+        }
+        
+        assert!(SKU::new(440, Quality::Unique).tradable);
+    }
+    
+    // The texts are what each library gives for this item, from running it. It has all that they both have a place for.
+    #[test]
+    fn writes_the_orders_of_other_libraries() {
+        let sku = "264;11;u701;uncraftable;australium;strange;w3;pk102;kt-3;festive;c1;n2;td-5;od-6;oq-11".parse::<SKU>().unwrap();
+        
+        assert_eq!(sku.in_order(Order::Rust).to_string(), sku.to_string());
+        assert_eq!(sku.in_order(Order::Node).to_string(),
+            "264;11;u701;australium;n2;c1;uncraftable;w3;pk102;strange;kt-3;festive;td-5;od-6;oq-11");
+        assert_eq!(sku.in_order(Order::Legacy).to_string(),
+            "264;11;u701;australium;uncraftable;w3;pk102;strange;kt-3;td-5;festive;n2;c1;od-6;oq-11");
+        
+        for order in [Order::Rust, Order::Node, Order::Legacy] {
+            assert_eq!(sku.in_order(order).to_string().parse::<SKU>().unwrap(), sku);
         }
     }
 }

@@ -6,7 +6,7 @@ pub mod Reading
 pub mod RoundTrip
 pub mod Splitting
 pub mod Writing
-pub from Rattle.std.specs.Fmt use exactly
+pub from Rattle.std.specs.Fmt use Shows, exactly
 pub from Rattle.tf2_enum.specs use
     AreApart, NoClash, footprints_spell, footprints_spell_all, footprints_spell_found,
     killstreak_tier, killstreak_tier_all, killstreak_tier_found, killstreaker, killstreaker_all,
@@ -19,7 +19,7 @@ pub from Rattle.tf2_sku.specs.Names use
     footprints_name, halloween_fire_name, killstreak_tier_name, killstreaker_name,
     output_defindex_name, output_quality_name, paint_name, paint_spell_name, particle_name,
     pumpkin_bombs_name, semicolon, sheen_name, skin_name, strange_name, strange_part_name,
-    target_defindex_name, uncraftable_name, voices_name, wear_name
+    target_defindex_name, uncraftable_name, untradable_name, untradeable_name, voices_name, wear_name
 pub from Rattle.tf2_sku.specs.Reading use
     Gives, ReadsInto, after_defindex, before_byte, cut, default_item, digits_within, flagged,
     i32_max, integer, is_empty, natural, onto_first, or_else, parts, parts_leniently, plain,
@@ -30,6 +30,6 @@ pub from Rattle.tf2_sku.specs.RoundTrip use
 pub from Rattle.tf2_sku.specs.Splitting use
     IsSplitting, parts_left, starts_with
 pub from Rattle.tf2_sku.specs.Writing use
-    LeavesToWrite, Writes, coded, elements, flag_element, footprints_label, hyphen, number_in,
-    numbered_element, paint_spell_label, spell_element, spell_elements, spell_label,
-    strange_part_elements, written
+    LeavesToWrite, Writes, coded, elements_in, flag_element, footprints_label, head, hyphen, number_in,
+    numbered_element, paint_spell_label, part_elements, parts_in, spell_element, spell_elements, spell_label,
+    strange_part_elements, written, written_in

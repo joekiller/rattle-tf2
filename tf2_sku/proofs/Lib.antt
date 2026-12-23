@@ -11,52 +11,33 @@ from RattleIntegers.Proofs.Integer use integers
 from std.List use append-nil, append_assoc
 
 use Rattle.tf2_sku.crate.needs as needs
-from Rattle.std.specs.Fmt use exactly
-from Rattle.std.specs.Lemmas.Fmt use HasShown, nothing_yet, then_shown
-from Rattle.tf2_sku.crate.proofs.Writing use last_elements, then_elements
+from Rattle.tf2_sku.crate.proofs.Writing use then_elements
 from Rattle.tf2_sku.crate.proofs.RoundTrip use leniently_agrees, reads
 from Rattle.tf2_sku.crate.proofs.Splitting use first_two, next_part
 from Rattle.tf2_sku.crate.proofs.Reading use
     all_dropped, before_digits, cut_here, empty_is, gives_integer, gives_natural, one_more_digit,
     reads_element
 from Rattle.tf2_sku.specs use
-    LeavesToWrite, Writes, elements, i32_max, spell_elements, strange_part_elements, u32_max, written
-from std.List use []
-from std.Path use refl, subst, ◌∙◌
+    LeavesToWrite, elements_in, i32_max, part_elements, u32_max, written_in
+from std.Path use subst, ◌∙◌, ◌≡◌
+from std.List use ◌∷◌
+from Rattle.std.specs.Lemmas.Fmt use HasShown
 
 pub ruleset default_tactic = (auto, integers, append-nil, append_assoc)
 
 -- ---- Writing
 
-pub sku-impl-fmt-Display-for-SKU-fmt-returns {𝓁} : needs.sku-impl-fmt-Display-for-SKU-fmt-returns-goal {𝓁}
-sku-impl-fmt-Display-for-SKU-fmt-returns known =
-    let it = known.args.self.now in
-    let start : HasShown (LeavesToWrite (written it) (elements it)) known.args.f.old known.write!borrow-write_fmt.new =
-      then_shown (nothing_yet {text = exactly []} refl) (known.write!write_fmt.ensures.shows refl) (grind (auto, append-nil, append_assoc)) in
-    let step_0 = then_elements _ start known.write_number.ensures.value in
-    let step_1 = then_elements _ step_0 known.write_flag.ensures.value in
-    let step_2 = then_elements _ step_1 known.write_flag-2.ensures.value in
-    let step_3 = then_elements _ step_2 known.write_flag-3.ensures.value in
-    let step_4 = then_elements _ step_3 known.write_variant.ensures.value in
-    let step_5 = then_elements _ step_4 known.write_number-2.ensures.value in
-    let step_6 = then_elements _ step_5 known.write_variant-2.ensures.value in
-    let step_7 = then_elements _ step_6 known.write_flag-4.ensures.value in
-    let step_8 = then_elements _ step_7 known.write_number-3.ensures.value in
-    let step_9 = then_elements _ step_8 known.write_number-4.ensures.value in
-    let step_10 = then_elements _ step_9 known.write_number-5.ensures.value in
-    let step_11 = then_elements _ step_10 known.write_number-6.ensures.value in
-    let step_12 = then_elements _ step_11 known.write_variant-3.ensures.value in
-    let step_13 = then_elements _ step_12 known.write_variant-4.ensures.value in
-    let step_14 = then_elements _ step_13 known.write_variant-5.ensures.value in
-    let step_15 = then_elements _ step_14 known.write_variant-6.ensures.value in
-    let parts : Writes (strange_part_elements it.strange_parts.inner) known.borrow-write_variant-6.new known.borrow-write_strange_parts.new known.write_strange_parts.result =
-      subst (λ slots. Writes (strange_part_elements slots) known.borrow-write_variant-6.new known.borrow-write_strange_parts.new known.write_strange_parts.result)
-        known.as_slice.ensures.value known.write_strange_parts.ensures.value in
-    let spells : Writes (spell_elements it.spells.inner) known.borrow-write_strange_parts.new known.args.f.new known.write_spells.result =
-      subst (λ slots. Writes (spell_elements slots) known.borrow-write_strange_parts.new known.args.f.new known.write_spells.result)
-        known.as_slice-2.ensures.value known.write_spells.ensures.value in
-    let whole = last_elements _ (then_elements _ step_15 parts) spells in
-    grind (auto, whole)
+-- ---- Writing
+
+pub sku-write_in_order-loop-part-preserved {𝓁} : needs.sku-write_in_order-loop-part-preserved-goal {𝓁}
+sku-write_in_order-loop-part-preserved known =
+    let it = known.args.it.now in
+    let step : known.loop-part.part-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new = grind (auto) in
+    let next = then_elements (part_elements known.in-Some.field-0.now it) {later = elements_in known.borrow-next.new it}
+      (subst (λ left. HasShown (LeavesToWrite (written_in known.args.order it) (elements_in left it)) known.args.f.old known.loop-part.f)
+        step known.loop-part.invariant)
+      known.write_part.ensures.value in
+    grind (auto, next)
 
 -- ---- Numbers
 

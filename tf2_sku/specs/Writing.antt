@@ -8,11 +8,13 @@ from Rattle.tf2_enum.specs use
 from Rattle.tf2_enum.types use spell-Spell as Spell
 from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
 from Rattle.tf2_sku.specs.Names use
-    semicolon, particle_name, uncraftable_name, australium_name, strange_name, wear_name,
+    semicolon, particle_name, uncraftable_name, untradable_name, australium_name, strange_name, wear_name,
     skin_name, killstreak_tier_name, festive_name, crate_number_name, craft_number_name,
     target_defindex_name, output_defindex_name, output_quality_name, paint_name, sheen_name,
     killstreaker_name, strange_part_name, voices_name, pumpkin_bombs_name, halloween_fire_name,
     exorcism_name
+from Rattle.tf2_sku.types use order-Order as Order
+from Rattle.tf2_sku.types use order-Part as Part
 from Rattle.tf2_sku.types use sku-SKU as SKU
 from RattleGenerated.Prelude use Result
 from std.Bool use Bool, cond, not
@@ -78,31 +80,61 @@ spell_elements [] = []
 spell_elements (none ∷ rest) = spell_elements rest
 spell_elements (some spell ∷ rest) = spell_element spell ∷ spell_elements rest
 
--- What an item code says after the defindex and the quality, in order.
-abbrev pub elements : SKU → List (List ℕ)
-elements it =
-    numbered_element particle_name it.particle
-    ++ (flag_element uncraftable_name (not it.craftable)
-    ++ (flag_element australium_name it.australium
-    ++ (flag_element strange_name it.strange
-    ++ (numbered_element wear_name (number_in wear it.wear)
-    ++ (numbered_element skin_name it.skin
-    ++ (numbered_element killstreak_tier_name (number_in killstreak_tier it.killstreak_tier)
-    ++ (flag_element festive_name it.festivized
-    ++ (numbered_element crate_number_name it.crate_number
-    ++ (numbered_element craft_number_name it.craft_number
-    ++ (numbered_element target_defindex_name it.target_defindex
-    ++ (numbered_element output_defindex_name it.output_defindex
-    ++ (numbered_element output_quality_name (number_in quality it.output_quality)
-    ++ (numbered_element paint_name (number_in paint it.paint)
-    ++ (numbered_element sheen_name (number_in sheen it.sheen)
-    ++ (numbered_element killstreaker_name (number_in killstreaker it.killstreaker)
-    ++ (strange_part_elements it.strange_parts.inner
-    ++ spell_elements it.spells.inner))))))))))))))))
+-- What a part of the code says about an item.
+abbrev pub part_elements : Part → SKU → List (List ℕ)
+part_elements Part.Particle it = numbered_element particle_name it.particle
+part_elements Part.Uncraftable it = flag_element uncraftable_name (not it.craftable)
+part_elements Part.Untradable it = flag_element untradable_name (not it.tradable)
+part_elements Part.Australium it = flag_element australium_name it.australium
+part_elements Part.Strange it = flag_element strange_name it.strange
+part_elements Part.Wear it = numbered_element wear_name (number_in wear it.wear)
+part_elements Part.Skin it = numbered_element skin_name it.skin
+part_elements Part.KillstreakTier it = numbered_element killstreak_tier_name (number_in killstreak_tier it.killstreak_tier)
+part_elements Part.Festive it = flag_element festive_name it.festivized
+part_elements Part.CrateNumber it = numbered_element crate_number_name it.crate_number
+part_elements Part.CraftNumber it = numbered_element craft_number_name it.craft_number
+part_elements Part.TargetDefindex it = numbered_element target_defindex_name it.target_defindex
+part_elements Part.OutputDefindex it = numbered_element output_defindex_name it.output_defindex
+part_elements Part.OutputQuality it = numbered_element output_quality_name (number_in quality it.output_quality)
+part_elements Part.Paint it = numbered_element paint_name (number_in paint it.paint)
+part_elements Part.Sheen it = numbered_element sheen_name (number_in sheen it.sheen)
+part_elements Part.Killstreaker it = numbered_element killstreaker_name (number_in killstreaker it.killstreaker)
+part_elements Part.StrangeParts it = strange_part_elements it.strange_parts.inner
+part_elements Part.Spells it = spell_elements it.spells.inner
 
--- The defindex, the quality and the elements, with a semicolon between each two.
+-- The parts in the order of each library. `src/order.rt` says which that is.
+abbrev pub parts_in : Order → List Part
+parts_in Order.Rust = [
+    Part.Particle, Part.Uncraftable, Part.Untradable, Part.Australium, Part.Strange, Part.Wear, Part.Skin,
+    Part.KillstreakTier, Part.Festive, Part.CrateNumber, Part.CraftNumber, Part.TargetDefindex, Part.OutputDefindex,
+    Part.OutputQuality, Part.Paint, Part.Sheen, Part.Killstreaker, Part.StrangeParts, Part.Spells
+  ]
+parts_in Order.Node = [
+    Part.Particle, Part.Australium, Part.CraftNumber, Part.CrateNumber, Part.Uncraftable, Part.Untradable, Part.Wear,
+    Part.Skin, Part.Strange, Part.KillstreakTier, Part.Festive, Part.TargetDefindex, Part.OutputDefindex,
+    Part.OutputQuality, Part.Paint, Part.Sheen, Part.Killstreaker, Part.StrangeParts, Part.Spells
+  ]
+parts_in Order.Legacy = [
+    Part.Particle, Part.Australium, Part.Uncraftable, Part.Untradable, Part.Wear, Part.Skin, Part.Strange,
+    Part.KillstreakTier, Part.Sheen, Part.Killstreaker, Part.TargetDefindex, Part.Festive, Part.CraftNumber,
+    Part.CrateNumber, Part.OutputDefindex, Part.OutputQuality, Part.Paint, Part.StrangeParts, Part.Spells
+  ]
+
+-- What an item code says after the defindex and the quality.
+abbrev pub elements_in : List Part → SKU → List (List ℕ)
+elements_in [] it = []
+elements_in (part ∷ rest) it = part_elements part it ++ elements_in rest it
+
+-- The defindex and the quality, with a semicolon between.
+abbrev pub head : SKU → List ℕ
+head it = of_integer it.defindex ++ (semicolon ∷ of_natural (quality it.quality))
+
+abbrev pub written_in : Order → SKU → List ℕ
+written_in order it = head it ++ coded (elements_in (parts_in order) it)
+
+-- What `to_string` gives.
 abbrev pub written : SKU → List ℕ
-written it = (of_integer it.defindex ++ (semicolon ∷ of_natural (quality it.quality))) ++ coded (elements it)
+written it = written_in Order.Rust it
 
 -- What a `fmt` that writes these elements does.
 abbrev pub Writes : {Error : Type 0} → List (List ℕ) → (before after : Formatter (List ℕ)) → Result (Unit {0}) Error → Type 0

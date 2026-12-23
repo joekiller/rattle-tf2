@@ -52,6 +52,22 @@ impl Wear {
             Self::BattleScarred => 1.0,
         }
     }
+    
+    /// The wear that is nearest to a float, or `None` if that would be below 0.1 or 1.1 and more. The game gives out just
+    /// the five floats of [`Wear::as_float`].
+    #[total]
+    pub fn nearest(value: f32) -> Option<Self>
+        ensures { result ≡ specs.nearest_wear value }
+    {
+        match (value * 5.0).round() as u32 {
+            1 => Some(Self::FactoryNew),
+            2 => Some(Self::MinimalWear),
+            3 => Some(Self::FieldTested),
+            4 => Some(Self::WellWorn),
+            5 => Some(Self::BattleScarred),
+            _ => None,
+        }
+    }
 }
 
 impl Attribute for Wear {

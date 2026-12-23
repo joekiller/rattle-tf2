@@ -1,0 +1,77 @@
+//! The orders in which the libraries for item codes write a code's elements.
+
+#![dialect(Rust)]
+
+/// An order of the elements in a code.
+///
+/// Any library reads its codes in any order, but each writes them in its own, so the same item gets different texts. Two such texts don't match
+/// as keys of a table or a cache. To compare with codes from another library, write yours in its order with [`SKU::in_order`], or read
+/// its code and compare the items.
+///
+/// What the other library has no element for comes last. It leaves those out when it reads, apart from Python's, which raises an error for spells and
+/// for `untradable`. An effect, a series or a number of 0 is written here, and the Node.js library leaves it out.
+///
+/// [`SKU::in_order`]: crate::SKU::in_order
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Order {
+    /// tf2-sku 0.7.0 for Rust, and `to_string` here
+    #[default]
+    Rust,
+    /// `@tf2autobot/tf2-sku` 3.1.0 for Node.js, which TF2Autobot uses
+    Node,
+    /// tf2-sku 2.1.0 for Python, and the one for Node.js with `legacy` set
+    Legacy,
+}
+
+/// Something that a code can say after the defindex and the quality.
+#[derive(Clone, Copy)]
+pub(crate) enum Part {
+    Particle,
+    Uncraftable,
+    Untradable,
+    Australium,
+    Strange,
+    Wear,
+    Skin,
+    KillstreakTier,
+    Festive,
+    CrateNumber,
+    CraftNumber,
+    TargetDefindex,
+    OutputDefindex,
+    OutputQuality,
+    Paint,
+    Sheen,
+    Killstreaker,
+    StrangeParts,
+    Spells,
+}
+
+impl Order {
+    /// Each part once, in this order.
+    #[total]
+    pub(crate) fn parts(self) -> &'static [Part]
+        ensures { result.now ≡ specs.parts_in self }
+    {
+        match self {
+            Self::Rust => &[
+                Part::Particle, Part::Uncraftable, Part::Untradable, Part::Australium, Part::Strange, Part::Wear, Part::Skin,
+                Part::KillstreakTier, Part::Festive, Part::CrateNumber, Part::CraftNumber, Part::TargetDefindex,
+                Part::OutputDefindex, Part::OutputQuality, Part::Paint, Part::Sheen, Part::Killstreaker, Part::StrangeParts,
+                Part::Spells,
+            ],
+            Self::Node => &[
+                Part::Particle, Part::Australium, Part::CraftNumber, Part::CrateNumber, Part::Uncraftable, Part::Untradable,
+                Part::Wear, Part::Skin, Part::Strange, Part::KillstreakTier, Part::Festive, Part::TargetDefindex,
+                Part::OutputDefindex, Part::OutputQuality, Part::Paint, Part::Sheen, Part::Killstreaker, Part::StrangeParts,
+                Part::Spells,
+            ],
+            Self::Legacy => &[
+                Part::Particle, Part::Australium, Part::Uncraftable, Part::Untradable, Part::Wear, Part::Skin, Part::Strange,
+                Part::KillstreakTier, Part::Sheen, Part::Killstreaker, Part::TargetDefindex, Part::Festive, Part::CraftNumber,
+                Part::CrateNumber, Part::OutputDefindex, Part::OutputQuality, Part::Paint, Part::StrangeParts,
+                Part::Spells,
+            ],
+        }
+    }
+}

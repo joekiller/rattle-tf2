@@ -4,7 +4,9 @@
 
 use tf2_enum::{FootprintsSpell, KillstreakTier, Killstreaker, Paint, PaintSpell, Quality, Sheen, StrangePart, Wear};
 
-/// An enum with a number for each variant. `specs/Numbers.antt` has the tables.
+/// An enum that an item code holds as a number, such as 11 for the quality Strange.
+///
+/// These two do the same as `u32::from` and `try_from`, and are proved to end, which those traits leave no place to say.
 pub trait Numbered: Copy {
     /// The number of a variant.
     ghost number_of: { Self → ℕ };

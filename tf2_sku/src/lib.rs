@@ -29,7 +29,10 @@ pub mod error;
 
 mod helpers;
 mod numbers;
+mod order;
 mod sku;
 
-pub use sku::{SKU, SKUString};
+pub use numbers::Numbered;
+pub use order::Order;
+pub use sku::{InOrder, SKU, SKUString};
 pub use tf2_enum;

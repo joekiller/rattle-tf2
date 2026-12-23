@@ -5,7 +5,8 @@ from Rattle.tf2_enum.specs use AreApart, same_part, same_type
 from Rattle.tf2_enum.types use spell-Spell as Spell
 from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
 from Rattle.tf2_sku.specs.Reading use Gives, i32_max, read, u32_max
-from Rattle.tf2_sku.specs.Writing use written
+from Rattle.tf2_sku.specs.Writing use written_in
+from Rattle.tf2_sku.types use order-Order as Order
 from Rattle.tf2_sku.types use sku-SKU as SKU
 from RattleGenerated.Prelude use Ok, Result
 from RattleIntegers.Integer use negsuc, pos, ℤ, ◌≤ℤ◌
@@ -47,8 +48,9 @@ tidied it = record it {
   strange_parts = record { inner = packed it.strange_parts.inner };
 }
 
--- What each way to read a code gives: what `read` says, and so an item's own code gives that item back.
+-- What each way to read a code gives: what `read` says, and so an item's own code, in any of the orders, gives that
+-- item back.
 abbrev pub Reads : {Error : Type 0} → (text : List ℕ) → Result SKU Error → Type 0
 Reads text result =
     Gives (read text) result
-    × ((it : SKU) → IsItem it → text ≡ written it → result ≡ Ok (tidied it))
+    × ((order : Order) (it : SKU) → IsItem it → text ≡ written_in order it → result ≡ Ok (tidied it))

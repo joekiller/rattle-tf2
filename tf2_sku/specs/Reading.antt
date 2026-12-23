@@ -17,12 +17,12 @@ from Rattle.tf2_sku.specs.Names use
     footprints_name, halloween_fire_name, killstreak_tier_name, killstreaker_name,
     output_defindex_name, output_quality_name, paint_name, paint_spell_name, particle_name,
     pumpkin_bombs_name, semicolon, sheen_name, skin_name, strange_name, strange_part_name,
-    target_defindex_name, uncraftable_name, voices_name, wear_name
+    target_defindex_name, uncraftable_name, untradable_name, untradeable_name, voices_name, wear_name
 from Rattle.tf2_sku.types use sku-SKU as SKU
 from RattleGenerated.Prelude use Err, Ok, Result
 from RattleIntegers.Integer use neg_ℤ, pos, ℤ
 from native.Bool use eqb, leb
-from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
 from std.List use List, [], all, ◌∷◌
 from std.Option use Option, none, some
 from std.Path use ◌≡◌
@@ -117,10 +117,11 @@ flagged name it =
     (cond (text_eq name halloween_fire_name) (with_spell Spell.HalloweenFire it)
     (cond (text_eq name pumpkin_bombs_name) (with_spell Spell.PumpkinBombs it)
     (cond (text_eq name uncraftable_name) (record it { craftable = false })
+    (cond (text_eq name untradable_name || text_eq name untradeable_name) (record it { tradable = false })
     (cond (text_eq name australium_name) (record it { australium = true })
     (cond (text_eq name strange_name) (record it { strange = true })
     (cond (text_eq name festive_name) (record it { festivized = true })
-    it)))))))
+    it))))))))
 
 -- What one says that has a number. It is `none` if the number is missing, too large or no variant's.
 abbrev pub valued : (name digits : List ℕ) → SKU → Option SKU
@@ -155,6 +156,7 @@ plain defindex its_quality = record {
   defindex = defindex;
   quality = its_quality;
   craftable = true;
+  tradable = true;
   australium = false;
   strange = false;
   festivized = false;

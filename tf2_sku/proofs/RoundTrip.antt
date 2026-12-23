@@ -13,19 +13,21 @@ from Rattle.tf2_sku.crate.proofs.Splitting use HasNone, parts_alone, parts_until
 from Rattle.tf2_enum.specs use inserted, same_part, same_type
 from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
 from Rattle.tf2_sku.specs use
-    AreApart, FitsU32, Gives, IsItem, Reads, before_byte, coded, cut, elements, flag_element, flagged, i32_max, integer,
+    AreApart, FitsU32, Gives, IsItem, Reads, before_byte, coded, cut, elements_in, flag_element, flagged, i32_max, integer,
     is_empty, killstreak_tier, killstreak_tier_all, killstreak_tier_found, killstreaker, killstreaker_all,
-    killstreaker_found, natural, number_in, numbered, numbered_element, packed, paint, paint_all, paint_found,
+    killstreaker_found, natural, number_in, numbered, numbered_element, packed, paint, paint_all, part_elements, parts_in, paint_found,
     parts, parts_leniently, plain, quality, quality_all, quality_found, read, read_element, read_elements, read_leniently, read_parts, read_what_can, semicolon, sheen, sheen_all,
     sheen_found, spell_element, spell_elements, strange_part, strange_part_all, strange_part_elements,
-    strange_part_found, then, tidied, u32_max, valued, variant, wear, wear_all, wear_found, with_spell, written
+    strange_part_found, then, tidied, u32_max, valued, variant, wear, wear_all, wear_found, with_spell, written_in
 from Rattle.tf2_sku.specs.Names use
     australium_name, craft_number_name, crate_number_name, festive_name, killstreak_tier_name,
     killstreaker_name, output_defindex_name, output_quality_name, paint_name, particle_name, sheen_name,
-    skin_name, strange_name, strange_part_name, target_defindex_name, uncraftable_name, wear_name
+    skin_name, strange_name, strange_part_name, target_defindex_name, uncraftable_name, untradable_name, wear_name
 from Rattle.tf2_sku.specs.Reading use or_else
+from Rattle.tf2_sku.types use order-Order as Order
+from Rattle.tf2_sku.types use order-Part as Part
 from Rattle.tf2_sku.types use sku-SKU as SKU
-from RattleGenerated.Prelude use Err, Ok, Result
+from RattleGenerated.Prelude use Err, Ok, Result, ⊤
 from RattleIntegers.Integer use negsuc, pos, ℤ, ◌≤ℤ◌
 from RattleIntegers.Proofs.Integer use integers
 from native.Bool use eqb, leb
@@ -234,112 +236,129 @@ not_not : (test : Bool) → not (not test) ≡ test
 not_not true = refl
 not_not false = refl
 
--- `at_k` is the item once the first `k` parts are read, and `after_k` is what is left then.
-pub elements_back : (it : SKU) → IsItem it → read_elements (elements it) (plain it.defindex it.quality) ≡ some (tidied it)
-elements_back it is_item =
-    let at_0 = plain it.defindex it.quality in
-    let at_1 = record at_0 { particle = it.particle } in
-    let at_2 = record at_1 { craftable = it.craftable } in
-    let at_3 = record at_2 { australium = it.australium } in
-    let at_4 = record at_3 { strange = it.strange } in
-    let at_5 = record at_4 { wear = it.wear } in
-    let at_6 = record at_5 { skin = it.skin } in
-    let at_7 = record at_6 { killstreak_tier = it.killstreak_tier } in
-    let at_8 = record at_7 { festivized = it.festivized } in
-    let at_9 = record at_8 { crate_number = it.crate_number } in
-    let at_10 = record at_9 { craft_number = it.craft_number } in
-    let at_11 = record at_10 { target_defindex = it.target_defindex } in
-    let at_12 = record at_11 { output_defindex = it.output_defindex } in
-    let at_13 = record at_12 { output_quality = it.output_quality } in
-    let at_14 = record at_13 { paint = it.paint } in
-    let at_15 = record at_14 { sheen = it.sheen } in
-    let at_16 = record at_15 { killstreaker = it.killstreaker } in
-    let part_1 = numbered_element particle_name it.particle in
-    let part_2 = flag_element uncraftable_name (not it.craftable) in
-    let part_3 = flag_element australium_name it.australium in
-    let part_4 = flag_element strange_name it.strange in
-    let part_5 = numbered_element wear_name (number_in wear it.wear) in
-    let part_6 = numbered_element skin_name it.skin in
-    let part_7 = numbered_element killstreak_tier_name (number_in killstreak_tier it.killstreak_tier) in
-    let part_8 = flag_element festive_name it.festivized in
-    let part_9 = numbered_element crate_number_name it.crate_number in
-    let part_10 = numbered_element craft_number_name it.craft_number in
-    let part_11 = numbered_element target_defindex_name it.target_defindex in
-    let part_12 = numbered_element output_defindex_name it.output_defindex in
-    let part_13 = numbered_element output_quality_name (number_in quality it.output_quality) in
-    let part_14 = numbered_element paint_name (number_in paint it.paint) in
-    let part_15 = numbered_element sheen_name (number_in sheen it.sheen) in
-    let part_16 = numbered_element killstreaker_name (number_in killstreaker it.killstreaker) in
-    let part_17 = strange_part_elements it.strange_parts.inner in
-    let part_18 = spell_elements it.spells.inner in
-    let after_17 = part_18 in
-    let after_16 = part_17 ++ after_17 in
-    let after_15 = part_16 ++ after_16 in
-    let after_14 = part_15 ++ after_15 in
-    let after_13 = part_14 ++ after_14 in
-    let after_12 = part_13 ++ after_13 in
-    let after_11 = part_12 ++ after_12 in
-    let after_10 = part_11 ++ after_11 in
-    let after_9 = part_10 ++ after_10 in
-    let after_8 = part_9 ++ after_9 in
-    let after_7 = part_8 ++ after_8 in
-    let after_6 = part_7 ++ after_7 in
-    let after_5 = part_6 ++ after_6 in
-    let after_4 = part_5 ++ after_5 in
-    let after_3 = part_4 ++ after_4 in
-    let after_2 = part_3 ++ after_3 in
-    let after_1 = part_2 ++ after_2 in
-    let step_1 : read_elements part_1 at_0 ≡ some at_1 =
-      by_number particle_name refl at_0 (λ value. record at_0 { particle = value }) refl (λ _. refl) it.particle is_item.particle in
-    let step_2 : read_elements part_2 at_1 ≡ some at_2 =
-      by_flag uncraftable_name refl at_1 (λ value. record at_1 { craftable = not value }) refl refl (not it.craftable) ∙ ap (λ value. some (record at_1 { craftable = value })) (not_not it.craftable) in
-    let step_3 : read_elements part_3 at_2 ≡ some at_3 =
-      by_flag australium_name refl at_2 (λ value. record at_2 { australium = value }) refl refl it.australium in
-    let step_4 : read_elements part_4 at_3 ≡ some at_4 =
-      by_flag strange_name refl at_3 (λ value. record at_3 { strange = value }) refl refl it.strange in
-    let step_5 : read_elements part_5 at_4 ≡ some at_5 =
-      by_variant wear_name refl at_4 wear wear_all wear_found (λ v. small wear wear_all _ v refl (wear_found v)) (λ value. record at_4 { wear = value }) refl (λ _. refl) it.wear in
-    let step_6 : read_elements part_6 at_5 ≡ some at_6 =
-      by_number skin_name refl at_5 (λ value. record at_5 { skin = value }) refl (λ _. refl) it.skin is_item.skin in
-    let step_7 : read_elements part_7 at_6 ≡ some at_7 =
-      by_variant killstreak_tier_name refl at_6 killstreak_tier killstreak_tier_all killstreak_tier_found (λ v. small killstreak_tier killstreak_tier_all _ v refl (killstreak_tier_found v)) (λ value. record at_6 { killstreak_tier = value }) refl (λ _. refl) it.killstreak_tier in
-    let step_8 : read_elements part_8 at_7 ≡ some at_8 =
-      by_flag festive_name refl at_7 (λ value. record at_7 { festivized = value }) refl refl it.festivized in
-    let step_9 : read_elements part_9 at_8 ≡ some at_9 =
-      by_number crate_number_name refl at_8 (λ value. record at_8 { crate_number = value }) refl (λ _. refl) it.crate_number is_item.crate_number in
-    let step_10 : read_elements part_10 at_9 ≡ some at_10 =
-      by_number craft_number_name refl at_9 (λ value. record at_9 { craft_number = value }) refl (λ _. refl) it.craft_number is_item.craft_number in
-    let step_11 : read_elements part_11 at_10 ≡ some at_11 =
-      by_number target_defindex_name refl at_10 (λ value. record at_10 { target_defindex = value }) refl (λ _. refl) it.target_defindex is_item.target_defindex in
-    let step_12 : read_elements part_12 at_11 ≡ some at_12 =
-      by_number output_defindex_name refl at_11 (λ value. record at_11 { output_defindex = value }) refl (λ _. refl) it.output_defindex is_item.output_defindex in
-    let step_13 : read_elements part_13 at_12 ≡ some at_13 =
-      by_variant output_quality_name refl at_12 quality quality_all quality_found (λ v. small quality quality_all _ v refl (quality_found v)) (λ value. record at_12 { output_quality = value }) refl (λ _. refl) it.output_quality in
-    let step_14 : read_elements part_14 at_13 ≡ some at_14 =
-      by_variant paint_name refl at_13 paint paint_all paint_found (λ v. small paint paint_all _ v refl (paint_found v)) (λ value. record at_13 { paint = value }) refl (λ _. refl) it.paint in
-    let step_15 : read_elements part_15 at_14 ≡ some at_15 =
-      by_variant sheen_name refl at_14 sheen sheen_all sheen_found (λ v. small sheen sheen_all _ v refl (sheen_found v)) (λ value. record at_14 { sheen = value }) refl (λ _. refl) it.sheen in
-    let step_16 : read_elements part_16 at_15 ≡ some at_16 =
-      by_variant killstreaker_name refl at_15 killstreaker killstreaker_all killstreaker_found (λ v. small killstreaker killstreaker_all _ v refl (killstreaker_found v)) (λ value. record at_15 { killstreaker = value }) refl (λ _. refl) it.killstreaker in
-    let at_17 = with_parts at_16 (packed it.strange_parts.inner) in
-    then_read part_1 after_1 at_0 at_1 step_1 ∙
-    then_read part_2 after_2 at_1 at_2 step_2 ∙
-    then_read part_3 after_3 at_2 at_3 step_3 ∙
-    then_read part_4 after_4 at_3 at_4 step_4 ∙
-    then_read part_5 after_5 at_4 at_5 step_5 ∙
-    then_read part_6 after_6 at_5 at_6 step_6 ∙
-    then_read part_7 after_7 at_6 at_7 step_7 ∙
-    then_read part_8 after_8 at_7 at_8 step_8 ∙
-    then_read part_9 after_9 at_8 at_9 step_9 ∙
-    then_read part_10 after_10 at_9 at_10 step_10 ∙
-    then_read part_11 after_11 at_10 at_11 step_11 ∙
-    then_read part_12 after_12 at_11 at_12 step_12 ∙
-    then_read part_13 after_13 at_12 at_13 step_13 ∙
-    then_read part_14 after_14 at_13 at_14 step_14 ∙
-    then_read part_15 after_15 at_14 at_15 step_15 ∙
-    then_read part_16 after_16 at_15 at_16 step_16 ∙
-    then_read part_17 after_17 at_16 at_17 (read_strange_parts at_16 it.strange_parts.inner is_item.three_strange_parts is_item.strange_parts) ∙
-    read_spells at_17 it.spells.inner is_item.two_spells is_item.spells
+-- What `it` says in one part, and the rest as before.
+abbrev copied : Part → (it before : SKU) → SKU
+copied Part.Particle it before = record before { particle = it.particle }
+copied Part.Uncraftable it before = record before { craftable = it.craftable }
+copied Part.Untradable it before = record before { tradable = it.tradable }
+copied Part.Australium it before = record before { australium = it.australium }
+copied Part.Strange it before = record before { strange = it.strange }
+copied Part.Wear it before = record before { wear = it.wear }
+copied Part.Skin it before = record before { skin = it.skin }
+copied Part.KillstreakTier it before = record before { killstreak_tier = it.killstreak_tier }
+copied Part.Festive it before = record before { festivized = it.festivized }
+copied Part.CrateNumber it before = record before { crate_number = it.crate_number }
+copied Part.CraftNumber it before = record before { craft_number = it.craft_number }
+copied Part.TargetDefindex it before = record before { target_defindex = it.target_defindex }
+copied Part.OutputDefindex it before = record before { output_defindex = it.output_defindex }
+copied Part.OutputQuality it before = record before { output_quality = it.output_quality }
+copied Part.Paint it before = record before { paint = it.paint }
+copied Part.Sheen it before = record before { sheen = it.sheen }
+copied Part.Killstreaker it before = record before { killstreaker = it.killstreaker }
+copied Part.StrangeParts it before = with_parts before (packed it.strange_parts.inner)
+copied Part.Spells it before = with_spells before (packed it.spells.inner)
+
+-- That nothing was said in this part so far.
+abbrev IsBlank : Part → SKU → Type 0
+IsBlank Part.Particle before = before.particle ≡ none
+IsBlank Part.Uncraftable before = before.craftable ≡ true
+IsBlank Part.Untradable before = before.tradable ≡ true
+IsBlank Part.Australium before = before.australium ≡ false
+IsBlank Part.Strange before = before.strange ≡ false
+IsBlank Part.Wear before = before.wear ≡ none
+IsBlank Part.Skin before = before.skin ≡ none
+IsBlank Part.KillstreakTier before = before.killstreak_tier ≡ none
+IsBlank Part.Festive before = before.festivized ≡ false
+IsBlank Part.CrateNumber before = before.crate_number ≡ none
+IsBlank Part.CraftNumber before = before.craft_number ≡ none
+IsBlank Part.TargetDefindex before = before.target_defindex ≡ none
+IsBlank Part.OutputDefindex before = before.output_defindex ≡ none
+IsBlank Part.OutputQuality before = before.output_quality ≡ none
+IsBlank Part.Paint before = before.paint ≡ none
+IsBlank Part.Sheen before = before.sheen ≡ none
+IsBlank Part.Killstreaker before = before.killstreaker ≡ none
+IsBlank Part.StrangeParts before = before.strange_parts ≡ record { inner = [ none, none, none ] }
+IsBlank Part.Spells before = before.spells ≡ record { inner = [ none, none ] }
+
+read_one : (part : Part) (it before : SKU) → IsItem it → IsBlank part before
+    → read_elements (part_elements part it) before ≡ some (copied part it before)
+read_one Part.Particle it before is_item blank =
+    by_number particle_name refl before (λ value. record before { particle = value }) (ap (λ value. record before { particle = value }) (sym blank)) (λ _. refl) it.particle is_item.particle
+read_one Part.Uncraftable it before is_item blank =
+    by_flag uncraftable_name refl before (λ value. record before { craftable = not value }) (ap (λ value. record before { craftable = value }) (sym blank)) refl (not it.craftable)
+    ∙ ap (λ value. some (record before { craftable = value })) (not_not it.craftable)
+read_one Part.Untradable it before is_item blank =
+    by_flag untradable_name refl before (λ value. record before { tradable = not value }) (ap (λ value. record before { tradable = value }) (sym blank)) refl (not it.tradable)
+    ∙ ap (λ value. some (record before { tradable = value })) (not_not it.tradable)
+read_one Part.Australium it before is_item blank =
+    by_flag australium_name refl before (λ value. record before { australium = value }) (ap (λ value. record before { australium = value }) (sym blank)) refl it.australium
+read_one Part.Strange it before is_item blank =
+    by_flag strange_name refl before (λ value. record before { strange = value }) (ap (λ value. record before { strange = value }) (sym blank)) refl it.strange
+read_one Part.Wear it before is_item blank =
+    by_variant wear_name refl before wear wear_all wear_found (λ v. small wear wear_all _ v refl (wear_found v))
+      (λ value. record before { wear = value }) (ap (λ value. record before { wear = value }) (sym blank)) (λ _. refl) it.wear
+read_one Part.Skin it before is_item blank =
+    by_number skin_name refl before (λ value. record before { skin = value }) (ap (λ value. record before { skin = value }) (sym blank)) (λ _. refl) it.skin is_item.skin
+read_one Part.KillstreakTier it before is_item blank =
+    by_variant killstreak_tier_name refl before killstreak_tier killstreak_tier_all killstreak_tier_found (λ v. small killstreak_tier killstreak_tier_all _ v refl (killstreak_tier_found v))
+      (λ value. record before { killstreak_tier = value }) (ap (λ value. record before { killstreak_tier = value }) (sym blank)) (λ _. refl) it.killstreak_tier
+read_one Part.Festive it before is_item blank =
+    by_flag festive_name refl before (λ value. record before { festivized = value }) (ap (λ value. record before { festivized = value }) (sym blank)) refl it.festivized
+read_one Part.CrateNumber it before is_item blank =
+    by_number crate_number_name refl before (λ value. record before { crate_number = value }) (ap (λ value. record before { crate_number = value }) (sym blank)) (λ _. refl) it.crate_number is_item.crate_number
+read_one Part.CraftNumber it before is_item blank =
+    by_number craft_number_name refl before (λ value. record before { craft_number = value }) (ap (λ value. record before { craft_number = value }) (sym blank)) (λ _. refl) it.craft_number is_item.craft_number
+read_one Part.TargetDefindex it before is_item blank =
+    by_number target_defindex_name refl before (λ value. record before { target_defindex = value }) (ap (λ value. record before { target_defindex = value }) (sym blank)) (λ _. refl) it.target_defindex is_item.target_defindex
+read_one Part.OutputDefindex it before is_item blank =
+    by_number output_defindex_name refl before (λ value. record before { output_defindex = value }) (ap (λ value. record before { output_defindex = value }) (sym blank)) (λ _. refl) it.output_defindex is_item.output_defindex
+read_one Part.OutputQuality it before is_item blank =
+    by_variant output_quality_name refl before quality quality_all quality_found (λ v. small quality quality_all _ v refl (quality_found v))
+      (λ value. record before { output_quality = value }) (ap (λ value. record before { output_quality = value }) (sym blank)) (λ _. refl) it.output_quality
+read_one Part.Paint it before is_item blank =
+    by_variant paint_name refl before paint paint_all paint_found (λ v. small paint paint_all _ v refl (paint_found v))
+      (λ value. record before { paint = value }) (ap (λ value. record before { paint = value }) (sym blank)) (λ _. refl) it.paint
+read_one Part.Sheen it before is_item blank =
+    by_variant sheen_name refl before sheen sheen_all sheen_found (λ v. small sheen sheen_all _ v refl (sheen_found v))
+      (λ value. record before { sheen = value }) (ap (λ value. record before { sheen = value }) (sym blank)) (λ _. refl) it.sheen
+read_one Part.Killstreaker it before is_item blank =
+    by_variant killstreaker_name refl before killstreaker killstreaker_all killstreaker_found (λ v. small killstreaker killstreaker_all _ v refl (killstreaker_found v))
+      (λ value. record before { killstreaker = value }) (ap (λ value. record before { killstreaker = value }) (sym blank)) (λ _. refl) it.killstreaker
+read_one Part.StrangeParts it before is_item blank =
+    ap (λ parts. read_elements (strange_part_elements it.strange_parts.inner) (record before { strange_parts = parts })) blank
+    ∙ read_strange_parts before it.strange_parts.inner is_item.three_strange_parts is_item.strange_parts
+read_one Part.Spells it before is_item blank =
+    ap (λ spells. read_elements (spell_elements it.spells.inner) (record before { spells = spells })) blank
+    ∙ read_spells before it.spells.inner is_item.two_spells is_item.spells
+
+-- The parts one after another, in any order.
+abbrev all_copied : List Part → (it before : SKU) → SKU
+all_copied [] it before = before
+all_copied (part ∷ rest) it before = all_copied rest it (copied part it before)
+
+abbrev AreBlank : List Part → (it before : SKU) → Type 0
+AreBlank [] it before = ⊤
+AreBlank (part ∷ rest) it before = IsBlank part before × AreBlank rest it (copied part it before)
+
+read_all : (these : List Part) (it before : SKU) → IsItem it → AreBlank these it before
+    → read_elements (elements_in these it) before ≡ some (all_copied these it before)
+read_all [] it before _ _ = refl
+read_all (part ∷ rest) it before is_item (blank, blanks) =
+    then_read (part_elements part it) (elements_in rest it) before (copied part it before) (read_one part it before is_item blank)
+    ∙ read_all rest it (copied part it before) is_item blanks
+
+-- Each order has each part once. So nothing was said there before, and in the end all is said.
+elements_back : (order : Order) (it : SKU) → IsItem it
+    → read_elements (elements_in (parts_in order) it) (plain it.defindex it.quality) ≡ some (tidied it)
+elements_back Order.Rust it is_item =
+    read_all (parts_in Order.Rust) it (plain it.defindex it.quality) is_item
+      (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, tt)))))))))))))))))))
+elements_back Order.Node it is_item =
+    read_all (parts_in Order.Node) it (plain it.defindex it.quality) is_item
+      (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, tt)))))))))))))))))))
+elements_back Order.Legacy it is_item =
+    read_all (parts_in Order.Legacy) it (plain it.defindex it.quality) is_item
+      (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, tt)))))))))))))))))))
 
 -- ---- Splitting what was written
 
@@ -422,43 +441,52 @@ spells_clear [] = tt
 spells_clear (none ∷ rest) = spells_clear rest
 spells_clear (some spell ∷ rest) = (clear_if (spell_element spell) (spell_lacks spell), spells_clear rest)
 
-elements_clear : (it : SKU) → AllHaveNone (elements it)
-elements_clear it =
-    both_clear _ _ (number_clear particle_name refl it.particle) (
-    both_clear _ _ (flag_clear uncraftable_name refl (not it.craftable)) (
-    both_clear _ _ (flag_clear australium_name refl it.australium) (
-    both_clear _ _ (flag_clear strange_name refl it.strange) (
-    both_clear _ _ (number_clear wear_name refl (number_in wear it.wear)) (
-    both_clear _ _ (number_clear skin_name refl it.skin) (
-    both_clear _ _ (number_clear killstreak_tier_name refl (number_in killstreak_tier it.killstreak_tier)) (
-    both_clear _ _ (flag_clear festive_name refl it.festivized) (
-    both_clear _ _ (number_clear crate_number_name refl it.crate_number) (
-    both_clear _ _ (number_clear craft_number_name refl it.craft_number) (
-    both_clear _ _ (number_clear target_defindex_name refl it.target_defindex) (
-    both_clear _ _ (number_clear output_defindex_name refl it.output_defindex) (
-    both_clear _ _ (number_clear output_quality_name refl (number_in quality it.output_quality)) (
-    both_clear _ _ (number_clear paint_name refl (number_in paint it.paint)) (
-    both_clear _ _ (number_clear sheen_name refl (number_in sheen it.sheen)) (
-    both_clear _ _ (number_clear killstreaker_name refl (number_in killstreaker it.killstreaker)) (
-    both_clear _ _ (strange_parts_clear it.strange_parts.inner) (spells_clear it.spells.inner)))))))))))))))))
+part_clear : (part : Part) (it : SKU) → AllHaveNone (part_elements part it)
+part_clear Part.Particle it = number_clear particle_name refl it.particle
+part_clear Part.Uncraftable it = flag_clear uncraftable_name refl (not it.craftable)
+part_clear Part.Untradable it = flag_clear untradable_name refl (not it.tradable)
+part_clear Part.Australium it = flag_clear australium_name refl it.australium
+part_clear Part.Strange it = flag_clear strange_name refl it.strange
+part_clear Part.Wear it = number_clear wear_name refl (number_in wear it.wear)
+part_clear Part.Skin it = number_clear skin_name refl it.skin
+part_clear Part.KillstreakTier it = number_clear killstreak_tier_name refl (number_in killstreak_tier it.killstreak_tier)
+part_clear Part.Festive it = flag_clear festive_name refl it.festivized
+part_clear Part.CrateNumber it = number_clear crate_number_name refl it.crate_number
+part_clear Part.CraftNumber it = number_clear craft_number_name refl it.craft_number
+part_clear Part.TargetDefindex it = number_clear target_defindex_name refl it.target_defindex
+part_clear Part.OutputDefindex it = number_clear output_defindex_name refl it.output_defindex
+part_clear Part.OutputQuality it = number_clear output_quality_name refl (number_in quality it.output_quality)
+part_clear Part.Paint it = number_clear paint_name refl (number_in paint it.paint)
+part_clear Part.Sheen it = number_clear sheen_name refl (number_in sheen it.sheen)
+part_clear Part.Killstreaker it = number_clear killstreaker_name refl (number_in killstreaker it.killstreaker)
+part_clear Part.StrangeParts it = strange_parts_clear it.strange_parts.inner
+part_clear Part.Spells it = spells_clear it.spells.inner
+
+elements_clear : (these : List Part) (it : SKU) → AllHaveNone (elements_in these it)
+elements_clear [] it = tt
+elements_clear (part ∷ rest) it =
+    both_clear (part_elements part it) (elements_in rest it) (part_clear part it) (elements_clear rest it)
 
 -- ---- The whole code
 
-written_parts : (it : SKU) → parts (written it) ≡ of_integer it.defindex ∷ (of_natural (quality it.quality) ∷ elements it)
-written_parts it =
+written_parts : (order : Order) (it : SKU)
+    → parts (written_in order it)
+      ≡ of_integer it.defindex ∷ (of_natural (quality it.quality) ∷ elements_in (parts_in order) it)
+written_parts order it =
     let first = of_integer it.defindex in
     let second = of_natural (quality it.quality) in
-    ap parts (append_assoc first (semicolon ∷ second) (coded (elements it)))
-    ∙ parts_until first (second ++ coded (elements it)) (clear_integer it.defindex)
-    ∙ ap (λ later. first ∷ later) (parts_back second (elements it) (clear_natural (quality it.quality)) (elements_clear it))
+    let later = elements_in (parts_in order) it in
+    ap parts (append_assoc first (semicolon ∷ second) (coded later))
+    ∙ parts_until first (second ++ coded later) (clear_integer it.defindex)
+    ∙ ap (λ later. first ∷ later) (parts_back second later (clear_natural (quality it.quality)) (elements_clear (parts_in order) it))
 
-pub read_back : (it : SKU) → IsItem it → read (written it) ≡ some (tidied it)
-read_back it is_item =
+pub read_back : (order : Order) (it : SKU) → IsItem it → read (written_in order it) ≡ some (tidied it)
+read_back order it is_item =
     let its_quality = quality it.quality in
     let small_quality = small quality quality_all its_quality it.quality refl (quality_found it.quality) in
-    ap read_parts (written_parts it) ∙
+    ap read_parts (written_parts order it) ∙
     rw (integer_back it.defindex is_item.defindex_low is_item.defindex_high, natural_back its_quality small_quality,
-        quality_found it.quality) (elements_back it is_item)
+        quality_found it.quality) (elements_back order it is_item)
 
 the_result : {Error : Type 0} (found : Option SKU) (result : Result SKU Error) (it : SKU)
     → found ≡ some it → Gives found result → result ≡ Ok it
@@ -467,7 +495,7 @@ the_result _ (Err _) it is gives = grind only (is, gives)
 
 pub reads : {Error : Type 0} (text : List ℕ) (result : Result SKU Error) → Gives (read text) result → Reads text result
 reads text result gives =
-    (gives, λ it is_item is. the_result (read text) result (tidied it) (ap read is ∙ read_back it is_item) gives)
+    (gives, λ order it is_item is. the_result (read text) result (tidied it) (ap read is ∙ read_back order it is_item) gives)
 
 -- ---- Reading what can be read of a code that can be read
 

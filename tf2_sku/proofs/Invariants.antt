@@ -6,16 +6,23 @@ from Rattle.std.specs.Lemmas.Fmt use HasShown
 from Rattle.core.specs.Text.Char use is_ascii_digit
 from Rattle.tf2_sku.crate.given use
     sku-impl-SKU-parse_attributes-given, sku-impl-TryFrom-str-for-SKU-try_from-given,
-    sku-split_number-given, sku-write_spells-given, sku-write_strange_parts-given
+    sku-split_number-given, sku-write_in_order-given, sku-write_spells-given, sku-write_strange_parts-given
 from Rattle.tf2_sku.specs use
-    IsSplitting, LeavesToWrite, coded, parts_left, read, read_elements, read_leniently,
-    read_what_can, spell_elements, strange_part_elements
+    IsSplitting, LeavesToWrite, coded, elements_in, parts_left, read, read_elements, read_leniently,
+    read_what_can, spell_elements, strange_part_elements, written_in
 from native.List use drop, length
 from std.Bool use true
 from std.List use all
 from std.Path use ◌≡◌
 
 -- ---- Writing. What is written and what the slots that are left give make the whole.
+
+abbrev pub sku-write_in_order {𝓁} : sku-write_in_order-given {𝓁, _}
+sku-write_in_order = record {
+  loop-part = λ now.
+      HasShown (LeavesToWrite (written_in now.order now.it.now) (elements_in now.part-iterator now.it.now))
+        now.args.f.old now.f.old;
+}
 
 abbrev pub sku-write_strange_parts {𝓁} : sku-write_strange_parts-given {𝓁, _}
 sku-write_strange_parts = record {

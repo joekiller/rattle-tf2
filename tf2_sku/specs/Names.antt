@@ -15,6 +15,14 @@ particle_name = [ 117 ]
 abbrev pub uncraftable_name : List ℕ
 uncraftable_name = [ 117, 110, 99, 114, 97, 102, 116, 97, 98, 108, 101 ]
 
+-- untradable
+abbrev pub untradable_name : List ℕ
+untradable_name = [ 117, 110, 116, 114, 97, 100, 97, 98, 108, 101 ]
+
+-- untradeable, which TF2Autobot also reads
+abbrev pub untradeable_name : List ℕ
+untradeable_name = [ 117, 110, 116, 114, 97, 100, 101, 97, 98, 108, 101 ]
+
 -- australium
 abbrev pub australium_name : List ℕ
 australium_name = [ 97, 117, 115, 116, 114, 97, 108, 105, 117, 109 ]

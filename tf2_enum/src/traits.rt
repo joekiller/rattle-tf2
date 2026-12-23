@@ -129,7 +129,10 @@ pub trait TryFromIntAttributeValue: Sized {
 }
 
 /// The whole number that a float is, if it is one that fits. `-0.0` counts as negative.
-fn whole_number(v: f32) -> Option<u32>
+///
+/// Most attributes store their number this way: a crate's series 30 is the float 30.0.
+#[total]
+pub fn whole_number(v: f32) -> Option<u32>
     ensures { result ≡ specs.whole_number v }
 {
     // 2^32 is the first value that doesn't fit. The comparison is false for NaN too.
