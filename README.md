@@ -111,9 +111,10 @@ What no contract covers, so that only tests back it:
 The tables are data: a proof can't show that a number or a name is the one that the game uses. What it can show is that the tables fit
 together, and four of the bugs in [BUGS.md](BUGS.md) turned up that way.
 
-- **Names:** `from_str` reads just the names of the 27 enums, each as the variant that has it, and nothing else.
+- **Names:** `to_string` and a plain `{}` write the name of each variant of the 27 enums, and `from_str` reads just these names, each as
+  the variant that has it, and nothing else.
 - **Numbers:** `try_from` and `u32::from`, for the 16 enums that have numbers. No two in a table share one, so each is read back as it
-  was, and any other number is refused.
+  was. Any other number is refused, with an error that holds it.
 - **Colors:** `color`, `from_color` and `color_string` of qualities, grades and paints. A color's text is read as that color, and
   every color stands for the one that has it. Where qualities share one, it is the one that the original gives. Both colors of a
   paint are read back, and `is_team_paint` is whether they differ.
@@ -136,8 +137,6 @@ together, and four of the bugs in [BUGS.md](BUGS.md) turned up that way.
 
 What no contract covers, so that only tests back it:
 
-- Writing a name: that takes a contract in `repr_enum`, in the public rattle-extras. For the same reason, no contract says that
-  the error of `try_from` holds the number.
 - The sets' `iter`, `iter_mut`, `retain`, `extend` and `collect`, and how a set is written.
 - The attribute definitions, `ItemAttribute`, and how an `AttributeValue` is written.
 

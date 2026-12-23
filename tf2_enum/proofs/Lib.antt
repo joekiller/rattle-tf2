@@ -400,14 +400,14 @@ traits-whole_number-returns known =
 
 pub wear-impl-TryFrom-f32-for-Wear-try_from-returns {𝓁} : needs.wear-impl-TryFrom-f32-for-Wear-try_from-returns-goal {𝓁}
 wear-impl-TryFrom-f32-for-Wear-try_from-returns known =
-    known.try_from.ensures.value
+    known.try_from.ensures.value.0
       ∙ ap (numbered wear wear_all) (known.cast.ensures.value
           ∙ cast_product binary32 32 known.args.float_value five known.mul.result known.round.result known.ranges.float_value.0 refl
               known.mul.ensures.value known.round.ensures.value)
 
 pub wear-impl-TryFrom-f64-for-Wear-try_from-returns {𝓁} : needs.wear-impl-TryFrom-f64-for-Wear-try_from-returns-goal {𝓁}
 wear-impl-TryFrom-f64-for-Wear-try_from-returns known =
-    known.try_from.ensures.value
+    known.try_from.ensures.value.0
       ∙ ap (numbered wear wear_all) (known.cast.ensures.value
           ∙ cast_product binary64 32 known.args.float_value wide_five known.mul.result known.round.result known.ranges.float_value.0 refl
               known.mul.ensures.value known.round.ensures.value)

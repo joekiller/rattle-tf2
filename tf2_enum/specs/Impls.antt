@@ -6,7 +6,35 @@ from Rattle.core.specs.Traits.Cmp use Ordering, is_eq, text_cmp
 from Rattle.repr_enum.types use UnknownName, UnknownNumber
 from Rattle.tf2_enum.specs use sorted_parts, sorted_spells
 from Rattle.tf2_enum.specs.Data use score_type_level
+from Rattle.std.specs.Fmt use Text, exactly
 from Rattle.tf2_enum.specs.Names use
+    capability_name,
+    class_name,
+    craft_class_name,
+    craft_material_type_name,
+    description_format_name,
+    drop_type_name,
+    effect_type_name,
+    flags_name,
+    gc_item_sort_name,
+    grade_name,
+    holiday_restriction_name,
+    item_level_name,
+    item_slot_name,
+    kill_eater_score_type_name,
+    killstreak_tier_name,
+    killstreaker_name,
+    origin_name,
+    paint_name,
+    quality_name,
+    rarity_name,
+    sheen_name,
+    spell_name,
+    paint_spell_name,
+    footprints_spell_name,
+    stock_weapon_name,
+    strange_part_name,
+    wear_name,
     capability_named,
     class_named,
     craft_class_named,
@@ -125,6 +153,10 @@ from std.List use List
 from std.Option use Option, none, some
 from std.Path use ◌≡◌
 
+-- The error holds the number that no variant has.
+abbrev pub names_it : {A E : Type 0} → ℕ → Result A (UnknownNumber E) → Type 0
+names_it n result = (error : UnknownNumber _) → result ≡ Err error → error.number ≡ n
+
 abbrev pub spell_set-impl-Ord-for-SpellSet-cmp : SpellSet → SpellSet → Ordering
 spell_set-impl-Ord-for-SpellSet-cmp x y = text_cmp (sorted_spells x.inner) (sorted_spells y.inner)
 
@@ -239,97 +271,97 @@ wear-impl-std-str-FromStr-for-Wear-from_str_gives text result = found result ≡
 -- ---- Numbers. That an error gives the number back isn't said: `UnknownNumber::new` of `repr_enum` has no contract.
 
 abbrev pub class-impl-TryFrom-u32-for-Class-try_from_gives : ℕ → Result Class (UnknownNumber Unit) → Type 0
-class-impl-TryFrom-u32-for-Class-try_from_gives n result = found result ≡ numbered class class_all n
+class-impl-TryFrom-u32-for-Class-try_from_gives n result = found result ≡ numbered class class_all n × names_it n result
 
 abbrev pub class-impl-From-Class-for-u32-from_gives : Class → ℕ → Type 0
 class-impl-From-Class-for-u32-from_gives it n = n ≡ class it
 
 abbrev pub flags-impl-TryFrom-u32-for-Flags-try_from_gives : ℕ → Result Flags (UnknownNumber Unit) → Type 0
-flags-impl-TryFrom-u32-for-Flags-try_from_gives n result = found result ≡ numbered flags flags_all n
+flags-impl-TryFrom-u32-for-Flags-try_from_gives n result = found result ≡ numbered flags flags_all n × names_it n result
 
 abbrev pub flags-impl-From-Flags-for-u32-from_gives : Flags → ℕ → Type 0
 flags-impl-From-Flags-for-u32-from_gives it n = n ≡ flags it
 
 abbrev pub gc_item_sort-impl-TryFrom-u32-for-GCItemSort-try_from_gives : ℕ → Result GCItemSort (UnknownNumber Unit) → Type 0
-gc_item_sort-impl-TryFrom-u32-for-GCItemSort-try_from_gives n result = found result ≡ numbered gc_item_sort gc_item_sort_all n
+gc_item_sort-impl-TryFrom-u32-for-GCItemSort-try_from_gives n result = found result ≡ numbered gc_item_sort gc_item_sort_all n × names_it n result
 
 abbrev pub gc_item_sort-impl-From-GCItemSort-for-u32-from_gives : GCItemSort → ℕ → Type 0
 gc_item_sort-impl-From-GCItemSort-for-u32-from_gives it n = n ≡ gc_item_sort it
 
 abbrev pub grade-impl-TryFrom-u32-for-Grade-try_from_gives : ℕ → Result Grade (UnknownNumber Unit) → Type 0
-grade-impl-TryFrom-u32-for-Grade-try_from_gives n result = found result ≡ numbered grade grade_all n
+grade-impl-TryFrom-u32-for-Grade-try_from_gives n result = found result ≡ numbered grade grade_all n × names_it n result
 
 abbrev pub grade-impl-From-Grade-for-u32-from_gives : Grade → ℕ → Type 0
 grade-impl-From-Grade-for-u32-from_gives it n = n ≡ grade it
 
 abbrev pub kill_eater_score_type-impl-TryFrom-u32-for-KillEaterScoreType-try_from_gives : ℕ → Result KillEaterScoreType (UnknownNumber Unit) → Type 0
-kill_eater_score_type-impl-TryFrom-u32-for-KillEaterScoreType-try_from_gives n result = found result ≡ numbered kill_eater_score_type kill_eater_score_type_all n
+kill_eater_score_type-impl-TryFrom-u32-for-KillEaterScoreType-try_from_gives n result = found result ≡ numbered kill_eater_score_type kill_eater_score_type_all n × names_it n result
 
 abbrev pub kill_eater_score_type-impl-From-KillEaterScoreType-for-u32-from_gives : KillEaterScoreType → ℕ → Type 0
 kill_eater_score_type-impl-From-KillEaterScoreType-for-u32-from_gives it n = n ≡ kill_eater_score_type it
 
 abbrev pub killstreak_tier-impl-TryFrom-u32-for-KillstreakTier-try_from_gives : ℕ → Result KillstreakTier (UnknownNumber Unit) → Type 0
-killstreak_tier-impl-TryFrom-u32-for-KillstreakTier-try_from_gives n result = found result ≡ numbered killstreak_tier killstreak_tier_all n
+killstreak_tier-impl-TryFrom-u32-for-KillstreakTier-try_from_gives n result = found result ≡ numbered killstreak_tier killstreak_tier_all n × names_it n result
 
 abbrev pub killstreak_tier-impl-From-KillstreakTier-for-u32-from_gives : KillstreakTier → ℕ → Type 0
 killstreak_tier-impl-From-KillstreakTier-for-u32-from_gives it n = n ≡ killstreak_tier it
 
 abbrev pub killstreaker-impl-TryFrom-u32-for-Killstreaker-try_from_gives : ℕ → Result Killstreaker (UnknownNumber Unit) → Type 0
-killstreaker-impl-TryFrom-u32-for-Killstreaker-try_from_gives n result = found result ≡ numbered killstreaker killstreaker_all n
+killstreaker-impl-TryFrom-u32-for-Killstreaker-try_from_gives n result = found result ≡ numbered killstreaker killstreaker_all n × names_it n result
 
 abbrev pub killstreaker-impl-From-Killstreaker-for-u32-from_gives : Killstreaker → ℕ → Type 0
 killstreaker-impl-From-Killstreaker-for-u32-from_gives it n = n ≡ killstreaker it
 
 abbrev pub origin-impl-TryFrom-u32-for-Origin-try_from_gives : ℕ → Result Origin (UnknownNumber Unit) → Type 0
-origin-impl-TryFrom-u32-for-Origin-try_from_gives n result = found result ≡ numbered origin origin_all n
+origin-impl-TryFrom-u32-for-Origin-try_from_gives n result = found result ≡ numbered origin origin_all n × names_it n result
 
 abbrev pub origin-impl-From-Origin-for-u32-from_gives : Origin → ℕ → Type 0
 origin-impl-From-Origin-for-u32-from_gives it n = n ≡ origin it
 
 abbrev pub paint-impl-TryFrom-u32-for-Paint-try_from_gives : ℕ → Result Paint (UnknownNumber Unit) → Type 0
-paint-impl-TryFrom-u32-for-Paint-try_from_gives n result = found result ≡ numbered paint paint_all n
+paint-impl-TryFrom-u32-for-Paint-try_from_gives n result = found result ≡ numbered paint paint_all n × names_it n result
 
 abbrev pub paint-impl-From-Paint-for-u32-from_gives : Paint → ℕ → Type 0
 paint-impl-From-Paint-for-u32-from_gives it n = n ≡ paint it
 
 abbrev pub quality-impl-TryFrom-u32-for-Quality-try_from_gives : ℕ → Result Quality (UnknownNumber Unit) → Type 0
-quality-impl-TryFrom-u32-for-Quality-try_from_gives n result = found result ≡ numbered quality quality_all n
+quality-impl-TryFrom-u32-for-Quality-try_from_gives n result = found result ≡ numbered quality quality_all n × names_it n result
 
 abbrev pub quality-impl-From-Quality-for-u32-from_gives : Quality → ℕ → Type 0
 quality-impl-From-Quality-for-u32-from_gives it n = n ≡ quality it
 
 abbrev pub rarity-impl-TryFrom-u32-for-Rarity-try_from_gives : ℕ → Result Rarity (UnknownNumber Unit) → Type 0
-rarity-impl-TryFrom-u32-for-Rarity-try_from_gives n result = found result ≡ numbered rarity rarity_all n
+rarity-impl-TryFrom-u32-for-Rarity-try_from_gives n result = found result ≡ numbered rarity rarity_all n × names_it n result
 
 abbrev pub rarity-impl-From-Rarity-for-u32-from_gives : Rarity → ℕ → Type 0
 rarity-impl-From-Rarity-for-u32-from_gives it n = n ≡ rarity it
 
 abbrev pub sheen-impl-TryFrom-u32-for-Sheen-try_from_gives : ℕ → Result Sheen (UnknownNumber Unit) → Type 0
-sheen-impl-TryFrom-u32-for-Sheen-try_from_gives n result = found result ≡ numbered sheen sheen_all n
+sheen-impl-TryFrom-u32-for-Sheen-try_from_gives n result = found result ≡ numbered sheen sheen_all n × names_it n result
 
 abbrev pub sheen-impl-From-Sheen-for-u32-from_gives : Sheen → ℕ → Type 0
 sheen-impl-From-Sheen-for-u32-from_gives it n = n ≡ sheen it
 
 abbrev pub spell-impl-TryFrom-u32-for-PaintSpell-try_from_gives : ℕ → Result PaintSpell (UnknownNumber Unit) → Type 0
-spell-impl-TryFrom-u32-for-PaintSpell-try_from_gives n result = found result ≡ numbered paint_spell paint_spell_all n
+spell-impl-TryFrom-u32-for-PaintSpell-try_from_gives n result = found result ≡ numbered paint_spell paint_spell_all n × names_it n result
 
 abbrev pub spell-impl-From-PaintSpell-for-u32-from_gives : PaintSpell → ℕ → Type 0
 spell-impl-From-PaintSpell-for-u32-from_gives it n = n ≡ paint_spell it
 
 abbrev pub spell-impl-TryFrom-u32-for-FootprintsSpell-try_from_gives : ℕ → Result FootprintsSpell (UnknownNumber Unit) → Type 0
-spell-impl-TryFrom-u32-for-FootprintsSpell-try_from_gives n result = found result ≡ numbered footprints_spell footprints_spell_all n
+spell-impl-TryFrom-u32-for-FootprintsSpell-try_from_gives n result = found result ≡ numbered footprints_spell footprints_spell_all n × names_it n result
 
 abbrev pub spell-impl-From-FootprintsSpell-for-u32-from_gives : FootprintsSpell → ℕ → Type 0
 spell-impl-From-FootprintsSpell-for-u32-from_gives it n = n ≡ footprints_spell it
 
 abbrev pub strange_part-impl-TryFrom-u32-for-StrangePart-try_from_gives : ℕ → Result StrangePart (UnknownNumber Unit) → Type 0
-strange_part-impl-TryFrom-u32-for-StrangePart-try_from_gives n result = found result ≡ numbered strange_part strange_part_all n
+strange_part-impl-TryFrom-u32-for-StrangePart-try_from_gives n result = found result ≡ numbered strange_part strange_part_all n × names_it n result
 
 abbrev pub strange_part-impl-From-StrangePart-for-u32-from_gives : StrangePart → ℕ → Type 0
 strange_part-impl-From-StrangePart-for-u32-from_gives it n = n ≡ strange_part it
 
 abbrev pub wear-impl-TryFrom-u32-for-Wear-try_from_gives : ℕ → Result Wear (UnknownNumber Unit) → Type 0
-wear-impl-TryFrom-u32-for-Wear-try_from_gives n result = found result ≡ numbered wear wear_all n
+wear-impl-TryFrom-u32-for-Wear-try_from_gives n result = found result ≡ numbered wear wear_all n × names_it n result
 
 abbrev pub wear-impl-From-Wear-for-u32-from_gives : Wear → ℕ → Type 0
 wear-impl-From-Wear-for-u32-from_gives it n = n ≡ wear it
@@ -574,3 +606,167 @@ econ_attributes-impl-Attribute-for-CustomTextureHi-float_is it result = result �
 
 abbrev pub wear-impl-TryFrom-f64-for-Wear-try_from_gives : Float → Result Wear (UnknownNumber Unit) → Type 0
 wear-impl-TryFrom-f64-for-Wear-try_from_gives x result = found result ≡ nearest_wear_wide x
+
+-- ---- The names that are written
+
+abbrev pub capability-impl-crate-Enumerated-for-Capability-is_named : Capability → List ℕ → Type 0
+capability-impl-crate-Enumerated-for-Capability-is_named it text = text ≡ capability_name it
+
+abbrev pub capability-impl-std-fmt-Display-for-Capability-shows : Capability → Option Text
+capability-impl-std-fmt-Display-for-Capability-shows it = some (exactly (capability_name it))
+
+abbrev pub class-impl-crate-Enumerated-for-Class-is_named : Class → List ℕ → Type 0
+class-impl-crate-Enumerated-for-Class-is_named it text = text ≡ class_name it
+
+abbrev pub class-impl-std-fmt-Display-for-Class-shows : Class → Option Text
+class-impl-std-fmt-Display-for-Class-shows it = some (exactly (class_name it))
+
+abbrev pub craft_class-impl-crate-Enumerated-for-CraftClass-is_named : CraftClass → List ℕ → Type 0
+craft_class-impl-crate-Enumerated-for-CraftClass-is_named it text = text ≡ craft_class_name it
+
+abbrev pub craft_class-impl-std-fmt-Display-for-CraftClass-shows : CraftClass → Option Text
+craft_class-impl-std-fmt-Display-for-CraftClass-shows it = some (exactly (craft_class_name it))
+
+abbrev pub craft_material_type-impl-crate-Enumerated-for-CraftMaterialType-is_named : CraftMaterialType → List ℕ → Type 0
+craft_material_type-impl-crate-Enumerated-for-CraftMaterialType-is_named it text = text ≡ craft_material_type_name it
+
+abbrev pub craft_material_type-impl-std-fmt-Display-for-CraftMaterialType-shows : CraftMaterialType → Option Text
+craft_material_type-impl-std-fmt-Display-for-CraftMaterialType-shows it = some (exactly (craft_material_type_name it))
+
+abbrev pub description_format-impl-crate-Enumerated-for-DescriptionFormat-is_named : DescriptionFormat → List ℕ → Type 0
+description_format-impl-crate-Enumerated-for-DescriptionFormat-is_named it text = text ≡ description_format_name it
+
+abbrev pub description_format-impl-std-fmt-Display-for-DescriptionFormat-shows : DescriptionFormat → Option Text
+description_format-impl-std-fmt-Display-for-DescriptionFormat-shows it = some (exactly (description_format_name it))
+
+abbrev pub drop_type-impl-crate-Enumerated-for-DropType-is_named : DropType → List ℕ → Type 0
+drop_type-impl-crate-Enumerated-for-DropType-is_named it text = text ≡ drop_type_name it
+
+abbrev pub drop_type-impl-std-fmt-Display-for-DropType-shows : DropType → Option Text
+drop_type-impl-std-fmt-Display-for-DropType-shows it = some (exactly (drop_type_name it))
+
+abbrev pub effect_type-impl-crate-Enumerated-for-EffectType-is_named : EffectType → List ℕ → Type 0
+effect_type-impl-crate-Enumerated-for-EffectType-is_named it text = text ≡ effect_type_name it
+
+abbrev pub effect_type-impl-std-fmt-Display-for-EffectType-shows : EffectType → Option Text
+effect_type-impl-std-fmt-Display-for-EffectType-shows it = some (exactly (effect_type_name it))
+
+abbrev pub flags-impl-crate-Enumerated-for-Flags-is_named : Flags → List ℕ → Type 0
+flags-impl-crate-Enumerated-for-Flags-is_named it text = text ≡ flags_name it
+
+abbrev pub flags-impl-std-fmt-Display-for-Flags-shows : Flags → Option Text
+flags-impl-std-fmt-Display-for-Flags-shows it = some (exactly (flags_name it))
+
+abbrev pub gc_item_sort-impl-crate-Enumerated-for-GCItemSort-is_named : GCItemSort → List ℕ → Type 0
+gc_item_sort-impl-crate-Enumerated-for-GCItemSort-is_named it text = text ≡ gc_item_sort_name it
+
+abbrev pub gc_item_sort-impl-std-fmt-Display-for-GCItemSort-shows : GCItemSort → Option Text
+gc_item_sort-impl-std-fmt-Display-for-GCItemSort-shows it = some (exactly (gc_item_sort_name it))
+
+abbrev pub grade-impl-crate-Enumerated-for-Grade-is_named : Grade → List ℕ → Type 0
+grade-impl-crate-Enumerated-for-Grade-is_named it text = text ≡ grade_name it
+
+abbrev pub grade-impl-std-fmt-Display-for-Grade-shows : Grade → Option Text
+grade-impl-std-fmt-Display-for-Grade-shows it = some (exactly (grade_name it))
+
+abbrev pub holiday_restriction-impl-crate-Enumerated-for-HolidayRestriction-is_named : HolidayRestriction → List ℕ → Type 0
+holiday_restriction-impl-crate-Enumerated-for-HolidayRestriction-is_named it text = text ≡ holiday_restriction_name it
+
+abbrev pub holiday_restriction-impl-std-fmt-Display-for-HolidayRestriction-shows : HolidayRestriction → Option Text
+holiday_restriction-impl-std-fmt-Display-for-HolidayRestriction-shows it = some (exactly (holiday_restriction_name it))
+
+abbrev pub item_level-impl-crate-Enumerated-for-ItemLevel-is_named : ItemLevel → List ℕ → Type 0
+item_level-impl-crate-Enumerated-for-ItemLevel-is_named it text = text ≡ item_level_name it
+
+abbrev pub item_level-impl-std-fmt-Display-for-ItemLevel-shows : ItemLevel → Option Text
+item_level-impl-std-fmt-Display-for-ItemLevel-shows it = some (exactly (item_level_name it))
+
+abbrev pub item_slot-impl-crate-Enumerated-for-ItemSlot-is_named : ItemSlot → List ℕ → Type 0
+item_slot-impl-crate-Enumerated-for-ItemSlot-is_named it text = text ≡ item_slot_name it
+
+abbrev pub item_slot-impl-std-fmt-Display-for-ItemSlot-shows : ItemSlot → Option Text
+item_slot-impl-std-fmt-Display-for-ItemSlot-shows it = some (exactly (item_slot_name it))
+
+abbrev pub kill_eater_score_type-impl-crate-Enumerated-for-KillEaterScoreType-is_named : KillEaterScoreType → List ℕ → Type 0
+kill_eater_score_type-impl-crate-Enumerated-for-KillEaterScoreType-is_named it text = text ≡ kill_eater_score_type_name it
+
+abbrev pub kill_eater_score_type-impl-std-fmt-Display-for-KillEaterScoreType-shows : KillEaterScoreType → Option Text
+kill_eater_score_type-impl-std-fmt-Display-for-KillEaterScoreType-shows it = some (exactly (kill_eater_score_type_name it))
+
+abbrev pub killstreak_tier-impl-crate-Enumerated-for-KillstreakTier-is_named : KillstreakTier → List ℕ → Type 0
+killstreak_tier-impl-crate-Enumerated-for-KillstreakTier-is_named it text = text ≡ killstreak_tier_name it
+
+abbrev pub killstreak_tier-impl-std-fmt-Display-for-KillstreakTier-shows : KillstreakTier → Option Text
+killstreak_tier-impl-std-fmt-Display-for-KillstreakTier-shows it = some (exactly (killstreak_tier_name it))
+
+abbrev pub killstreaker-impl-crate-Enumerated-for-Killstreaker-is_named : Killstreaker → List ℕ → Type 0
+killstreaker-impl-crate-Enumerated-for-Killstreaker-is_named it text = text ≡ killstreaker_name it
+
+abbrev pub killstreaker-impl-std-fmt-Display-for-Killstreaker-shows : Killstreaker → Option Text
+killstreaker-impl-std-fmt-Display-for-Killstreaker-shows it = some (exactly (killstreaker_name it))
+
+abbrev pub origin-impl-crate-Enumerated-for-Origin-is_named : Origin → List ℕ → Type 0
+origin-impl-crate-Enumerated-for-Origin-is_named it text = text ≡ origin_name it
+
+abbrev pub origin-impl-std-fmt-Display-for-Origin-shows : Origin → Option Text
+origin-impl-std-fmt-Display-for-Origin-shows it = some (exactly (origin_name it))
+
+abbrev pub paint-impl-crate-Enumerated-for-Paint-is_named : Paint → List ℕ → Type 0
+paint-impl-crate-Enumerated-for-Paint-is_named it text = text ≡ paint_name it
+
+abbrev pub paint-impl-std-fmt-Display-for-Paint-shows : Paint → Option Text
+paint-impl-std-fmt-Display-for-Paint-shows it = some (exactly (paint_name it))
+
+abbrev pub quality-impl-crate-Enumerated-for-Quality-is_named : Quality → List ℕ → Type 0
+quality-impl-crate-Enumerated-for-Quality-is_named it text = text ≡ quality_name it
+
+abbrev pub quality-impl-std-fmt-Display-for-Quality-shows : Quality → Option Text
+quality-impl-std-fmt-Display-for-Quality-shows it = some (exactly (quality_name it))
+
+abbrev pub rarity-impl-crate-Enumerated-for-Rarity-is_named : Rarity → List ℕ → Type 0
+rarity-impl-crate-Enumerated-for-Rarity-is_named it text = text ≡ rarity_name it
+
+abbrev pub rarity-impl-std-fmt-Display-for-Rarity-shows : Rarity → Option Text
+rarity-impl-std-fmt-Display-for-Rarity-shows it = some (exactly (rarity_name it))
+
+abbrev pub sheen-impl-crate-Enumerated-for-Sheen-is_named : Sheen → List ℕ → Type 0
+sheen-impl-crate-Enumerated-for-Sheen-is_named it text = text ≡ sheen_name it
+
+abbrev pub sheen-impl-std-fmt-Display-for-Sheen-shows : Sheen → Option Text
+sheen-impl-std-fmt-Display-for-Sheen-shows it = some (exactly (sheen_name it))
+
+abbrev pub spell-impl-crate-Enumerated-for-Spell-is_named : Spell → List ℕ → Type 0
+spell-impl-crate-Enumerated-for-Spell-is_named it text = text ≡ spell_name it
+
+abbrev pub spell-impl-std-fmt-Display-for-Spell-shows : Spell → Option Text
+spell-impl-std-fmt-Display-for-Spell-shows it = some (exactly (spell_name it))
+
+abbrev pub spell-impl-crate-Enumerated-for-PaintSpell-is_named : PaintSpell → List ℕ → Type 0
+spell-impl-crate-Enumerated-for-PaintSpell-is_named it text = text ≡ paint_spell_name it
+
+abbrev pub spell-impl-std-fmt-Display-for-PaintSpell-shows : PaintSpell → Option Text
+spell-impl-std-fmt-Display-for-PaintSpell-shows it = some (exactly (paint_spell_name it))
+
+abbrev pub spell-impl-crate-Enumerated-for-FootprintsSpell-is_named : FootprintsSpell → List ℕ → Type 0
+spell-impl-crate-Enumerated-for-FootprintsSpell-is_named it text = text ≡ footprints_spell_name it
+
+abbrev pub spell-impl-std-fmt-Display-for-FootprintsSpell-shows : FootprintsSpell → Option Text
+spell-impl-std-fmt-Display-for-FootprintsSpell-shows it = some (exactly (footprints_spell_name it))
+
+abbrev pub stock_weapon-impl-crate-Enumerated-for-StockWeapon-is_named : StockWeapon → List ℕ → Type 0
+stock_weapon-impl-crate-Enumerated-for-StockWeapon-is_named it text = text ≡ stock_weapon_name it
+
+abbrev pub stock_weapon-impl-std-fmt-Display-for-StockWeapon-shows : StockWeapon → Option Text
+stock_weapon-impl-std-fmt-Display-for-StockWeapon-shows it = some (exactly (stock_weapon_name it))
+
+abbrev pub strange_part-impl-crate-Enumerated-for-StrangePart-is_named : StrangePart → List ℕ → Type 0
+strange_part-impl-crate-Enumerated-for-StrangePart-is_named it text = text ≡ strange_part_name it
+
+abbrev pub strange_part-impl-std-fmt-Display-for-StrangePart-shows : StrangePart → Option Text
+strange_part-impl-std-fmt-Display-for-StrangePart-shows it = some (exactly (strange_part_name it))
+
+abbrev pub wear-impl-crate-Enumerated-for-Wear-is_named : Wear → List ℕ → Type 0
+wear-impl-crate-Enumerated-for-Wear-is_named it text = text ≡ wear_name it
+
+abbrev pub wear-impl-std-fmt-Display-for-Wear-shows : Wear → Option Text
+wear-impl-std-fmt-Display-for-Wear-shows it = some (exactly (wear_name it))
