@@ -1,7 +1,7 @@
-//! Compares the tables of `tf2_enum` with the game's own files.
+//! Compares the tables of `tf2_enum` with the game's own files, and checks what the proofs of `tf2_item` ask of those.
 //!
 //! Usage: `./check.sh GAME`, where `GAME` is the folder `tf` of the game, or any other with `scripts/items/items_game.txt` and
-//! `resource/tf_english.txt`.
+//! `resource/tf_english.txt` and `resource/tf_proto_obj_defs_english.txt`.
 //!
 //! Flow: read both files with `tf2_schema` -> for each table make rows of a number and a text, once from the enum and once from the file
 //! -> print the rows that only one of them has. The reading and `differences` are proved, and this program is not: which rows it makes is
@@ -11,6 +11,7 @@ use std::fmt::Display;
 use std::process::ExitCode;
 use tf2_enum::prelude::*;
 use tf2_enum::{Rarity, StockWeapon};
+use tf2_item::Names;
 use tf2_schema::{differences, utf8, whole_number, Difference, Item, Row, Schema, Texts};
 
 type Rows = Vec<(u32, String)>;
@@ -159,10 +160,35 @@ fn main() -> ExitCode {
     checks.compare("StockWeapon by class", ours, game);
 
     // A number that the library can't take would be left out above without a word, so count those.
-    let texts = |list: &Item| list.attribute(b"set item tint RGB").is_some_and(|value| whole_number(value).is_none());
-    let odd = items.iter().filter(|item| texts(item)).count();
+    let is_odd = |item: &Item| item.attribute(b"set item tint RGB").is_some_and(|value| whole_number(value).is_none());
+    let odd = items.iter().filter(|item| is_odd(item)).count();
     println!("{odd} items have a color that is no whole number");
 
-    println!("{} rows differ", checks.wrong);
+    // `lemmas/Looks.antt` in tf2_item proves that a look's own look is itself, if no number is there twice and no unpainted item shares its name
+    // with an earlier one from the 15000s, which are all painted.
+    let war_paints = utf8(&read("resource/tf_proto_obj_defs_english.txt")).expect("the war paints' file has half a character at its end");
+    let war_paints = keyvalues::parse(&war_paints, true).ok().expect("the war paints' file is no KeyValues text");
+    let war_paints = Texts::read(&war_paints).expect("the war paints' file has no texts");
+    let names = Names::read(&schema, texts, war_paints).expect("an item's prefabs go in a circle");
+    let twice = |mut numbers: Vec<u32>| {
+        let all = numbers.len();
+        numbers.sort();
+        numbers.dedup();
+        all - numbers.len()
+    };
+    let painted = |number: i64| (15000..16000).contains(&number);
+    let unlucky = schema.defindexes().into_iter().filter(|&number| !painted(number.into()) && painted(names.first_item(number as i32))).count();
+    let counts = [
+        ("items are there twice", twice(schema.defindexes())),
+        ("effects are there twice", twice(schema.effects().iter().map(|effect| effect.id).collect())),
+        ("war paints are there twice", twice(war_paints.war_paints().iter().map(|row| row.number).collect())),
+        ("unpainted items share a name with an earlier painted one", unlucky),
+    ];
+    for (what, count) in counts {
+        println!("{count} {what}");
+        checks.wrong += count;
+    }
+
+    println!("{} differences", checks.wrong);
     if checks.wrong == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

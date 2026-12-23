@@ -6,9 +6,9 @@ The ports are written in Rattle's Rust dialect, so stable Rust builds them too, 
 
 | Crate | Port of | At commit | Unit tests from the original | New tests |
 |---|---|---|---|---|
-| `tf2_price` | [tf2-price](https://github.com/juliarose/tf2-price) 0.14.0 | 7693be4 | 90 of 102 | 15 |
+| `tf2_price` | [tf2-price](https://github.com/juliarose/tf2-price) 0.14.0 | 7693be4 | 90 of 102 | 20 |
 | `tf2_enum` | [tf2-enum](https://github.com/juliarose/tf2-enum) 0.14.0 | cb02a71 | 58 of 76 | 13 |
-| `tf2_sku` | [tf2-sku](https://github.com/juliarose/tf2-sku) 0.7.0 | fdf3c22 | 14 of 17 | 2 |
+| `tf2_sku` | [tf2-sku](https://github.com/juliarose/tf2-sku) 0.7.0 | fdf3c22 | 14 of 17 | 4 |
 | `nice_colors` | [nice-colors](https://github.com/juliarose/nice-colors) 0.1.0 | 5b104d4 | 23 of 26 | 13 |
 | `steam_totp` | [another-steam-totp](https://github.com/juliarose/another-steam-totp) 0.4.2 | a50b3ef | 6 of 6 | 2 |
 | `steam_machine_id` | [steam-machine-id](https://github.com/juliarose/steam-machine-id) 0.2.0 | faeacd5 | 10 of 10 | 1 |
@@ -22,6 +22,9 @@ code of its own.
 out, effects, attributes, strange scores and their ranks. It builds on `keyvalues` from rattle-extras. None of the game's data is in this
 repository.
 
+`tf2_item` stands on `tf2_schema` and `tf2_sku`. It takes an item as Steam sends it, gives its item code, and from that its look on a market,
+which is what buyers tell apart.
+
 ## What is checked
 
 | Crate | Never undefined behavior | Right answers |
@@ -30,6 +33,7 @@ repository.
 | `tf2_metal` | Proved | Proved |
 | `tf2_sku` | Proved | Proved for reading and writing item codes, as listed below. The rest is tested. |
 | `tf2_schema` | Proved | Proved, as listed below |
+| `tf2_item` | Proved | Proved, as listed below |
 | `tf2_enum` | Proved | Proved for the tables, the sets, colors and most attribute values, as listed below. The rest is tested. |
 | `steam_totp` | Proved | Proved, apart from the call that asks the system for the time, as listed below |
 | `steam_machine_id` | Proved | Proved, apart from `random`, as listed below |
@@ -75,6 +79,11 @@ for every input, unless a limit is named.
   `Currencies` and whole numbers are turned into floats first.
 - **`FloatCurrencies` in order:** the order is a lawful total order, with NaN above every number and equal to itself, and `==` agrees
   with it. With a NaN on either side, `can_afford` is false.
+- **`Price`, currencies with their key price:** `new` refuses a key price of 0 or below. `to_weapons` and `compare` are exact for every
+  price, each at its own key price, and `lemmas/Prices.antt` proves that the prices of any three days are in order. `to_keys` is one division
+  of two `f64`s. `checked_add` and `checked_sub` give a price just if both have the same key price and the sum fits. At one key price a sum
+  is worth what its parts are, and that is false for two. `converted` keeps the whole keys, and makes the metal the same part of a key as
+  before, to within half a weapon.
 - **No panics:** the functions named here never panic or run forever. For the operators and the order, Rattle's traits leave no place
   to say that. `/` with 0 panics, as it does on numbers.
 
@@ -86,7 +95,8 @@ What no contract covers, so that only tests back it:
 - Decimals above the limits named here, beyond that nothing panics.
 - The macro `ref_to_weps!`.
 
-The order goes by keys and then weapons, as in the original. It knows no key price, so it doesn't say which of two is worth more.
+The order of `Currencies` goes by keys and then weapons, as in the original. It knows no key price, so it doesn't say which of two is worth
+more. `Price::compare` does.
 
 ### What is proved of `tf2_sku`
 
@@ -94,10 +104,11 @@ An item code is a text such as `264;11;kt-3;ks-1;ke-2002`. The contracts are abo
 of an item is, `specs/Reading.antt` says what any text means as a code, and `specs/Names.antt` lists the names in one.
 
 - **Writing:** `to_string`, `to_sku_string` and a plain `{}` give exactly the code that `written` defines.
+- **In another library's order:** `in_order` writes the elements in the order of the Node.js or the Python library, as `parts_in` lists them.
 - **Reading:** `parse`, `try_from` and `from_str` give the item that `read` defines, for every text. They give an error just if `read`
   has no item for it: the defindex or the quality is missing or no such number, or a known attribute lacks its number, or has one that
   is too large or stands for nothing. Unknown attributes are ignored.
-- **There and back:** reading an item's own code gives the same item, with the same spells and strange parts in the same order. It
+- **There and back:** reading an item's own code, in any of the three orders, gives the same item, with the same spells and strange parts in the same order. It
   moves empty slots to the end, which `==` doesn't see. This needs that no two of the spells are of one type, and that no strange part is
   there twice. That holds of a set that `new` or `from` made and `insert` added to. `as_mut_slice` and `iter_mut` can break it.
 - **Reading what can be read:** `parse_attributes` gives what `read_leniently` defines, for every text. If `parse` gives an item, it
@@ -110,6 +121,8 @@ What no contract covers, so that only tests back it:
 
 - Which error a bad code gives, and what the errors say.
 - A `{}` with a width, which changes nothing, as in the original.
+- That the other two libraries write in these orders. On 19,643 random codes, `@tf2autobot/tf2-sku` 3.1.0 for Node.js, with and without
+  `legacy`, and tf2-sku 2.1.0 for Python gave the same texts, for all the elements that each of them knows.
 
 ### What is proved of `tf2_enum`
 
@@ -134,6 +147,7 @@ together, and four of the bugs in [BUGS.md](BUGS.md) turned up that way.
 - **Attribute values:** the float of each paint, sheen, killstreaker, killstreak tier, wear, paint spell and footprints spell, and of
   the numbers and flags in `econ_attributes`. `try_from_attribute_float_value` takes just the whole numbers from 0 up to 2^32 that stand for something, and
   reads each of the enums' own floats as the value that has it. A wear is read from the nearest fifth, of an `f32` or an `f64`.
+  `Wear::in_game` reads it as the game does, which gives the same for the five floats that the game uses.
 - **Sets of spells and strange parts:** `insert`, `try_insert`, `insert_or_replace_last`, `remove`, `take`, `replace`, `clear`,
   `contains`, `len`, `get`, `first`, `last`, `is_empty`, `difference`, `intersection`, `is_disjoint`, `is_subset` and `is_superset`, for every set.
   `==` holds just if both hold the same, in any order of slots, and the order and the hash agree with it. Of items that clash, `from`
@@ -178,6 +192,27 @@ It differs from the game in two things. The game never comes back from prefabs i
 `check_game.rs` compares the tables of `tf2_enum` with the files. With build 11191711, qualities, rarities, grades, spells, sheens,
 killstreakers, the kinds of score with their ranks, strange parts and paints are all the same. One thing differs: the Revolver is a
 secondary weapon in the game, and `StockWeapon::item_slot` says primary, as the original does.
+
+### What is proved of `tf2_item`
+
+- **The code:** `Item::code` gives the code that `specs/Code.antt` defines, from the item's attributes and what the schema says of its
+  defindex. It gives an error just if the item says something that no code can. `lemmas/Codes.antt` lists what each part of a code stands for.
+- **Read back:** the text of an item's code is read as the same code. That needs no conditions here, unlike in `tf2_sku`.
+- **The look:** `Names::look` gives the look that `specs/Look.antt` defines, from the code alone and the names in the files. So two items with
+  one code have one look.
+- **However it is worded:** `lemmas/Looks.antt` proves that a Strange item has one look whether a source calls it Strange or a Unique that counts
+  something, that a painted weapon has one whatever quality it is said to be of, and that two numbers with one name are one. The look of a look is
+  itself, as long as no number is in the files twice and no unpainted item shares its name with an earlier painted one. `check_game.rs`
+  checks both, and they hold for build 11191711.
+- **Problems:** `problems` gives just what `specs/Checking.antt` calls one: an item, effect, war paint, target or output that isn't in
+  the files, or a paint on an item that can't be painted.
+- **No panics:** none of these panics or runs forever, for any item, code or file.
+
+What no contract says:
+
+- That Steam sends items this way, or that buyers tell apart just these things. The attributes' numbers are those of `tf2_enum` and the files.
+  The look is one choice of what matters: it leaves out paint, sheens, killstreakers, strange parts, Festivizers and numbers.
+- That the game ever gave out an item with a code. `problems` only compares numbers with the files.
 
 ### What is proved of `steam_totp`
 
@@ -279,13 +314,14 @@ Others could have a contract, but it would only repeat the code, or Rattle's lib
 - **Bugs:** [BUGS.md](BUGS.md) lists the ones fixed. Some of the fixes change results.
 - **No JSON:** Rattle has no `serde`.
 - **`tf2_price`:** Reading and writing text, and turning keys into weapons, are split into more functions, so that each has its contract.
+  `Price` is new.
 - **`tf2_enum`:** `TryFromIntAttributeValue` has a method `try_from_integer`, and no longer asks for `TryFrom<u32>`. Rust derives
-  that from `From<u32>`, and Rattle doesn't. The traits have a few members that only contracts use. The sets change their slots
+  that from `From<u32>`, and Rattle doesn't. `Wear::in_game` is new, and `whole_number` is public. The traits have a few members that only contracts use. The sets change their slots
   directly, not through an iterator.
 - **`nice_colors`:** Reading text and the HSL conversions are split into more functions, so that each has its contract. RGB to HSL
   compares bytes, not floats, which gives the same results for all 16,777,216 colors.
 - **`tf2_sku`:** Reading a code is split into more functions, so that each has its contract. The enums' numbers are read in
-  `src/numbers.rt`.
+  `src/numbers.rt`. `SKU` has a field `tradable`, for the `untradable` in TF2Autobot's codes, which the original drops. `in_order` is new.
 - **`steam_totp`:** The code is in `src/generate.rt`, and what depends on the clock is split from what asks for the time, so that it has
   a contract.
 - **`steam_machine_id`:** `random` returns a `Result`, since the system can fail to give random bytes. The type is in
@@ -307,9 +343,9 @@ says. Then put three folders side by side, with these names:
 In this one, run:
 
     bazel test //...    # proves every crate and runs its tests
-    ./check.sh          # tests the ports and tf2_schema with stable Rust, without contracts, and proves nothing
+    ./check.sh          # tests the ports, tf2_schema and tf2_item with stable Rust, without contracts, and proves nothing
     ./check.sh GAME     # also compares the tables of tf2_enum with the game's files, where GAME is its folder `tf`
 
 ## Licenses
 
-Each port keeps Julia Rose's MIT license, in its `LICENSE`. `tf2_metal` and `tf2_schema` are under the MIT license in their own.
+Each port keeps Julia Rose's MIT license, in its `LICENSE`. `tf2_metal`, `tf2_schema` and `tf2_item` are under the MIT license in their own.
