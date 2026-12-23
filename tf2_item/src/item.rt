@@ -1,0 +1,146 @@
+//! An item with all that Steam says of it.
+
+#![dialect(Rust)]
+
+/// An item as Steam sends it: in `IEconItems_440/GetPlayerItems`, and with the same fields in the game's own messages (`CSOEconItem`).
+///
+/// Nothing is left out or worked out here, so two items that differ in anything differ here. A wrapped gift's `contained_item` is an
+/// item of its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+    /// Its number on Steam, which changes with each trade
+    pub id: u64,
+    /// The number that it had first
+    pub original_id: u64,
+    pub defindex: u32,
+    pub quality: u32,
+    pub level: u32,
+    /// How many uses it has left, for tools and the like
+    pub quantity: u32,
+    pub origin: u32,
+    pub style: u32,
+    /// Its place in the backpack, as Steam packs it into a number
+    pub inventory: u32,
+    /// `flag_cannot_trade`
+    pub cannot_trade: bool,
+    /// `flag_cannot_craft`
+    pub cannot_craft: bool,
+    pub custom_name: Option<String>,
+    pub custom_description: Option<String>,
+    pub attributes: Vec<Attribute>,
+}
+
+/// Something that is true of this item, and not of all that share its defindex.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Attribute {
+    /// What it is about, by its number in the schema
+    pub defindex: u32,
+    pub value: Value,
+}
+
+/// What an attribute says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Value {
+    /// `value` as Steam gives it. For most attributes these are the bits of an `f32`.
+    Bits(u32),
+    /// A text, such as a name tag's
+    Text(String),
+    /// A part of a recipe
+    Component(Component),
+}
+
+/// What a fabricator or a chemistry set takes in or gives out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Component {
+    /// `itemdef`
+    pub defindex: u32,
+    pub quality: u32,
+    pub quantity: u32,
+    /// Whether the recipe makes this
+    pub is_output: bool,
+    /// Its own attributes, each a defindex and the bits of its value
+    pub attributes: Vec<(u32, u32)>,
+}
+
+impl Item {
+    /// A Normal item with this number on Steam and nothing else said of it, to fill in.
+    #[total]
+    pub fn new(id: u64) -> Item
+        ensures { result.attributes ≡ [] }
+    {
+        Item {
+            id,
+            original_id: id,
+            defindex: 0,
+            quality: 0,
+            level: 1,
+            quantity: 1,
+            origin: 0,
+            style: 0,
+            inventory: 0,
+            cannot_trade: false,
+            cannot_craft: false,
+            custom_name: None,
+            custom_description: None,
+            attributes: Vec::new(),
+        }
+    }
+
+    /// The bits of an attribute's value, or `None` if the item doesn't have it. The first counts, if it is there twice.
+    #[total]
+    pub fn bits(&self, attribute: u32) -> Option<u32>
+        ensures { result ≡ specs.bits attribute self.now.attributes }
+    {
+        for one in &self.attributes {
+            if let Value::Bits(bits) = one.value {
+                if one.defindex == attribute {
+                    return Some(bits);
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether the item has an attribute, whatever it says.
+    #[total]
+    pub fn has(&self, attribute: u32) -> bool
+        ensures { result ≡ specs.has attribute self.now.attributes }
+    {
+        for one in &self.attributes {
+            if one.defindex == attribute {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// What a fabricator or a chemistry set makes.
+    #[total]
+    pub fn output(&self) -> Option<&Component>
+        ensures { specs.seen result ≡ specs.output self.now.attributes }
+    {
+        for one in &self.attributes {
+            if let Value::Component(component) = &one.value {
+                if component.is_output {
+                    return Some(component);
+                }
+            }
+        }
+        None
+    }
+}
+
+impl Component {
+    /// The bits of one of its attributes.
+    #[total]
+    pub fn bits(&self, attribute: u32) -> Option<u32>
+        ensures { result ≡ specs.bits_in attribute self.now.attributes }
+    {
+        for &(defindex, bits) in &self.attributes {
+            if defindex == attribute {
+                return Some(bits);
+            }
+        }
+        None
+    }
+}

@@ -1,0 +1,81 @@
+-- What each loop keeps true: looking through what is left gives what looking through all of it does.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.tf2_item.crate.given use
+    check-is_one_of-given, code-impl-Item-spells-given, code-impl-Item-strange_parts-given, item-impl-Component-bits-given,
+    item-impl-Item-bits-given, item-impl-Item-has-given, item-impl-Item-output-given, look-first_with_name-given,
+    look-effect_names-given, look-item_names-given, look-name_of-given
+from Rattle.tf2_item.crate.proofs.Naming use names_after
+from Rattle.tf2_item.specs use
+    added, bits, bits_in, effect_names, has, is_among, item_names, name_of, number_of_name, output, parts_added,
+    rows, spells_of, strange_parts_of
+from Rattle.tf2_enum.specs use same_type
+from std.Option use some
+from std.Path use ◌≡◌
+from Rattle.tf2_schema.specs use AnEffect, AreEffects, AreTexts, IsSchema, Keys, defindexes, effects
+from std.List use List, ◌++◌
+
+
+abbrev pub item-impl-Item-bits {𝓁} : item-impl-Item-bits-given {𝓁, _}
+item-impl-Item-bits = record {
+  loop-one = λ now. bits now.attribute now.one-iterator ≡ bits now.attribute now.self.now.attributes;
+}
+
+abbrev pub item-impl-Item-has {𝓁} : item-impl-Item-has-given {𝓁, _}
+item-impl-Item-has = record {
+  loop-one = λ now. has now.attribute now.one-iterator ≡ has now.attribute now.self.now.attributes;
+}
+
+abbrev pub item-impl-Item-output {𝓁} : item-impl-Item-output-given {𝓁, _}
+item-impl-Item-output = record {
+  loop-one = λ now. output now.one-iterator ≡ output now.self.now.attributes;
+}
+
+abbrev pub item-impl-Component-bits {𝓁} : item-impl-Component-bits-given {𝓁, _}
+item-impl-Component-bits = record {
+  loop-defindex = λ now. bits_in now.attribute now.defindex-iterator ≡ bits_in now.attribute now.self.now.attributes;
+}
+
+abbrev pub check-is_one_of {𝓁} : check-is_one_of-given {𝓁, _}
+check-is_one_of = record {
+  loop-other = λ now. is_among now.other-iterator now.number ≡ is_among now.numbers.now now.number;
+}
+
+abbrev pub look-name_of {𝓁} : look-name_of-given {𝓁, _}
+look-name_of = record {
+  loop-row = λ now. name_of (rows now.row-iterator) now.number ≡ name_of (rows now.rows.now) now.number;
+}
+
+abbrev pub look-first_with_name {𝓁} : look-first_with_name-given {𝓁, _}
+look-first_with_name = record {
+  loop-row = λ now.
+      number_of_name (rows now.row-iterator) now.name.now now.number ≡ number_of_name (rows now.rows.now) now.name.now now.number;
+}
+
+abbrev pub code-impl-Item-spells {𝓁} : code-impl-Item-spells-given {𝓁, _}
+code-impl-Item-spells = record {
+  loop-spell = λ now. added same_type now.spell-iterator now.spells.inner ≡ spells_of now.self.now.attributes;
+}
+
+abbrev pub code-impl-Item-strange_parts {𝓁} : code-impl-Item-strange_parts-given {𝓁, _}
+code-impl-Item-strange_parts = record {
+  loop-attribute = λ now.
+      parts_added now.attribute-iterator now.self.now.attributes now.parts.inner ≡ strange_parts_of now.self.now.attributes;
+}
+
+abbrev pub look-item_names {𝓁} : look-item_names-given {𝓁, _}
+look-item_names = record {
+  loop-number = λ now.
+      (root tokens : Keys) → IsSchema root now.schema.now → AreTexts (some tokens) (some now.texts)
+      → names_after (rows now.names) (item_names root tokens now.number-iterator) ≡ item_names root tokens (defindexes root);
+}
+
+abbrev pub look-effect_names {𝓁} : look-effect_names-given {𝓁, _}
+look-effect_names = record {
+  loop-effect = λ now.
+      (root tokens : Keys) → IsSchema root now.schema.now → AreTexts (some tokens) (some now.texts)
+      → (left : List AnEffect)
+        × AreEffects left now.effect-iterator
+        × (rows now.names ++ effect_names tokens left ≡ effect_names tokens (effects root));
+}

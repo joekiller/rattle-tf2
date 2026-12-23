@@ -1,0 +1,140 @@
+-- The look of a code.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_schema.specs use Keys
+from Rattle.tf2_enum.specs use quality
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_item.specs.Code use and_then, each_as, is_strange, or_else
+from Rattle.tf2_item.types use look-Look as Look
+from Rattle.tf2_item.types use look-Names as Names
+from Rattle.tf2_schema.specs use
+    ARow, AnEffect, defindexes, effect_name, effects, item, meaning, rows, same_bytes, text_behind, war_paints
+from Rattle.tf2_schema.types use schema-Error as Error
+from Rattle.tf2_schema.types use sections-Row as Row
+from Rattle.tf2_schema.types.schema-Error use CircularPrefabs
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from native.Bool use eqb, leb, ltb
+from package.text.TextBytes use bytes
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- ---- Names
+
+pub record SomeNames : Type 0 where
+  pub items : List ARow
+  pub effects : List ARow
+  pub war_paints : List ARow
+
+abbrev pub names_of : Names → SomeNames
+names_of it = record { items = rows it.items; effects = rows it.effects; war_paints = rows it.war_paints }
+
+-- The name of the first row with this number.
+abbrev pub name_of : List ARow → ℕ → Option (List ℕ)
+name_of [] _ = none
+name_of ((n, name) ∷ rest) number = cond (eqb n number) (some name) (name_of rest number)
+
+-- The number of the first row with this name.
+abbrev pub number_of_name : List ARow → (name : List ℕ) → (otherwise : ℕ) → ℕ
+number_of_name [] _ otherwise = otherwise
+number_of_name ((n, other) ∷ rest) name otherwise = cond (same_bytes other name) n (number_of_name rest name otherwise)
+
+-- The first number with the same name, or the number itself if it has no name.
+abbrev pub first_for : List ARow → (name : Option (List ℕ)) → ℕ → ℕ
+first_for _ none number = number
+first_for all (some name) number = number_of_name all name number
+
+abbrev pub first_with_name : List ARow → ℕ → ℕ
+first_with_name all number = first_for all (name_of all number) number
+
+abbrev pub first_in : List ARow → Option ℕ → Option ℕ
+first_in all = each_as (first_with_name all)
+
+-- ---- The names in the files
+
+-- A name that is no text of the file stays as it is.
+abbrev pub full_name : (tokens : Keys) → List ℕ → List ℕ
+full_name tokens name = elim (meaning name tokens) [ some it ↦ it | none ↦ name ]
+
+abbrev pub with_item_name : (tokens : Keys) → ℕ → Option (List ℕ) → List ARow → List ARow
+with_item_name _ _ none others = others
+with_item_name tokens n (some name) others = (n, full_name tokens name) ∷ others
+
+-- `none` if the prefabs of one of them go in a circle.
+abbrev pub item_names : (root tokens : Keys) → List ℕ → Option (List ARow)
+item_names _ _ [] = some []
+item_names root tokens (n ∷ rest) = elim (item root n) [
+    none ↦ item_names root tokens rest
+  | some none ↦ none
+  | some (some tree) ↦
+      and_then (item_names root tokens rest) λ others. some (with_item_name tokens n (text_behind (bytes "item_name") tree) others)
+]
+
+abbrev pub effect_names : (tokens : Keys) → List AnEffect → List ARow
+effect_names _ [] = []
+effect_names tokens (it ∷ rest) = elim (effect_name it.id tokens) [
+    none ↦ effect_names tokens rest
+  | some name ↦ (it.id, name) ∷ effect_names tokens rest
+]
+
+abbrev pub names_in : (root tokens paints : Keys) → Option SomeNames
+names_in root tokens paints =
+    and_then (item_names root tokens (defindexes root)) λ its_items.
+    some (record { items = its_items; effects = effect_names tokens (effects root); war_paints = war_paints paints })
+
+abbrev pub AreRowsOr : Option (List ARow) → Result (List Row) Error → Type 0
+AreRowsOr (some said) (Ok found) = rows found ≡ said
+AreRowsOr none (Err error) = error ≡ CircularPrefabs
+AreRowsOr none (Ok _) = ⊥
+AreRowsOr (some _) (Err _) = ⊥
+
+abbrev pub AreNames : Option SomeNames → Result Names Error → Type 0
+AreNames (some said) (Ok found) = names_of found ≡ said
+AreNames none (Err error) = error ≡ CircularPrefabs
+AreNames none (Ok _) = ⊥
+AreNames (some _) (Err _) = ⊥
+
+-- ---- The look
+
+abbrev pub is_there : {A : Type 0} → Option A → Bool
+is_there none = false
+is_there (some _) = true
+
+abbrev pub in_the_15000s : ℤ → Bool
+in_the_15000s (pos n) = leb 15000 n && ltb n 16000
+in_the_15000s (negsuc _) = false
+
+abbrev pub is_painted : SKU → Bool
+is_painted it = is_there it.skin || (eqb (quality it.quality) 15 || in_the_15000s it.defindex)
+
+abbrev pub counts : SKU → Bool
+counts it = it.strange || is_strange it.quality
+
+-- The quality, and whether an item of another quality than Strange counts something.
+abbrev pub folded : SKU → Quality × Bool
+folded it =
+    cond (is_painted it) (Quality.DecoratedWeapon, counts it)
+      (cond (counts it && (eqb (quality it.quality) 6 || is_strange it.quality)) (Quality.Strange, false)
+        (it.quality, it.strange))
+
+abbrev pub first_item : List ARow → ℤ → ℤ
+first_item all (pos n) = pos (first_with_name all n)
+first_item _ (negsuc n) = negsuc n
+
+abbrev pub look : SomeNames → SKU → Look
+look names it = record {
+  item = first_item names.items it.defindex;
+  quality = (folded it).0;
+  strange = (folded it).1;
+  craftable = it.craftable;
+  australium = it.australium;
+  effect = first_in names.effects it.particle;
+  killstreak_tier = it.killstreak_tier;
+  war_paint = first_in names.war_paints it.skin;
+  wear = cond (is_painted it) it.wear none;
+  spells = it.spells;
+  target = or_else (first_in names.items it.target_defindex) (first_in names.items it.output_defindex);
+}

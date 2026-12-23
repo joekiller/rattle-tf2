@@ -1,0 +1,61 @@
+-- What in a code is not in the game's files.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_schema.specs use Keys
+from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_item.specs.Code use and_then
+from Rattle.tf2_item.specs.Look use SomeNames, is_there, name_of
+from Rattle.tf2_item.types use check-Problem as Problem
+from Rattle.tf2_item.types.check-Problem use NoSuchEffect, NoSuchItem, NoSuchOutput, NoSuchTarget, NoSuchWarPaint, NotPaintable
+from Rattle.tf2_schema.specs use ARow, Tree, can, defindexes, item
+from Rattle.tf2_schema.types use schema-Error as Error
+from Rattle.tf2_schema.types.schema-Error use CircularPrefabs
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from native.Bool use eqb
+from package.text.TextBytes use bytes
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub has_number : List ARow → Option ℕ → Bool
+has_number _ none = true
+has_number rows (some number) = is_there (name_of rows number)
+
+abbrev pub is_among : List ℕ → ℕ → Bool
+is_among [] _ = false
+is_among (other ∷ rest) number = eqb other number || is_among rest number
+
+abbrev pub is_one_of : List ℕ → Option ℕ → Bool
+is_one_of _ none = true
+is_one_of numbers (some number) = is_among numbers number
+
+abbrev pub unless : Bool → Problem → List Problem
+unless fine problem = cond fine [] [ problem ]
+
+abbrev pub found_item : (root : Keys) → ℤ → Option (Option Tree)
+found_item root (pos n) = item root n
+found_item _ (negsuc _) = none
+
+abbrev pub of_paint : Option Paint → Option (Option Tree) → Option (List Problem)
+of_paint _ none = some [ NoSuchItem ]
+of_paint _ (some none) = none
+of_paint paint (some (some tree)) = some (unless (not (is_there paint && not (can (bytes "paintable") tree))) NotPaintable)
+
+-- `none` if the prefabs of the item go in a circle.
+abbrev pub problems : (root : Keys) → SomeNames → SKU → Option (List Problem)
+problems root names it =
+    and_then (of_paint it.paint (found_item root it.defindex)) λ of_item.
+    some (of_item
+      ++ (unless (has_number names.effects it.particle) NoSuchEffect
+      ++ (unless (has_number names.war_paints it.skin) NoSuchWarPaint
+      ++ (unless (is_one_of (defindexes root) it.target_defindex) NoSuchTarget
+      ++ unless (is_one_of (defindexes root) it.output_defindex) NoSuchOutput))))
+
+abbrev pub GivesOk : Option (List Problem) → Result (List Problem) Error → Type 0
+GivesOk (some said) (Ok found) = found ≡ said
+GivesOk none (Err error) = error ≡ CircularPrefabs
+GivesOk none (Ok _) = ⊥
+GivesOk (some _) (Err _) = ⊥

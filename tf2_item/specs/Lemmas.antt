@@ -1,0 +1,3 @@
+-- What follows from what the functions give, whatever the item. Other crates may import these from `Rattle.tf2_item.specs.Lemmas`.
+pub mod Codes
+pub mod Looks

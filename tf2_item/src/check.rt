@@ -1,0 +1,69 @@
+//! Whether a code is of something that is in the game.
+
+#![dialect(Rust)]
+
+use crate::look::Names;
+use tf2_schema::{Error, Schema};
+use tf2_sku::SKU;
+
+/// Something in a code that the game's files don't have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Problem {
+    NoSuchItem,
+    /// It has a paint, and the file doesn't call the item `paintable`.
+    NotPaintable,
+    /// No effect with this number has a name.
+    NoSuchEffect,
+    NoSuchWarPaint,
+    /// What a tool is for is no item.
+    NoSuchTarget,
+    /// What a recipe makes is no item.
+    NoSuchOutput,
+}
+
+/// What is wrong with a code, or nothing.
+///
+/// This compares numbers with those in the files. It doesn't say that the game ever gave out such an item.
+#[total]
+pub fn problems(code: &SKU, schema: &Schema<'_>, names: &Names<'_>) -> Result<Vec<Problem>, Error>
+    ensures { (root : specs.Keys) → specs.IsSchema root schema.now → specs.GivesOk (specs.problems root (specs.names_of names.now) code.now) result }
+{
+    let mut problems = Vec::new();
+    let item = if code.defindex < 0 { None } else { schema.item(code.defindex as u32)? };
+    match item {
+        Some(item) => {
+            if code.paint.is_some() && !item.can(b"paintable") {
+                problems.push(Problem::NotPaintable);
+            }
+        }
+        None => problems.push(Problem::NoSuchItem),
+    }
+    if !names.has_effect(code.particle) {
+        problems.push(Problem::NoSuchEffect);
+    }
+    if !names.has_war_paint(code.skin) {
+        problems.push(Problem::NoSuchWarPaint);
+    }
+    let numbers = schema.defindexes();
+    if !is_one_of(&numbers, code.target_defindex) {
+        problems.push(Problem::NoSuchTarget);
+    }
+    if !is_one_of(&numbers, code.output_defindex) {
+        problems.push(Problem::NoSuchOutput);
+    }
+    Ok(problems)
+}
+
+/// Whether a number is in the list. If there is no number, there is nothing wrong with it.
+#[total]
+fn is_one_of(numbers: &[u32], number: Option<u32>) -> bool
+    ensures { result ≡ specs.is_one_of numbers.now number }
+{
+    let Some(number) = number else { return true };
+    for &other in numbers {
+        if other == number {
+            return true;
+        }
+    }
+    false
+}

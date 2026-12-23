@@ -1,0 +1,231 @@
+-- The code of an item says all that it should: two items with one code are the same in each thing that a code has a place for.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_enum.specs use
+    AreApart, NoClash, footprints_spell, footprints_spell_all, has_clash, filled, inserted, killstreaker, killstreaker_all,
+    numbered, paint, paint_all, paint_spell, paint_spell_all, painted, quality, quality_all, same_part, same_type, sheen, sheen_all, stepped
+from Rattle.tf2_enum.types use spell-FootprintsSpell as FootprintsSpell
+from Rattle.tf2_enum.types use spell-PaintSpell as PaintSpell
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_item.specs.Attributes use bits, has, output
+from Rattle.tf2_item.specs.Code use
+    added, and_then, code, craft_number_of, each_as, effect_of, four_flags, is_strange, or_else, output_defindex_of, output_quality_of, part_in, parts_added,
+    series_of, small_defindex, spells_of, strange_parts_of, target_of, tier_of, variant, wear_of
+from Rattle.tf2_item.types use item-Attribute as Attribute
+from Rattle.tf2_item.types use item-Item as Item
+from Rattle.tf2_schema.specs use Tree, attribute_number
+from Rattle.tf2_sku.specs use packed
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleGenerated.Prelude use ⊤
+from RattleIntegers.Integer use pos
+from package.text.TextBytes use bytes
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- What a code says
+
+-- What each part of the code is, in terms of the item. `kind` is what the schema says of it.
+pub record Says (it : Item) (kind : Tree) (sku : SKU) : Type 0 where
+  pub defindex : sku.defindex ≡ pos it.defindex
+  pub quality : numbered quality quality_all it.quality ≡ some sku.quality
+  pub craftable : sku.craftable ≡ not it.cannot_craft
+  pub tradable : sku.tradable ≡ (not it.cannot_trade || has 211 it.attributes)
+  pub australium : sku.australium ≡ has 2027 it.attributes
+  pub strange : sku.strange ≡ (has 214 it.attributes && not (is_strange sku.quality))
+  pub festivized : sku.festivized ≡ has 2053 it.attributes
+  pub effect : effect_of it ≡ some sku.particle
+  pub war_paint : sku.skin ≡ or_else (bits 834 it.attributes) (attribute_number (bytes "paintkit_proto_def_index") kind)
+  pub killstreak_tier : tier_of it kind ≡ some sku.killstreak_tier
+  pub wear : wear_of it.attributes ≡ some sku.wear
+  pub target : target_of it kind ≡ some sku.target_defindex
+  pub output_defindex : sku.output_defindex ≡ output_defindex_of (output it.attributes)
+  pub output_quality : output_quality_of (output it.attributes) ≡ some sku.output_quality
+  pub craft_number : sku.craft_number ≡ craft_number_of (bits 229 it.attributes)
+  pub crate_series : series_of it kind ≡ some sku.crate_number
+  pub paint : variant (numbered paint paint_all) 142 it.attributes ≡ some sku.paint
+  pub sheen : variant (numbered sheen sheen_all) 2014 it.attributes ≡ some sku.sheen
+  pub killstreaker : variant (numbered killstreaker killstreaker_all) 2013 it.attributes ≡ some sku.killstreaker
+  pub spells : spells_of it.attributes ≡ some sku.spells.inner
+  pub strange_parts : strange_parts_of it.attributes ≡ some sku.strange_parts.inner
+
+both_there : {A B : Type 0} (found : Option A) (next : A → Option B) {it : B} → and_then found next ≡ some it
+    → (one : A) × (found ≡ some one) × (next one ≡ some it)
+both_there none _ is = absurd (grind only (is))
+both_there (some one) _ is = (one, refl, is)
+
+small_is : (n : ℕ) {m : ℕ} → small_defindex n ≡ some m → m ≡ n
+small_is n is = grind only (is)
+
+pub code_says : (it : Item) (kind : Tree) {sku : SKU} → code it kind ≡ some sku → Says it kind sku
+code_says it kind is =
+    let (defindex, is_1, is) = both_there _ _ is in
+    let (its_quality, is_2, is) = both_there _ _ is in
+    let (effect, is_3, is) = both_there _ _ is in
+    let (tier, is_4, is) = both_there _ _ is in
+    let (wear, is_5, is) = both_there _ _ is in
+    let (target, is_6, is) = both_there _ _ is in
+    let (output_quality, is_7, is) = both_there _ _ is in
+    let (series, is_8, is) = both_there _ _ is in
+    let (its_paint, is_9, is) = both_there _ _ is in
+    let (its_sheen, is_10, is) = both_there _ _ is in
+    let (its_killstreaker, is_11, is) = both_there _ _ is in
+    let (spells, is_12, is) = both_there _ _ is in
+    let (strange_parts, is_13, is) = both_there _ _ is in
+    subst (Says it kind) (some_is is) (record {
+      defindex = ap pos (small_is it.defindex is_1);
+      quality = is_2;
+      craftable = refl;
+      tradable = refl;
+      australium = refl;
+      strange = refl;
+      festivized = refl;
+      effect = is_3;
+      war_paint = refl;
+      killstreak_tier = is_4;
+      wear = is_5;
+      target = is_6;
+      output_defindex = refl;
+      output_quality = is_7;
+      craft_number = refl;
+      crate_series = is_8;
+      paint = is_9;
+      sheen = is_10;
+      killstreaker = is_11;
+      spells = is_12;
+      strange_parts = is_13;
+    })
+  where
+    some_is : {A : Type 0} {a b : A} → some a ≡ some b → a ≡ b
+    some_is is = grind only (is)
+
+-- ---- The code's text is read back as the same code
+
+mod _ {A : Type 0} (clash : A → A → Bool) where
+  abbrev AreEmpty : List (Option A) → Type 0
+  AreEmpty [] = ⊤
+  AreEmpty (none ∷ rest) = AreEmpty rest
+  AreEmpty (some _ ∷ _) = ⊥
+
+  -- The empty slots come last.
+  abbrev AreFirst : List (Option A) → Type 0
+  AreFirst [] = ⊤
+  AreFirst (none ∷ rest) = AreEmpty rest
+  AreFirst (some _ ∷ rest) = AreFirst rest
+
+  -- What a set is after adding to an empty one.
+  abbrev IsNeat : List (Option A) → Type 0
+  IsNeat slots = AreFirst slots × AreApart clash slots
+
+  empty_first : (slots : List (Option A)) → AreEmpty slots → AreFirst slots
+  empty_first [] _ = tt
+  empty_first (none ∷ rest) are = are
+  empty_first (some _ ∷ _) wrong = absurd wrong
+
+  empty_no_clash : (it : A) (slots : List (Option A)) → AreEmpty slots → NoClash clash it slots
+  empty_no_clash _ [] _ = tt
+  empty_no_clash it (none ∷ rest) are = empty_no_clash it rest are
+  empty_no_clash _ (some _ ∷ _) wrong = absurd wrong
+
+  empty_same : (slots : List (Option A)) → AreEmpty slots → (packed slots ≡ slots) × (slots ++ [ none ] ≡ none ∷ slots)
+  empty_same [] _ = (refl, refl)
+  empty_same (none ∷ rest) are =
+      let (same, last) = empty_same rest are in
+      (ap (λ all. all ++ [ none ]) same ∙ last, ap (λ all. none ∷ all) last)
+  empty_same (some _ ∷ _) wrong = absurd wrong
+
+  first_same : (slots : List (Option A)) → AreFirst slots → packed slots ≡ slots
+  first_same [] _ = refl
+  first_same (none ∷ rest) are = let (same, last) = empty_same rest are in ap (λ all. all ++ [ none ]) same ∙ last
+  first_same (some it ∷ rest) are = ap (λ all. some it ∷ all) (first_same rest are)
+
+  -- Where `item` goes in, behind what is there.
+  filled_after : (it : A) (rest : List (Option A)) (item : A) {after : List (Option A)} → filled (some it ∷ rest) item ≡ some after
+      → (more : List (Option A)) × (filled rest item ≡ some more) × (after ≡ some it ∷ more)
+  filled_after it rest item is = both (filled rest item) is
+    where
+      both : (found : Option (List (Option A))) {after : List (Option A)}
+          → elim found [ some after ↦ some (some it ∷ after) | none ↦ none ] ≡ some after
+          → (more : List (Option A)) × (found ≡ some more) × (after ≡ some it ∷ more)
+      both none is = absurd (grind only (is))
+      both (some more) is = (more, refl, grind only (is))
+
+  still_no_clash : (it item : A) (slots : List (Option A)) {after : List (Option A)} → NoClash clash it slots → clash it item ≡ false
+      → filled slots item ≡ some after → NoClash clash it after
+  still_no_clash it item [] _ _ is = absurd (grind only (is))
+  still_no_clash it item (none ∷ rest) {after} no_clash fine is =
+      subst (NoClash clash it) (the_same is) (fine, no_clash)
+    where
+      the_same : some (some item ∷ rest) ≡ some after → some item ∷ rest ≡ after
+      the_same is = grind only (is)
+  still_no_clash it item (some other ∷ rest) (clear, no_clash) fine is =
+      let (more, found, after_is) = filled_after other rest item is in
+      subst (NoClash clash it) (sym after_is) (clear, still_no_clash it item rest no_clash fine found)
+
+  filled_neat : (slots : List (Option A)) (item : A) {after : List (Option A)} → IsNeat slots → has_clash clash slots item ≡ false
+      → filled slots item ≡ some after → IsNeat after
+  filled_neat [] item _ _ is = absurd (grind only (is))
+  filled_neat (none ∷ rest) item {after} (are, apart) _ is =
+      subst IsNeat (the_same is) (empty_first rest are, (empty_no_clash item rest are, apart))
+    where
+      the_same : some (some item ∷ rest) ≡ some after → some item ∷ rest ≡ after
+      the_same is = grind only (is)
+  filled_neat (some it ∷ rest) item (are, (no_clash, apart)) clear is =
+      let (more, found, after_is) = filled_after it rest item is in
+      let fine : clash it item ≡ false = grind only (clear) in
+      let later : has_clash clash rest item ≡ false = grind only (clear) in
+      let (first, apart') = filled_neat rest item (are, apart) later found in
+      subst IsNeat (sym after_is) (first, (still_no_clash it item rest no_clash fine found, apart'))
+
+  inserted_neat : (slots : List (Option A)) (item : A) {after : List (Option A)} → IsNeat slots → inserted clash slots item ≡ some after
+      → IsNeat after
+  inserted_neat slots item neat is = by_clash (has_clash clash slots item) refl is
+    where
+      by_clash : (clashes : Bool) → has_clash clash slots item ≡ clashes → {after : List (Option A)}
+          → cond clashes none (filled slots item) ≡ some after → IsNeat after
+      by_clash true _ is = absurd (grind only (is))
+      by_clash false clear is = filled_neat slots item neat clear is
+
+  added_neat : (items slots : List (Option A)) {after : List (Option A)} → IsNeat slots → added clash items slots ≡ some after → IsNeat after
+  added_neat [] slots neat is = subst IsNeat (the_same is) neat
+    where
+      the_same : {a b : List (Option A)} → some a ≡ some b → a ≡ b
+      the_same is = grind only (is)
+  added_neat (none ∷ rest) slots neat is = added_neat rest slots neat is
+  added_neat (some it ∷ rest) slots neat is =
+      let (next, found, later) = both_there _ _ is in
+      added_neat rest next (inserted_neat slots it neat found) later
+
+parts_neat : (attributes : List ℕ) (all : List Attribute) (slots : List (Option StrangePart)) {after : List (Option StrangePart)}
+    → IsNeat same_part slots → parts_added attributes all slots ≡ some after → IsNeat same_part after
+parts_neat [] _ slots neat is = subst (IsNeat same_part) (the_same is) neat
+  where
+    the_same : {a b : List (Option StrangePart)} → some a ≡ some b → a ≡ b
+    the_same is = grind only (is)
+parts_neat (attribute ∷ rest) all slots neat is =
+    let (part, _, is) = both_there (part_in attribute all) (λ part. and_then (added same_part [ part ] slots) (parts_added rest all)) is in
+    let (next, found, later) = both_there (added same_part [ part ] slots) (parts_added rest all) is in
+    parts_neat rest all next (added_neat same_part [ part ] slots neat found) later
+
+spells_neat : (all : List Attribute) {after : List (Option Spell)} → spells_of all ≡ some after → IsNeat same_type after
+spells_neat all is =
+    let paint_in = variant (numbered paint_spell paint_spell_all) 1004 all in
+    let footprints_in = variant (numbered footprints_spell footprints_spell_all) 1005 all in
+    let each = λ (paint : Option PaintSpell) (footprints : Option FootprintsSpell).
+        each_as painted paint ∷ (each_as stepped footprints ∷ four_flags all) in
+    let (paint, _, is) = both_there paint_in
+        (λ paint. and_then footprints_in λ footprints. added same_type (each paint footprints) [ none, none ]) is in
+    let (footprints, _, is) = both_there footprints_in (λ footprints. added same_type (each paint footprints) [ none, none ]) is in
+    added_neat same_type (each paint footprints) [ none, none ] (tt, tt) is
+
+-- What `SKU::try_from` asks of a code so that the text of it is read back as the very same. `specs.Reads` in tf2_sku says so.
+pub reads_back : (it : Item) (kind : Tree) {sku : SKU} → code it kind ≡ some sku
+    → AreApart same_type sku.spells.inner × AreApart same_part sku.strange_parts.inner
+      × (packed sku.spells.inner ≡ sku.spells.inner) × (packed sku.strange_parts.inner ≡ sku.strange_parts.inner)
+reads_back it kind {sku} is =
+    let says = code_says it kind is in
+    let (spells_first, spells_apart) = spells_neat it.attributes says.spells in
+    let (parts_first, parts_apart) = parts_neat [ 380, 382, 384 ] it.attributes [ none, none, none ] (tt, tt) says.strange_parts in
+    (spells_apart, parts_apart, first_same same_type sku.spells.inner spells_first, first_same same_part sku.strange_parts.inner parts_first)

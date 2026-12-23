@@ -1,0 +1,244 @@
+-- A look is one and the same however a source words the item. These are the theorems that the `Look.lean` of tf2-price-assistant proves of
+-- its model, here of the function itself.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_enum.specs use quality
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_enum.types use wear-Wear as Wear
+from Rattle.tf2_item.specs.Code use each_as, is_strange, or_else
+from Rattle.tf2_item.specs.Look use
+    SomeNames, counts, first_for, first_in, first_item, first_with_name, folded, in_the_15000s, is_painted, is_there, look, name_of,
+    number_of_name
+from Rattle.tf2_item.types use look-Look as Look
+from Rattle.tf2_schema.specs use ARow, same_bytes
+from Rattle.tf2_schema.specs.Lemmas.Tables use same_bytes-refl, same_bytes-same
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from native.Bool use eqb
+from RattleGenerated.Prelude use ⊤
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- One name, one number
+
+bool_cases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+bool_cases true = inl refl
+bool_cases false = inr refl
+
+-- No number stands twice. That holds of the names in the game's files, where a number that comes again would replace the first.
+abbrev pub AreDistinct : List ARow → Type 0
+AreDistinct [] = ⊤
+AreDistinct ((n, _) ∷ rest) = (name_of rest n ≡ none) × AreDistinct rest
+
+mod _ (name : List ℕ) where
+  -- A row with another name can be left out.
+  passed : {k : ℕ} {other : List ℕ} (rest : List ARow) (l : ℕ) → same_bytes other name ≡ false → name_of ((k, other) ∷ rest) l ≡ some name
+      → name_of rest l ≡ some name
+  passed {k} {other} rest l different there = by_number (eqb k l) refl
+    where
+      by_number : (same : Bool) → eqb k l ≡ same → name_of rest l ≡ some name
+      by_number true is =
+          let here : other ≡ name = grind only (is, there) in
+          absurd (grind only (different, ap (λ it. same_bytes it name) here, same_bytes-refl name))
+      by_number false is = grind only (is, there)
+
+  -- If there is a row with the name, it doesn't matter what would be taken otherwise.
+  no_matter : (rows : List ARow) (l m n : ℕ) → name_of rows l ≡ some name → number_of_name rows name m ≡ number_of_name rows name n
+  no_matter [] _ _ _ there = absurd (grind only (there))
+  no_matter ((k, other) ∷ rest) l m n there = elim (bool_cases (same_bytes other name)) [
+      inl same ↦ grind only (same)
+    | inr different ↦ grind only (different, no_matter rest l m n (passed rest l different there))
+  ]
+
+  -- The number of the first row with the name stands for that name.
+  still_named : (rows : List ARow) (l n : ℕ) → AreDistinct rows → name_of rows l ≡ some name
+      → name_of rows (number_of_name rows name n) ≡ some name
+  still_named [] _ _ _ there = absurd (grind only (there))
+  still_named ((k, other) ∷ rest) l n (alone, distinct) there = elim (bool_cases (same_bytes other name)) [
+      inl same ↦ rw same (head (same_bytes-same other name same))
+    | inr different ↦
+      let later = still_named rest l n distinct (passed rest l different there) in
+      rw different (not_first (eqb k (number_of_name rest name n)) refl later)
+  ]
+    where
+      head : other ≡ name → cond (eqb k k) (some other) (name_of rest k) ≡ some name
+      head is = grind only (is)
+
+      not_first : (same : Bool) → eqb k (number_of_name rest name n) ≡ same → name_of rest (number_of_name rest name n) ≡ some name
+          → cond (eqb k (number_of_name rest name n)) (some other) (name_of rest (number_of_name rest name n)) ≡ some name
+      not_first true is later =
+          let here : k ≡ number_of_name rest name n = grind only (is) in
+          absurd (grind only (alone, later, ap (name_of rest) here))
+      not_first false is later = rw is later
+
+pub first_again : (all : List ARow) → AreDistinct all → (n : ℕ) → first_with_name all (first_with_name all n) ≡ first_with_name all n
+first_again all distinct n = by_name (name_of all n) refl
+  where
+    by_name : (name : Option (List ℕ)) → name_of all n ≡ name → first_with_name all (first_with_name all n) ≡ first_with_name all n
+    by_name none is = rw is (rw is refl)
+    by_name (some name) is =
+        rw is (rw (still_named name all n n distinct is) (no_matter name all n (number_of_name all name n) n is))
+
+-- Two numbers with one name are one.
+pub same_name : (all : List ARow) (m n : ℕ) (name : List ℕ) → name_of all m ≡ some name → name_of all n ≡ some name
+    → first_with_name all m ≡ first_with_name all n
+same_name all m n name is_m is_n = rw (is_m, is_n) (no_matter name all n m n is_n)
+
+pub in_again : (all : List ARow) → AreDistinct all → (number : Option ℕ) → first_in all (first_in all number) ≡ first_in all number
+in_again _ _ none = refl
+in_again all distinct (some n) = ap some (first_again all distinct n)
+
+pub item_again : (all : List ARow) → AreDistinct all → (n : ℤ) → first_item all (first_item all n) ≡ first_item all n
+item_again all distinct (pos n) = ap pos (first_again all distinct n)
+item_again _ _ (negsuc _) = refl
+
+-- ---- The looks
+
+-- A Strange item is Strange whether or not the source also says that it counts something.
+pub one_strange : (names : SomeNames) (it : SKU) (strange : Bool)
+    → look names (record it { quality = Quality.Strange; strange = strange }) ≡ look names (record it { quality = Quality.Strange; strange = false })
+one_strange names it true = refl
+one_strange names it false = refl
+
+-- So is a Unique one that counts something.
+pub counting_is_strange : (names : SomeNames) (it : SKU)
+    → look names (record it { quality = Quality.Unique; strange = true }) ≡ look names (record it { quality = Quality.Strange; strange = true })
+counting_is_strange names it = refl
+
+pub painted_is_decorated : (names : SomeNames) (it : SKU) → is_painted it ≡ true → (look names it).quality ≡ Quality.DecoratedWeapon
+painted_is_decorated names it is = rw is refl
+
+-- Steam calls a painted weapon with an effect Unusual, and others Decorated Weapon. That is one look.
+pub any_tag : (names : SomeNames) (it : SKU) (paint : ℕ)
+    → look names (record it { skin = some paint; quality = Quality.Unusual }) ≡ look names (record it { skin = some paint; quality = Quality.DecoratedWeapon })
+any_tag names it paint = refl
+
+-- The effect is its own part of the look, whatever the quality is.
+pub effect_stays : (names : SomeNames) (it : SKU) (its_quality : Quality) (strange : Bool)
+    → (look names (record it { quality = its_quality; strange = strange })).effect ≡ (look names it).effect
+effect_stays names it its_quality strange = refl
+
+-- ---- A look's look
+
+-- A look written as a code again. What the look leaves out is none.
+abbrev pub as_code : Look → SKU
+as_code it = record {
+  defindex = it.item;
+  quality = it.quality;
+  craftable = it.craftable;
+  tradable = true;
+  australium = it.australium;
+  strange = it.strange;
+  festivized = false;
+  particle = it.effect;
+  skin = it.war_paint;
+  killstreak_tier = it.killstreak_tier;
+  wear = it.wear;
+  target_defindex = it.target;
+  output_defindex = none;
+  output_quality = none;
+  craft_number = none;
+  crate_number = none;
+  paint = none;
+  sheen = none;
+  killstreaker = none;
+  spells = it.spells;
+  strange_parts = record { inner = [ none, none, none ] };
+}
+
+or_none : {A : Type 0} (it : Option A) → or_else it none ≡ it
+or_none none = refl
+or_none (some _) = refl
+
+target_again : (all : List ARow) → AreDistinct all → (target output : Option ℕ)
+    → or_else (first_in all (or_else (first_in all target) (first_in all output))) none ≡ or_else (first_in all target) (first_in all output)
+target_again all distinct (some n) _ = ap some (first_again all distinct n)
+target_again all distinct none output = or_none (first_in all (first_in all output)) ∙ in_again all distinct output
+
+-- `is_painted` and `folded` in terms of what they look at: whether there is a war paint, and whether the defindex is in the 15000s.
+abbrev painted_by : (there : Bool) → Quality → (in_range : Bool) → Bool
+painted_by there its_quality in_range = there || (eqb (quality its_quality) 15 || in_range)
+
+abbrev fold_by : (there : Bool) → Quality → (in_range strange : Bool) → Quality × Bool
+fold_by there its_quality in_range strange =
+    cond (painted_by there its_quality in_range) (Quality.DecoratedWeapon, strange || is_strange its_quality)
+      (cond ((strange || is_strange its_quality) && (eqb (quality its_quality) 6 || is_strange its_quality)) (Quality.Strange, false)
+        (its_quality, strange))
+
+fold_twice : (there : Bool) (its_quality : Quality) (in_range in_range' strange : Bool)
+    → (painted_by there its_quality in_range ≡ false → in_range' ≡ false)
+    → let once = fold_by there its_quality in_range strange in
+      (painted_by there once.0 in_range' ≡ painted_by there its_quality in_range)
+      × (fold_by there once.0 in_range' once.1 ≡ once)
+fold_twice there its_quality in_range in_range' strange stays = elim (bool_cases (painted_by there its_quality in_range)) [
+      inl is ↦ grind only (is, bool_cases there, bool_cases strange, bool_cases (is_strange its_quality))
+    | inr is ↦ grind only (is, stays is, bool_cases strange, bool_cases (is_strange its_quality), bool_cases (eqb (quality its_quality) 6))
+  ]
+
+-- Folding a look once more changes nothing. No number may stand for two names, and an item that isn't painted may not share its name
+-- with an earlier one from the 15000s, as in the game's files.
+pub look_again : (names : SomeNames) (it : SKU) → AreDistinct names.items → AreDistinct names.effects → AreDistinct names.war_paints
+    → (is_painted it ≡ false → in_the_15000s (first_item names.items it.defindex) ≡ false)
+    → look names (as_code (look names it)) ≡ look names it
+look_again names it items_distinct effects_distinct paints_distinct stays =
+    ap (λ all. put_together all fold effect paint its_wear target) (item_again names.items items_distinct it.defindex)
+    ∙ ap (λ all. put_together item all effect paint its_wear target) folds.1
+    ∙ ap (λ all. put_together item (folded it) all paint its_wear target) (in_again names.effects effects_distinct it.particle)
+    ∙ ap (λ all. put_together item (folded it) (look names it).effect all its_wear target) (in_again names.war_paints paints_distinct it.skin)
+    ∙ ap (λ all. put_together item (folded it) (look names it).effect (look names it).war_paint all target)
+        (ap (λ painted. cond painted (look names it).wear none) folds.0 ∙ wear_once (is_painted it))
+    ∙ ap (λ all. put_together item (folded it) (look names it).effect (look names it).war_paint (look names it).wear all)
+        (target_again names.items items_distinct it.target_defindex it.output_defindex)
+  where
+    again : SKU
+    again = as_code (look names it)
+
+    item : ℤ
+    item = first_item names.items it.defindex
+
+    fold : Quality × Bool
+    fold = folded again
+
+    effect : Option ℕ
+    effect = (look names again).effect
+
+    paint : Option ℕ
+    paint = (look names again).war_paint
+
+    target : Option ℕ
+    target = (look names again).target
+
+    its_wear : Option Wear
+    its_wear = (look names again).wear
+
+    put_together : ℤ → Quality × Bool → (effect paint : Option ℕ) → Option Wear → (target : Option ℕ) → Look
+    put_together item fold effect paint wear target = record {
+      item = item;
+      quality = fold.0;
+      strange = fold.1;
+      craftable = it.craftable;
+      australium = it.australium;
+      effect = effect;
+      killstreak_tier = it.killstreak_tier;
+      war_paint = paint;
+      wear = wear;
+      spells = it.spells;
+      target = target;
+    }
+
+    wear_once : (painted : Bool) → cond painted (cond painted it.wear none) none ≡ cond painted it.wear none
+    wear_once true = refl
+    wear_once false = refl
+
+    still_there : (number : Option ℕ) → is_there (first_in names.war_paints number) ≡ is_there number
+    still_there none = refl
+    still_there (some _) = refl
+
+    folds : (is_painted again ≡ is_painted it) × (folded again ≡ folded it)
+    folds = subst (λ there. (painted_by there (folded it).0 (in_the_15000s item) ≡ is_painted it)
+          × (fold_by there (folded it).0 (in_the_15000s item) (folded it).1 ≡ folded it))
+        (sym (still_there it.skin))
+        (fold_twice (is_there it.skin) it.quality (in_the_15000s it.defindex) (in_the_15000s item) it.strange stays)

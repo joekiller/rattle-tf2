@@ -1,0 +1,104 @@
+-- Collecting the names of the items and the effects, one after another.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_item.specs use and_then, effect_names, full_name, item_names, with_item_name
+from Rattle.tf2_schema.specs use
+    ARow, AnEffect, AreEffects, IsItem, Keys, Shows, Tree, effect_name, item, meaning, row, rows, shown, text_behind
+from Rattle.tf2_schema.types use schema-Error as Error
+from Rattle.tf2_schema.types use schema-Item as Item
+from Rattle.tf2_schema.types use sections-Effect as Effect
+from Rattle.tf2_schema.types use sections-Row as Row
+from Rattle.tf2_schema.types.schema-Error use CircularPrefabs
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleOwnership.References use RefValue
+from package.text.TextBytes use bytes
+from std.List use List, [], append_assoc, append-nil, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub rows_append : (all : List Row) (it : Row) → rows (all ++ [ it ]) ≡ rows all ++ [ row it ]
+rows_append [] _ = refl
+rows_append (first ∷ rest) it = ap (λ more. row first ∷ more) (rows_append rest it)
+
+-- The names so far, and those of the numbers that are left.
+abbrev pub names_after : List ARow → Option (List ARow) → Option (List ARow)
+names_after before others = and_then others λ others. some (before ++ others)
+
+-- ---- Items
+
+pub item_there : {n : ℕ} (said : Option (Option Tree)) {result : Result (Option Item) Error} {found : Option Item} {it : Item}
+    → IsItem n said result → result ≡ Ok found → found ≡ some it
+    → (tree : Tree) × (said ≡ some (some tree)) × Shows it.keys.layers tree
+item_there (some (some tree)) {result = Ok (some other)} {it = it} (_, shows) ok is =
+    let same : other ≡ it = grind only (ok, is) in
+    (tree, refl, subst (λ (one : Item). Shows one.keys.layers tree) same shows)
+item_there none {result = Ok (some _)} wrong _ _ = absurd wrong
+item_there (some none) {result = Ok (some _)} wrong _ _ = absurd wrong
+item_there _ {result = Ok none} _ ok is = absurd (grind only (ok, is))
+item_there _ {result = Err _} _ ok _ = absurd (grind only (ok))
+
+pub item_missing : {n : ℕ} (said : Option (Option Tree)) {result : Result (Option Item) Error} {found : Option Item}
+    → IsItem n said result → result ≡ Ok found → found ≡ none → said ≡ none
+item_missing none _ _ _ = refl
+item_missing (some _) {result = Ok none} wrong _ _ = absurd wrong
+item_missing (some _) {result = Ok (some _)} _ ok is = absurd (grind only (ok, is))
+item_missing (some _) {result = Err _} _ ok _ = absurd (grind only (ok))
+
+pub item_circles : {n : ℕ} (said : Option (Option Tree)) {result : Result (Option Item) Error} {error : Error}
+    → IsItem n said result → result ≡ Err error → (said ≡ some none) × (error ≡ CircularPrefabs)
+item_circles (some none) {result = Err _} is err = (refl, grind only (is, err))
+item_circles none {result = Err _} wrong _ = absurd wrong
+item_circles (some (some _)) {result = Err _} wrong _ = absurd wrong
+item_circles _ {result = Ok _} _ err = absurd (grind only (err))
+
+mod _ (root tokens : Keys) (n : ℕ) (rest : List ℕ) (before : List ARow) where
+  pub after_one : (tree : Tree) (name : Option (List ℕ)) → item root n ≡ some (some tree) → text_behind (bytes "item_name") tree ≡ name
+      → names_after (before ++ with_item_name tokens n name []) (item_names root tokens rest)
+        ≡ names_after before (item_names root tokens (n ∷ rest))
+  after_one tree name found is = rw (found, is) (joined name (item_names root tokens rest))
+    where
+      joined : (name : Option (List ℕ)) (others : Option (List ARow))
+          → names_after (before ++ with_item_name tokens n name []) others
+            ≡ names_after before (and_then others λ others. some (with_item_name tokens n name others))
+      joined none none = refl
+      joined (some _) none = refl
+      joined none (some others) = ap (λ all. some (all ++ others)) (append-nil before)
+      joined (some name) (some others) = ap some (append_assoc before [ (n, full_name tokens name) ] others)
+
+  pub after_missing : item root n ≡ none
+      → names_after before (item_names root tokens rest) ≡ names_after before (item_names root tokens (n ∷ rest))
+  after_missing found = rw found refl
+
+  pub after_circle : item root n ≡ some none → names_after before (item_names root tokens (n ∷ rest)) ≡ none
+  after_circle found = rw found refl
+
+pub the_name : (tokens : Keys) (name : List ℕ) (got : Option (RefValue (List ℕ))) (otherwise chosen : RefValue (List ℕ))
+    → shown got ≡ meaning name tokens → otherwise.now ≡ name
+    → chosen ≡ elim got [ some it ↦ it | none ↦ otherwise ]
+    → chosen.now ≡ full_name tokens name
+the_name _ _ none _ _ is same chosen = grind only (is, same, chosen)
+the_name _ _ (some _) _ _ is same chosen = grind only (is, same, chosen)
+
+-- ---- Effects
+
+pub next_effect : (left : List AnEffect) {all : List Effect} {it : Effect} {rest : List Effect} → AreEffects left all → all ≡ it ∷ rest
+    → (one : AnEffect) × (more : List AnEffect) × (left ≡ one ∷ more) × (one.id ≡ it.id) × AreEffects more rest
+next_effect [] {all = []} _ is = absurd (grind only (is))
+next_effect [] {all = _ ∷ _} wrong _ = absurd wrong
+next_effect (_ ∷ _) {all = []} wrong _ = absurd wrong
+next_effect (one ∷ more) {all = other ∷ others} {it} {rest} (first, later) is =
+    let same : other ≡ it = grind only (is) in
+    let same_rest : others ≡ rest = grind only (is) in
+    (one, more, refl, sym first.0 ∙ ap (λ (one : Effect). one.id) same, subst (AreEffects more) same_rest later)
+
+pub no_effects : (left : List AnEffect) {all : List Effect} → AreEffects left all → all ≡ [] → left ≡ []
+no_effects [] _ _ = refl
+no_effects (_ ∷ _) {all = []} wrong _ = absurd wrong
+no_effects (_ ∷ _) {all = _ ∷ _} _ is = absurd (grind only (is))
+
+pub after_effect : (tokens : Keys) (one : AnEffect) (more : List AnEffect) (before : List ARow) (name : Option (List ℕ))
+    → effect_name one.id tokens ≡ name
+    → (before ++ elim name [ some name ↦ [ (one.id, name) ] | none ↦ [] ]) ++ effect_names tokens more
+      ≡ before ++ effect_names tokens (one ∷ more)
+after_effect tokens one more before none is = rw is (ap (λ all. all ++ effect_names tokens more) (append-nil before))
+after_effect tokens one more before (some name) is = rw is (append_assoc before [ (one.id, name) ] (effect_names tokens more))

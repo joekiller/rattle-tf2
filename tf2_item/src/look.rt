@@ -1,0 +1,217 @@
+//! What an item is on a market: what buyers tell apart. `specs/Look.antt` says how a code is folded into one.
+
+#![dialect(Rust)]
+
+use tf2_enum::{KillstreakTier, Quality, SpellSet, Wear};
+use tf2_schema::{same_bytes, Error, Row, Schema, Texts};
+use tf2_sku::{Numbered, SKU};
+
+/// An item's look. Two items with one look are the same good, whatever their codes.
+///
+/// What differs from the code:
+///
+/// - The Rocket Launchers 18 and 205 are one item, and so are two effects or two war paints with one name. The number here is the
+///   first that has the name.
+/// - A painted weapon is of the quality Decorated Weapon, whatever Steam calls it, and `strange` says whether it counts kills.
+/// - A Unique item that counts something is a Strange one.
+/// - Paint, sheen, killstreaker, strange parts, Festivized, the craft number and a crate's series are left out. So is whether it can be
+///   traded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Look {
+    /// The first defindex with its name. Some codes have one below 0, for what is no item of the game.
+    pub item: i64,
+    pub quality: Quality,
+    /// Whether an item of another quality than Strange counts something
+    pub strange: bool,
+    pub craftable: bool,
+    pub australium: bool,
+    pub effect: Option<u32>,
+    pub killstreak_tier: Option<KillstreakTier>,
+    pub war_paint: Option<u32>,
+    /// Only a painted weapon has one.
+    pub wear: Option<Wear>,
+    pub spells: SpellSet,
+    /// What a tool is for, or what a chemistry set makes
+    pub target: Option<u32>,
+}
+
+/// The names of items, effects and war paints, for telling which numbers are one and the same to a buyer.
+pub struct Names<'a> {
+    items: Vec<Row<'a>>,
+    effects: Vec<Row<'a>>,
+    war_paints: Vec<Row<'a>>,
+}
+
+impl<'a> Names<'a> {
+    /// Looks up every name. `texts` is `tf_english.txt`, and `war_paints` is `tf_proto_obj_defs_english.txt`.
+    #[total]
+    pub fn read(schema: &Schema<'a>, texts: Texts<'a>, war_paints: Texts<'a>) -> Result<Names<'a>, Error>
+        ensures { (root tokens paints : specs.Keys) → specs.IsSchema root schema.now → specs.AreTexts (Some tokens) (Some texts) → specs.AreTexts (Some paints) (Some war_paints) → specs.AreNames (specs.names_in root tokens paints) result }
+    {
+        Ok(Names {
+            items: item_names(schema, texts)?,
+            effects: effect_names(schema, texts),
+            war_paints: war_paints.war_paints(),
+        })
+    }
+
+    /// The look that a code stands for.
+    #[total]
+    pub fn look(&self, code: &SKU) -> Look
+        ensures { result ≡ specs.look (specs.names_of self.now) code.now }
+    {
+        let (quality, strange) = folded_quality(code);
+        Look {
+            item: self.first_item(code.defindex),
+            quality,
+            strange,
+            craftable: code.craftable,
+            australium: code.australium,
+            effect: self.first_effect(code.particle),
+            killstreak_tier: code.killstreak_tier,
+            war_paint: first_in(&self.war_paints, code.skin),
+            wear: if is_painted(code) { code.wear } else { None },
+            spells: code.spells,
+            target: match first_in(&self.items, code.target_defindex) {
+                Some(target) => Some(target),
+                None => first_in(&self.items, code.output_defindex),
+            },
+        }
+    }
+
+    /// The first item with the same name, such as 18 for the Rocket Launcher 205. A number below 0 is no item of the game.
+    #[total]
+    pub fn first_item(&self, defindex: i32) -> i64
+        ensures { result ≡ specs.first_item (specs.rows self.now.items) defindex }
+    {
+        if defindex < 0 {
+            return defindex as i64;
+        }
+        first_with_name(&self.items, defindex as u32) as i64
+    }
+
+    /// The first effect with the same name. 81 of the names have two numbers, one for each team.
+    #[total]
+    pub fn first_effect(&self, effect: Option<u32>) -> Option<u32>
+        ensures { result ≡ specs.first_in (specs.rows self.now.effects) effect }
+    {
+        first_in(&self.effects, effect)
+    }
+}
+
+impl Names<'_> {
+    /// Whether an effect with this number has a name. Without a number there is nothing to look for.
+    #[total]
+    pub(crate) fn has_effect(&self, number: Option<u32>) -> bool
+        ensures { result ≡ specs.has_number (specs.rows self.now.effects) number }
+    {
+        has_number(&self.effects, number)
+    }
+
+    #[total]
+    pub(crate) fn has_war_paint(&self, number: Option<u32>) -> bool
+        ensures { result ≡ specs.has_number (specs.rows self.now.war_paints) number }
+    {
+        has_number(&self.war_paints, number)
+    }
+}
+
+/// The items that have a name, in the file's order. A name that `tf_english.txt` doesn't have stays as it is.
+#[total]
+fn item_names<'a>(schema: &Schema<'a>, texts: Texts<'a>) -> Result<Vec<Row<'a>>, Error>
+    ensures { (root tokens : specs.Keys) → specs.IsSchema root schema.now → specs.AreTexts (Some tokens) (Some texts) → specs.AreRowsOr (specs.item_names root tokens (specs.defindexes root)) result }
+{
+    let mut names = Vec::new();
+    for number in schema.defindexes() {
+        if let Some(item) = schema.item(number)? {
+            if let Some(name) = item.text(b"item_name") {
+                names.push(Row { number, name: texts.get(name).unwrap_or(name) });
+            }
+        }
+    }
+    Ok(names)
+}
+
+/// The effects that have a name.
+#[total]
+fn effect_names<'a>(schema: &Schema<'a>, texts: Texts<'a>) -> Vec<Row<'a>>
+    ensures { (root tokens : specs.Keys) → specs.IsSchema root schema.now → specs.AreTexts (Some tokens) (Some texts) → specs.rows result ≡ specs.effect_names tokens (specs.effects root) }
+{
+    let mut names = Vec::new();
+    for effect in schema.effects() {
+        if let Some(name) = texts.effect(effect.id) {
+            names.push(Row { number: effect.id, name });
+        }
+    }
+    names
+}
+
+/// Whether this is a painted weapon. Each of the first ones has a defindex of its own, from 15000 on.
+#[total]
+fn is_painted(code: &SKU) -> bool
+    ensures { result ≡ specs.is_painted code.now }
+{
+    code.skin.is_some() || code.quality.number() == 15 || (15000 <= code.defindex && code.defindex < 16000)
+}
+
+/// A code's quality as buyers name it, and whether an item of another quality than Strange counts something.
+#[total]
+fn folded_quality(code: &SKU) -> (Quality, bool)
+    ensures { result ≡ specs.folded code.now }
+{
+    let number = code.quality.number();
+    let counts = code.strange || number == 11;
+    if is_painted(code) {
+        (Quality::DecoratedWeapon, counts)
+    } else if counts && (number == 6 || number == 11) {
+        (Quality::Strange, false)
+    } else {
+        (code.quality, code.strange)
+    }
+}
+
+#[total]
+fn first_in(rows: &[Row<'_>], number: Option<u32>) -> Option<u32>
+    ensures { result ≡ specs.first_in (specs.rows rows.now) number }
+{
+    match number {
+        Some(number) => Some(first_with_name(rows, number)),
+        None => None,
+    }
+}
+
+/// The number of the first row with the same name as this one, or the number itself if it has no name.
+#[total]
+fn first_with_name(rows: &[Row<'_>], number: u32) -> u32
+    ensures { result ≡ specs.first_with_name (specs.rows rows.now) number }
+{
+    let Some(name) = name_of(rows, number) else { return number };
+    for row in rows {
+        if same_bytes(row.name, name) {
+            return row.number;
+        }
+    }
+    number
+}
+
+#[total]
+fn name_of<'a>(rows: &[Row<'a>], number: u32) -> Option<&'a [u8]>
+    ensures { specs.shown result ≡ specs.name_of (specs.rows rows.now) number }
+{
+    for row in rows {
+        if row.number == number {
+            return Some(row.name);
+        }
+    }
+    None
+}
+
+#[total]
+fn has_number(rows: &[Row<'_>], number: Option<u32>) -> bool
+    ensures { result ≡ specs.has_number (specs.rows rows.now) number }
+{
+    match number {
+        Some(number) => name_of(rows, number).is_some(),
+        None => true,
+    }
+}

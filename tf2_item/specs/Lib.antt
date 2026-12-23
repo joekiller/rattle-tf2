@@ -1,0 +1,16 @@
+-- What the contracts of this crate mean: `Attributes` says what an item's attributes say, `Code` which code it has, `Look` which look a code
+-- has, and `Checking` what in a code is not in the game's files.
+
+pub mod Attributes
+pub mod Checking
+pub mod Code
+pub mod Lemmas
+pub mod Look
+
+pub from Attributes use *
+pub from Checking use *
+pub from Code use *
+pub from Look use *
+pub from Rattle.tf2_schema.specs use Keys
+pub from Rattle.tf2_enum.specs use numbered, quality, quality_all
+pub from Rattle.tf2_schema.specs use AreTexts, IsSchema, Shows, Tree, defindexes, effects, rows, shown

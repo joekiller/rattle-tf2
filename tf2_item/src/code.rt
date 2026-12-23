@@ -1,0 +1,269 @@
+//! From an item to its code. `specs/Code.antt` says what each part of the code is.
+
+#![dialect(Rust)]
+
+use crate::item::Item;
+use tf2_enum::{
+    AttributeSet, FootprintsSpell, KillstreakTier, Killstreaker, Paint, PaintSpell, Quality, Sheen, Spell, SpellSet,
+    StrangePart, StrangePartSet, Wear, whole_number,
+};
+use tf2_schema::Item as Kind;
+use tf2_sku::{Numbered, SKU};
+
+/// What a code has no way to say. Leaving it out would give two different items one code, so there is none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unreadable {
+    /// The defindex is 2^31 or more.
+    Defindex,
+    /// No quality has this number.
+    Quality,
+    /// This attribute, by its defindex, has a value that stands for nothing that is known here.
+    Attribute(u32),
+    /// More than two spells, or one strange part twice.
+    TooMany,
+}
+
+impl Item {
+    /// The item's code. `kind` is what the schema says of all items with this defindex.
+    ///
+    /// Flow: each part of the code comes from one attribute, or from a flag. Four of them may stand in the schema and not on the item: a crate's
+    /// series, a tool's target, a kit's killstreak tier and a painted weapon's war paint. The item's own attribute wins.
+    ///
+    /// - `craft_number` is only there up to 100, since the game shows no higher one.
+    /// - `strange` says that an item of another quality counts something, as a Strange Unusual hat does.
+    /// - An item that can be traded after a date counts as `tradable`.
+    #[total]
+    pub fn code(&self, kind: &Kind<'_>) -> Result<SKU, Unreadable>
+        ensures { (tree : specs.Tree) → specs.Shows kind.now.keys.layers tree → specs.Gives (specs.code self.now tree) result }
+    {
+        if self.defindex > i32::MAX as u32 {
+            return Err(Unreadable::Defindex);
+        }
+        let quality = quality_of(self.quality)?;
+        Ok(SKU {
+            defindex: self.defindex as i32,
+            quality,
+            craftable: !self.cannot_craft,
+            tradable: !self.cannot_trade || self.has(211),
+            australium: self.has(2027),
+            strange: self.has(214) && quality.number() != 11,
+            festivized: self.has(2053),
+            particle: self.effect()?,
+            killstreak_tier: self.killstreak_tier(kind)?,
+            wear: self.wear()?,
+            target_defindex: self.target(kind)?,
+            output_quality: self.output_quality()?,
+            crate_number: self.crate_series(kind)?,
+            paint: self.variant::<Paint>(142)?,
+            sheen: self.variant::<Sheen>(2014)?,
+            killstreaker: self.variant::<Killstreaker>(2013)?,
+            spells: self.spells()?,
+            strange_parts: self.strange_parts()?,
+            skin: self.bits(834).or(kind.number(b"paintkit_proto_def_index")),
+            output_defindex: self.output_defindex(),
+            craft_number: self.craft_number(),
+        })
+    }
+
+    /// An effect is stored as a float, and an Unusual taunt's as a whole number.
+    #[total]
+    fn effect(&self) -> Result<Option<u32>, Unreadable>
+        ensures { specs.Gives (specs.effect_of self.now) result }
+    {
+        match self.stored(134)? {
+            Some(effect) => Ok(Some(effect)),
+            None => Ok(above_0(self.bits(2041))),
+        }
+    }
+
+    #[total]
+    fn crate_series(&self, kind: &Kind<'_>) -> Result<Option<u32>, Unreadable>
+        ensures { (tree : specs.Tree) → specs.Shows kind.now.keys.layers tree → specs.Gives (specs.series_of self.now tree) result }
+    {
+        match self.stored(187)? {
+            Some(series) => Ok(Some(series)),
+            None => Ok(above_0(kind.number(b"set supply crate series"))),
+        }
+    }
+
+    #[total]
+    fn killstreak_tier(&self, kind: &Kind<'_>) -> Result<Option<KillstreakTier>, Unreadable>
+        ensures { (tree : specs.Tree) → specs.Shows kind.now.keys.layers tree → specs.Gives (specs.tier_of self.now tree) result }
+    {
+        if let Some(tier) = self.variant::<KillstreakTier>(2025)? {
+            return Ok(Some(tier));
+        }
+        match kind.number(b"killstreak tier") {
+            Some(tier) => match KillstreakTier::from_number(tier) {
+                Some(tier) => Ok(Some(tier)),
+                None => Err(Unreadable::Attribute(2025)),
+            },
+            None => Ok(None),
+        }
+    }
+
+    /// What a tool is for. A recipe's own is that of what it makes.
+    #[total]
+    fn target(&self, kind: &Kind<'_>) -> Result<Option<u32>, Unreadable>
+        ensures { (tree : specs.Tree) → specs.Shows kind.now.keys.layers tree → specs.Gives (specs.target_of self.now tree) result }
+    {
+        if let Some(target) = self.stored(2012)? {
+            return Ok(Some(target));
+        }
+        if let Some(target) = kind.number(b"tool target item") {
+            return Ok(Some(target));
+        }
+        match self.output() {
+            Some(made) => whole(2012, made.bits(2012)),
+            None => Ok(None),
+        }
+    }
+
+    #[total]
+    fn output_quality(&self) -> Result<Option<Quality>, Unreadable>
+        ensures { specs.Gives (specs.output_quality_of (specs.output self.now.attributes)) result }
+    {
+        match self.output() {
+            Some(made) => Ok(Some(quality_of(made.quality)?)),
+            None => Ok(None),
+        }
+    }
+
+    #[total]
+    fn output_defindex(&self) -> Option<u32>
+        ensures { result ≡ specs.output_defindex_of (specs.output self.now.attributes) }
+    {
+        match self.output() {
+            Some(made) => Some(made.defindex),
+            None => None,
+        }
+    }
+
+    #[total]
+    fn craft_number(&self) -> Option<u32>
+        ensures { result ≡ specs.craft_number_of (specs.bits 229 self.now.attributes) }
+    {
+        match self.bits(229) {
+            Some(number) if 1 <= number && number <= 100 => Some(number),
+            _ => None,
+        }
+    }
+
+    /// A number that Steam stores as an `f32`. 0 counts as none.
+    #[total]
+    fn stored(&self, attribute: u32) -> Result<Option<u32>, Unreadable>
+        ensures { specs.Gives (specs.stored attribute self.now.attributes) result }
+    {
+        whole(attribute, self.bits(attribute))
+    }
+
+    /// The same for one that stands for a variant of an enum.
+    #[total]
+    fn variant<T: Numbered>(&self, attribute: u32) -> Result<Option<T>, Unreadable>
+        ensures { specs.Gives (specs.variant (specs.numbered T-Numbered.number_of T-Numbered.variants) attribute self.now.attributes) result }
+    {
+        let Some(bits) = self.bits(attribute) else { return Ok(None) };
+        if let Some(number) = whole_number(f32::from_bits(bits)) {
+            if let Some(variant) = T::from_number(number) {
+                return Ok(Some(variant));
+            }
+        }
+        Err(Unreadable::Attribute(attribute))
+    }
+
+    #[total]
+    fn wear(&self) -> Result<Option<Wear>, Unreadable>
+        ensures { specs.Gives (specs.wear_of self.now.attributes) result }
+    {
+        match self.bits(725) {
+            Some(bits) => match Wear::nearest(f32::from_bits(bits)) {
+                Some(wear) => Ok(Some(wear)),
+                None => Err(Unreadable::Attribute(725)),
+            },
+            None => Ok(None),
+        }
+    }
+
+    /// The two spells with a number, and then the four without one.
+    #[total]
+    fn spells(&self) -> Result<SpellSet, Unreadable>
+        ensures { specs.Gives (specs.spells_of self.now.attributes) (specs.inner_spells result) }
+    {
+        let paint = self.variant::<PaintSpell>(1004)?.map(Spell::from);
+        let footprints = self.variant::<FootprintsSpell>(1005)?.map(Spell::from);
+        let mut spells = SpellSet::new();
+        for spell in [
+            paint,
+            footprints,
+            self.flag(1006, Spell::VoicesFromBelow),
+            self.flag(1007, Spell::PumpkinBombs),
+            self.flag(1008, Spell::HalloweenFire),
+            self.flag(1009, Spell::Exorcism),
+        ] {
+            if let Some(spell) = spell {
+                if !spells.insert(spell) {
+                    return Err(Unreadable::TooMany);
+                }
+            }
+        }
+        Ok(spells)
+    }
+
+    /// The spell, if the item has the attribute that stands for it.
+    #[total]
+    fn flag(&self, attribute: u32, spell: Spell) -> Option<Spell>
+        ensures { result ≡ specs.flag attribute spell self.now.attributes }
+    {
+        if self.has(attribute) { Some(spell) } else { None }
+    }
+
+    /// The three parts that a player can add.
+    #[total]
+    fn strange_parts(&self) -> Result<StrangePartSet, Unreadable>
+        ensures { specs.Gives (specs.strange_parts_of self.now.attributes) (specs.inner_parts result) }
+    {
+        let mut parts = StrangePartSet::new();
+        for attribute in [380, 382, 384] {
+            if let Some(part) = self.variant::<StrangePart>(attribute)? {
+                if !parts.insert(part) {
+                    return Err(Unreadable::TooMany);
+                }
+            }
+        }
+        Ok(parts)
+    }
+}
+
+/// The whole number that is stored as an `f32`, or none if it is 0. An error if it is no whole number.
+#[total]
+fn whole(attribute: u32, bits: Option<u32>) -> Result<Option<u32>, Unreadable>
+    ensures { specs.Gives (specs.whole bits) result }
+{
+    match bits {
+        Some(bits) => match whole_number(f32::from_bits(bits)) {
+            Some(number) => Ok(above_0(Some(number))),
+            None => Err(Unreadable::Attribute(attribute)),
+        },
+        None => Ok(None),
+    }
+}
+
+#[total]
+fn quality_of(number: u32) -> Result<Quality, Unreadable>
+    ensures { specs.Gives (specs.numbered specs.quality specs.quality_all number) result }
+{
+    match Quality::from_number(number) {
+        Some(quality) => Ok(quality),
+        None => Err(Unreadable::Quality),
+    }
+}
+
+#[total]
+fn above_0(number: Option<u32>) -> Option<u32>
+    ensures { result ≡ specs.above_0 number }
+{
+    match number {
+        Some(0) => None,
+        number => number,
+    }
+}

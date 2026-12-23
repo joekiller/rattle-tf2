@@ -1,0 +1,223 @@
+-- The code of an item. Each part is `none` if the item says something there that no code can.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_enum.specs use
+    inserted, killstreak_tier, killstreak_tier_all, killstreaker, killstreaker_all, nearest_wear, numbered, paint, paint_all,
+    paint_spell, paint_spell_all, painted, footprints_spell, footprints_spell_all, quality, quality_all, same_part, same_type,
+    sheen, sheen_all, stepped, strange_part, strange_part_all, whole_number
+from Rattle.tf2_enum.types use killstreak_tier-KillstreakTier as KillstreakTier
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use spell_set-SpellSet as SpellSet
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_enum.types use strange_part_set-StrangePartSet as StrangePartSet
+from Rattle.tf2_enum.types use wear-Wear as Wear
+from Rattle.tf2_item.specs.Attributes use bits, bits_in, has, output
+from Rattle.tf2_item.types use item-Attribute as Attribute
+from Rattle.tf2_item.types use item-Component as Component
+from Rattle.tf2_item.types use item-Item as Item
+from Rattle.tf2_schema.specs use Tree, attribute_number
+from Rattle.tf2_sku.types use sku-SKU as SKU
+from RattleFloats.Ieee use Float, binary32, of_bits
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use pos
+from native.Bool use eqb, leb
+from package.text.TextBytes use bytes
+from std.Bool use Bool, cond, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- A function gives what a spec says, and an error if that is `none`. This doesn't say which error.
+abbrev pub Gives : {A Error : Type 0} → Option A → Result A Error → Type 0
+Gives said (Ok it) = said ≡ some it
+Gives said (Err _) = said ≡ none
+
+mod _ {A B : Type 0} where
+  abbrev pub and_then : Option A → (A → Option B) → Option B
+  and_then none _ = none
+  and_then (some it) next = next it
+
+mod _ {A : Type 0} where
+  -- The first of two that is there.
+  abbrev pub or_else : Option A → Option A → Option A
+  or_else none other = other
+  or_else (some it) _ = some it
+
+  -- The same where looking for the first may fail, and the second is only looked for if there is no first.
+  abbrev pub else_try : Option (Option A) → Option (Option A) → Option (Option A)
+  else_try none _ = none
+  else_try (some (some it)) _ = some (some it)
+  else_try (some none) other = other
+
+  -- What stands for `it`. If there is nothing to stand for, that is no failure.
+  abbrev pub some_known : Option A → Option (Option A)
+  some_known none = none
+  some_known (some it) = some (some it)
+
+abbrev pub above_0 : Option ℕ → Option ℕ
+above_0 none = none
+above_0 (some n) = cond (eqb n 0) none (some n)
+
+-- ---- Values
+
+abbrev pub float : (value : ℕ) → Float
+float = of_bits binary32
+
+abbrev pub whole : Option ℕ → Option (Option ℕ)
+whole none = some none
+whole (some value) = and_then (whole_number (float value)) (λ n. some (above_0 (some n)))
+
+abbrev pub stored : (attribute : ℕ) → List Attribute → Option (Option ℕ)
+stored attribute all = whole (bits attribute all)
+
+mod _ {A : Type 0} where
+  abbrev pub known : (by_number : ℕ → Option A) → Option ℕ → Option (Option A)
+  known _ none = some none
+  known by_number (some value) = some_known (and_then (whole_number (float value)) by_number)
+
+  abbrev pub variant : (by_number : ℕ → Option A) → (attribute : ℕ) → List Attribute → Option (Option A)
+  variant by_number attribute all = known by_number (bits attribute all)
+
+abbrev pub wear_in : Option ℕ → Option (Option Wear)
+wear_in none = some none
+wear_in (some value) = some_known (nearest_wear (float value))
+
+abbrev pub wear_of : List Attribute → Option (Option Wear)
+wear_of all = wear_in (bits 725 all)
+
+-- ---- Spells and strange parts
+
+mod _ {A : Type 0} (clash : A → A → Bool) where
+  -- Each is added, and none may clash with another or find no slot.
+  abbrev pub added : List (Option A) → (slots : List (Option A)) → Option (List (Option A))
+  added [] slots = some slots
+  added (none ∷ rest) slots = added rest slots
+  added (some it ∷ rest) slots = and_then (inserted clash slots it) (added rest)
+
+abbrev pub flag : (attribute : ℕ) → Spell → List Attribute → Option Spell
+flag attribute spell all = cond (has attribute all) (some spell) none
+
+mod _ {A B : Type 0} where
+  abbrev pub each_as : (A → B) → Option A → Option B
+  each_as _ none = none
+  each_as f (some it) = some (f it)
+
+abbrev pub four_flags : List Attribute → List (Option Spell)
+four_flags all = [
+    flag 1006 Spell.VoicesFromBelow all, flag 1007 Spell.PumpkinBombs all, flag 1008 Spell.HalloweenFire all,
+    flag 1009 Spell.Exorcism all
+  ]
+
+abbrev pub spells_of : List Attribute → Option (List (Option Spell))
+spells_of all =
+    and_then (variant (numbered paint_spell paint_spell_all) 1004 all) λ paint.
+    and_then (variant (numbered footprints_spell footprints_spell_all) 1005 all) λ footprints.
+    added same_type (each_as painted paint ∷ (each_as stepped footprints ∷ four_flags all)) [ none, none ]
+
+abbrev pub part_in : (attribute : ℕ) → List Attribute → Option (Option StrangePart)
+part_in = variant (numbered strange_part strange_part_all)
+
+abbrev pub parts_added : (attributes : List ℕ) → List Attribute → (slots : List (Option StrangePart)) → Option (List (Option StrangePart))
+parts_added [] _ slots = some slots
+parts_added (attribute ∷ rest) all slots =
+    and_then (part_in attribute all) λ part.
+    and_then (added same_part [ part ] slots) (parts_added rest all)
+
+abbrev pub strange_parts_of : List Attribute → Option (List (Option StrangePart))
+strange_parts_of all = parts_added [ 380, 382, 384 ] all [ none, none, none ]
+
+abbrev pub inner_spells : {Error : Type 0} → Result SpellSet Error → Result (List (Option Spell)) Error
+inner_spells (Ok it) = Ok it.inner
+inner_spells (Err error) = Err error
+
+abbrev pub inner_parts : {Error : Type 0} → Result StrangePartSet Error → Result (List (Option StrangePart)) Error
+inner_parts (Ok it) = Ok it.inner
+inner_parts (Err error) = Err error
+
+-- ---- What may stand in the schema
+
+abbrev pub tier_there : Option ℕ → Option (Option KillstreakTier)
+tier_there none = some none
+tier_there (some n) = some_known (numbered killstreak_tier killstreak_tier_all n)
+
+abbrev pub tier_of : Item → Tree → Option (Option KillstreakTier)
+tier_of it tree =
+    else_try (variant (numbered killstreak_tier killstreak_tier_all) 2025 it.attributes)
+      (tier_there (attribute_number (bytes "killstreak tier") tree))
+
+abbrev pub made_for : Option Component → Option (Option ℕ)
+made_for none = some none
+made_for (some made) = whole (bits_in 2012 made.attributes)
+
+abbrev pub target_of : Item → Tree → Option (Option ℕ)
+target_of it tree =
+    else_try (stored 2012 it.attributes)
+      (else_try (some (attribute_number (bytes "tool target item") tree)) (made_for (output it.attributes)))
+
+abbrev pub effect_of : Item → Option (Option ℕ)
+effect_of it = else_try (stored 134 it.attributes) (some (above_0 (bits 2041 it.attributes)))
+
+abbrev pub series_of : Item → Tree → Option (Option ℕ)
+series_of it tree =
+    else_try (stored 187 it.attributes) (some (above_0 (attribute_number (bytes "set supply crate series") tree)))
+
+abbrev pub output_quality_of : Option Component → Option (Option Quality)
+output_quality_of none = some none
+output_quality_of (some made) = some_known (numbered quality quality_all made.quality)
+
+abbrev pub output_defindex_of : Option Component → Option ℕ
+output_defindex_of none = none
+output_defindex_of (some made) = some made.defindex
+
+-- The game shows a craft number from 1 to 100.
+abbrev pub craft_number_of : Option ℕ → Option ℕ
+craft_number_of none = none
+craft_number_of (some n) = cond (leb 1 n && leb n 100) (some n) none
+
+abbrev pub is_strange : Quality → Bool
+is_strange its_quality = eqb (quality its_quality) 11
+
+-- ---- The code
+
+abbrev pub small_defindex : ℕ → Option ℕ
+small_defindex n = cond (leb n 2147483647) (some n) none
+
+abbrev pub code : Item → (kind : Tree) → Option SKU
+code it kind =
+    and_then (small_defindex it.defindex) λ defindex.
+    and_then (numbered quality quality_all it.quality) λ its_quality.
+    and_then (effect_of it) λ effect.
+    and_then (tier_of it kind) λ tier.
+    and_then (wear_of it.attributes) λ wear.
+    and_then (target_of it kind) λ target.
+    and_then (output_quality_of (output it.attributes)) λ output_quality.
+    and_then (series_of it kind) λ series.
+    and_then (variant (numbered paint paint_all) 142 it.attributes) λ its_paint.
+    and_then (variant (numbered sheen sheen_all) 2014 it.attributes) λ its_sheen.
+    and_then (variant (numbered killstreaker killstreaker_all) 2013 it.attributes) λ its_killstreaker.
+    and_then (spells_of it.attributes) λ spells.
+    and_then (strange_parts_of it.attributes) λ strange_parts.
+    some (record {
+      defindex = pos defindex;
+      quality = its_quality;
+      craftable = not it.cannot_craft;
+      tradable = not it.cannot_trade || has 211 it.attributes;
+      australium = has 2027 it.attributes;
+      strange = has 214 it.attributes && not (is_strange its_quality);
+      festivized = has 2053 it.attributes;
+      particle = effect;
+      skin = or_else (bits 834 it.attributes) (attribute_number (bytes "paintkit_proto_def_index") kind);
+      killstreak_tier = tier;
+      wear = wear;
+      target_defindex = target;
+      output_defindex = output_defindex_of (output it.attributes);
+      output_quality = output_quality;
+      craft_number = craft_number_of (bits 229 it.attributes);
+      crate_number = series;
+      paint = its_paint;
+      sheen = its_sheen;
+      killstreaker = its_killstreaker;
+      spells = record { inner = spells };
+      strange_parts = record { inner = strange_parts };
+    })

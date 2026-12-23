@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Naming
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.tf2_item.crate.proofs.Naming use
+    after_circle, after_effect, after_missing, after_one, item_circles, item_missing, item_there, names_after, next_effect,
+    no_effects, rows_append, the_name
+from Rattle.tf2_item.specs use effect_names, full_name, item_names
+from Rattle.tf2_schema.specs use effect_name, item, rows, shown, text_behind
+from RattleIntegers.Proofs.Integer use integers
+from package.text.TextBytes use bytes
+from std.List use append-nil, append_assoc, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+use Rattle.tf2_item.crate.needs as needs
+
+pub ruleset default_tactic = (auto, integers, append-nil, append_assoc)
+
+-- ---- Names
+
+pub look-item_names-loop-number-preserved {𝓁} : needs.look-item_names-loop-number-preserved-goal {𝓁}
+look-item_names-loop-number-preserved known root tokens schema_is texts_are =
+    let so_far = known.loop-number.invariant root tokens schema_is texts_are in
+    let n = known.in-Some.field-0 in
+    let rest = known.borrow-next.new in
+    let step : known.loop-number.number-iterator ≡ n ∷ rest = grind (auto) in
+    let before = rows known.loop-number.names in
+    let kept = ap (λ left. names_after before (item_names root tokens left)) (sym step) ∙ so_far in
+    let is_item = known.item.ensures.value root schema_is in
+    elim known.after-try-item.branch [
+      | inl way ↦
+        let (tree, found, shows) = item_there (item root n) is_item known.in_ok-item.is way.in-Some-item.is in
+        let its_name = way.text.ensures.value tree shows in
+        elim way.after-match-text.branch [
+          | inl named ↦
+            let name = named.in-Some-text.field-0 in
+            let is_named : text_behind (bytes "item_name") tree ≡ some name.now = sym its_name ∙ ap shown named.in-Some-text.is in
+            let chosen = the_name tokens name.now named.get.result name named.unwrap_or.result
+              (named.get.ensures.value tokens texts_are) refl named.unwrap_or.ensures.chooses in
+            let all : rows known.after-try-item.names ≡ before ++ [ (n, full_name tokens name.now) ] =
+              ap rows (way.names-is ∙ named.names-is ∙ named.push.ensures.value)
+                ∙ rows_append known.loop-number.names _ ∙ ap (λ text. before ++ [ (n, text) ]) chosen in
+            ap (λ all. names_after all (item_names root tokens rest)) all
+              ∙ after_one root tokens n rest before tree (some name.now) found is_named ∙ kept
+          | inr nameless ↦
+            let is_nameless : text_behind (bytes "item_name") tree ≡ none = sym its_name ∙ ap shown nameless.in-None-text.is in
+            ap (λ all. names_after (rows all) (item_names root tokens rest)) (way.names-is ∙ nameless.names-is)
+              ∙ ap (λ all. names_after all (item_names root tokens rest)) (sym (append-nil before))
+              ∙ after_one root tokens n rest before tree none found is_nameless ∙ kept
+        ]
+      | inr way ↦
+        ap (λ all. names_after (rows all) (item_names root tokens rest)) way.names-is
+          ∙ after_missing root tokens n rest before (item_missing (item root n) is_item known.in_ok-item.is way.in-None.is) ∙ kept
+    ]
+
+pub look-effect_names-loop-effect-preserved {𝓁} : needs.look-effect_names-loop-effect-preserved-goal {𝓁}
+look-effect_names-loop-effect-preserved known root tokens schema_is texts_are =
+    let (left, are, so_far) = known.loop-effect.invariant root tokens schema_is texts_are in
+    let it = known.in-Some.field-0 in
+    let step : known.loop-effect.effect-iterator ≡ it ∷ known.borrow-next.new = grind (auto) in
+    let (one, more, split, same, later) = next_effect left are step in
+    let before = rows known.loop-effect.names in
+    let kept = ap (λ all. before ++ effect_names tokens all) (sym split) ∙ so_far in
+    let its_name = ap (λ id. effect_name id tokens) same ∙ sym (known.effect.ensures.value tokens texts_are) in
+    elim known.after-match-effect.branch [
+      | inl way ↦
+        let name = way.in-Some-effect.field-0 in
+        let all : rows known.after-match-effect.names ≡ before ++ [ (one.id, name.now) ] =
+          ap rows (way.names-is ∙ way.push.ensures.value) ∙ rows_append known.loop-effect.names _
+            ∙ ap (λ id. before ++ [ (id, name.now) ]) (sym same) in
+        (more, later, ap (λ all. all ++ effect_names tokens more) all
+          ∙ after_effect tokens one more before (some name.now) (its_name ∙ ap shown way.in-Some-effect.is) ∙ kept)
+      | inr way ↦
+        (more, later, ap (λ all. rows all ++ effect_names tokens more) way.names-is
+          ∙ ap (λ all. all ++ effect_names tokens more) (sym (append-nil before))
+          ∙ after_effect tokens one more before none (its_name ∙ ap shown way.in-None.is) ∙ kept)
+    ]
+
+pub look-effect_names-returns {𝓁} : needs.look-effect_names-returns-goal {𝓁}
+look-effect_names-returns known root tokens schema_is texts_are =
+    let (left, are, so_far) = known.loop-effect.invariant root tokens schema_is texts_are in
+    let end : known.loop-effect.effect-iterator ≡ [] = grind (auto) in
+    sym (append-nil (rows known.loop-effect.names))
+      ∙ ap (λ all. rows known.loop-effect.names ++ effect_names tokens all) (sym (no_effects left are end)) ∙ so_far

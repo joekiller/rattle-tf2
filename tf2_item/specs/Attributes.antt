@@ -1,0 +1,41 @@
+-- What the attributes of an item say.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_item.types use item-Attribute as Attribute
+from Rattle.tf2_item.types use item-Component as Component
+from Rattle.tf2_item.types.item-Value use Bits, Component as Part, Text
+from RattleOwnership.References use RefValue
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+-- The bits of the first attribute with this number that has any.
+abbrev pub bits : (attribute : ℕ) → List Attribute → Option ℕ
+bits _ [] = none
+bits attribute (one ∷ rest) = elim one.value [
+    Bits value ↦ cond (eqb one.defindex attribute) (some value) (bits attribute rest)
+  | Text _ ↦ bits attribute rest
+  | Part _ ↦ bits attribute rest
+]
+
+abbrev pub has : (attribute : ℕ) → List Attribute → Bool
+has _ [] = false
+has attribute (one ∷ rest) = eqb one.defindex attribute || has attribute rest
+
+-- The first part of a recipe that comes out of it.
+abbrev pub output : List Attribute → Option Component
+output [] = none
+output (one ∷ rest) = elim one.value [
+    Part component ↦ cond component.is_output (some component) (output rest)
+  | Bits _ ↦ output rest
+  | Text _ ↦ output rest
+]
+
+abbrev pub bits_in : (attribute : ℕ) → List (ℕ × ℕ) → Option ℕ
+bits_in _ [] = none
+bits_in attribute ((defindex, value) ∷ rest) = cond (eqb defindex attribute) (some value) (bits_in attribute rest)
+
+abbrev pub seen : {A : Type 0} → Option (RefValue A) → Option A
+seen none = none
+seen (some it) = some it.now
