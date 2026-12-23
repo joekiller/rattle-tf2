@@ -1,0 +1,96 @@
+-- What the contracts of this crate mean: the three hashes of a machine ID, and the message and the text that hold them.
+-- A byte is a number below 2^8, and text is its bytes.
+
+pub mod Lemmas
+
+from Prim.Native.Nat use ℕ
+from Rattle.digest.specs use hex, uppercase
+pub from Rattle.digest.specs use sha1
+pub from Rattle.steam_machine_id.types use machine_id-MachineID as MachineID
+pub from Rattle.std.specs.Fmt use exactly
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌≢◌
+from std.Path use ◌≡◌
+
+-- ---- Names and texts
+
+-- "BB3", "FF2" and "3B3"
+abbrev pub bb3 : List ℕ
+bb3 = [ 66, 66, 51 ]
+
+abbrev pub ff2 : List ℕ
+ff2 = [ 70, 70, 50 ]
+
+abbrev pub b3 : List ℕ
+b3 = [ 51, 66, 51 ]
+
+-- "SteamUser Hash "
+abbrev pub steam_user_hash : List ℕ
+steam_user_hash = [ 83, 116, 101, 97, 109, 85, 115, 101, 114, 32, 72, 97, 115, 104, 32 ]
+
+-- "MessageObject"
+abbrev pub message_object : List ℕ
+message_object = [ 77, 101, 115, 115, 97, 103, 101, 79, 98, 106, 101, 99, 116 ]
+
+abbrev pub digits : List ℕ → List ℕ
+digits = hex uppercase
+
+-- ---- The hashes
+
+-- The hash of "SteamUser Hash KEY NAME".
+abbrev pub account_hash : (key name : List ℕ) → List ℕ
+account_hash key name = sha1 (steam_user_hash ++ key ++ [ 32 ] ++ name)
+
+abbrev pub of_account : (name : List ℕ) → MachineID
+of_account name = record {
+  value_bb3 = account_hash bb3 name;
+  value_ff2 = account_hash ff2 name;
+  value_3b3 = account_hash b3 name;
+}
+
+abbrev pub of_texts : (first second third : List ℕ) → MachineID
+of_texts first second third = record { value_bb3 = sha1 first; value_ff2 = sha1 second; value_3b3 = sha1 third; }
+
+-- ---- The message, which is in Valve's binary form of KeyValues
+
+abbrev pub HasNoNull : List ℕ → Type 0
+HasNoNull [] = Unit {0}
+HasNoNull (c ∷ rest) = (c ≢ 0) × HasNoNull rest
+
+-- What it means to find a null byte, or not.
+abbrev pub NullFound : List ℕ → (has_null : Bool) → Type 0
+NullFound text true = ¬ HasNoNull text
+NullFound text false = HasNoNull text
+
+-- Text ends at its first null byte.
+abbrev pub c_string : List ℕ → List ℕ
+c_string text = text ++ [ 0 ]
+
+-- 1 says that a string follows: its name, and what it is.
+abbrev pub string_field : (name value : List ℕ) → List ℕ
+string_field name value = 1 ∷ c_string name ++ c_string value
+
+-- 0 says that an object follows: its name, its fields, and 8 where they end.
+abbrev pub object : (name fields : List ℕ) → List ℕ
+object name fields = 0 ∷ c_string name ++ fields ++ [ 8 ]
+
+-- The last 8 ends the message itself.
+abbrev pub message_of : (first second third : List ℕ) → List ℕ
+message_of first second third =
+    object message_object
+      (string_field bb3 (digits first) ++ string_field ff2 (digits second) ++ string_field b3 (digits third))
+      ++ [ 8 ]
+
+abbrev pub message : MachineID → List ℕ
+message it = message_of it.value_bb3 it.value_ff2 it.value_3b3
+
+-- ---- The text
+
+-- A name, a dot, and the hash's digits.
+abbrev pub shown : (name hash : List ℕ) → List ℕ
+shown name hash = name ++ [ 46 ] ++ digits hash
+
+-- "BB3.": then its hash, and the others after a colon each.
+abbrev pub text : MachineID → List ℕ
+text it = shown bb3 it.value_bb3 ++ [ 58 ] ++ shown ff2 it.value_ff2 ++ [ 58 ] ++ shown b3 it.value_3b3

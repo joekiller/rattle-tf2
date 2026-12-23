@@ -15,7 +15,7 @@ rust() {
   cp -r "$1/$2/src" "without_contracts/$2/"
   local file
   for file in "without_contracts/$2"/src/*.rt; do
-    sed -E -e 's/^ *(requires|ensures|panics_only_if)( [a-z_]+)? \{.*\};$/;/' -e '/^ *((requires|ensures|panics_only_if|ghost)( [a-z_]+)?( =|:)? \{.*\}[;,]?|#!?\[(total|dialect\(Rust\))\]|use std::lang::rust::native::.*;)$/d' \
+    sed -E -e 's/^ *(requires|ensures|panics_only_if|total_if)( [a-z_]+)? \{.*\};$/;/' -e '/^ *((requires|ensures|panics_only_if|total_if|ghost)( [a-z_]+)?( =|:)? \{.*\}[;,]?|#!?\[(total|never_panics|dialect\(Rust\))\]|use std::lang::rust::native::.*;)$/d' \
       "$file" > "${file%.rt}.rs"
     rm "$file"
   done

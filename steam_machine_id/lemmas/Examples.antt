@@ -1,0 +1,37 @@
+-- What the original's own test expects, computed from `specs/`, and the length of every message.
+
+from Prim.Native.Nat use ℕ, ◌*◌
+from Rattle.digest.specs use hex, uppercase
+from Rattle.steam_machine_id.specs use digits, message_of, of_account
+from native.List use length, length-append
+from std.List use List, [], ◌∷◌
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+-- "accountname"
+abbrev account : List ℕ
+account = [ 97, 99, 99, 111, 117, 110, 116, 110, 97, 109, 101 ]
+
+-- "6BB2445F8825BFED65E64392F0A4D549FFF7D3E1"
+pub bb3_of_account : digits (of_account account).value_bb3 ≡ [ 54, 66, 66, 50, 52, 52, 53, 70, 56, 56, 50, 53, 66, 70, 69, 68, 54, 53, 69, 54, 52, 51, 57, 50, 70, 48, 65, 52, 68, 53, 52, 57, 70, 70, 70, 55, 68, 51, 69, 49 ]
+unfolding native.List.replicate
+bb3_of_account = refl
+
+-- "57AD645E54976AFF3B3662E9CB335D0A24AC7D08"
+pub ff2_of_account : digits (of_account account).value_ff2 ≡ [ 53, 55, 65, 68, 54, 52, 53, 69, 53, 52, 57, 55, 54, 65, 70, 70, 51, 66, 51, 54, 54, 50, 69, 57, 67, 66, 51, 51, 53, 68, 48, 65, 50, 52, 65, 67, 55, 68, 48, 56 ]
+unfolding native.List.replicate
+ff2_of_account = refl
+
+-- "C1884025D23FB1A0DDBF125B5D9B8C0812F83390"
+pub b3_of_account : digits (of_account account).value_3b3 ≡ [ 67, 49, 56, 56, 52, 48, 50, 53, 68, 50, 51, 70, 66, 49, 65, 48, 68, 68, 66, 70, 49, 50, 53, 66, 53, 68, 57, 66, 56, 67, 48, 56, 49, 50, 70, 56, 51, 51, 57, 48 ]
+unfolding native.List.replicate
+b3_of_account = refl
+
+digits_are_long : (bytes : List ℕ) → length (digits bytes) ≡ 2 * length bytes
+digits_are_long [] = refl
+digits_are_long (_ ∷ rest) = omega (digits_are_long rest)
+
+-- A hash has 20 bytes, so a message has 155.
+pub message_is_long : (first second third : List ℕ) → length first ≡ 20 → length second ≡ 20 → length third ≡ 20
+    → length (message_of first second third) ≡ 155
+message_is_long first second third at_first at_second at_third =
+    grind (length-append, digits_are_long first, digits_are_long second, digits_are_long third, at_first, at_second, at_third)

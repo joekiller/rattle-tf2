@@ -1,0 +1,2 @@
+-- What the original's own tests expect, computed from `specs/`, and what holds of every message.
+pub mod Examples

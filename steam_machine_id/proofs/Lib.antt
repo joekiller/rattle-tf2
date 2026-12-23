@@ -1,0 +1,79 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌<◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
+from Rattle.core.specs.Traits.Clone use Appends, Equal
+from Rattle.steam_machine_id.specs use HasNoNull, b3, bb3, c_string, digits, ff2, message_object
+from RattleIntegers.Proofs.Integer use integers
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+use Rattle.steam_machine_id.crate.needs as needs
+
+pub ruleset default_tactic = (auto, integers, append-nil, append_assoc)
+
+-- ---- A digit is never a null byte, so making the message never panics.
+
+digits_have_no_null : (bytes : List ℕ) → HasNoNull (digits bytes)
+digits_have_no_null [] = tt
+digits_have_no_null (byte ∷ rest) = (grind, (grind, digits_have_no_null rest))
+
+no_null : (bytes : List ℕ) {text shown : List ℕ} → text ≡ digits bytes → shown ≡ text → HasNoNull shown
+no_null bytes is_text is_shown = subst HasNoNull (sym (is_shown ∙ is_text)) (digits_have_no_null bytes)
+
+pub helpers-create_machine_id_from_values-get_c_string-value_bb3-ends {𝓁} : needs.helpers-create_machine_id_from_values-get_c_string-value_bb3-ends-goal {𝓁}
+helpers-create_machine_id_from_values-get_c_string-value_bb3-ends known _ =
+    no_null known.args.value_bb3.now known.bytes_to_hex_string.ensures.value known.deref.ensures.value
+
+pub helpers-create_machine_id_from_values-get_c_string-value_bb3-allowed {𝓁} : needs.helpers-create_machine_id_from_values-get_c_string-value_bb3-allowed-goal {𝓁}
+helpers-create_machine_id_from_values-get_c_string-value_bb3-allowed known has_null =
+    absurd (has_null (no_null known.args.value_bb3.now known.bytes_to_hex_string.ensures.value known.deref.ensures.value))
+
+pub helpers-create_machine_id_from_values-get_c_string-value_ff2-ends {𝓁} : needs.helpers-create_machine_id_from_values-get_c_string-value_ff2-ends-goal {𝓁}
+helpers-create_machine_id_from_values-get_c_string-value_ff2-ends known _ =
+    no_null known.args.value_ff2.now known.bytes_to_hex_string-2.ensures.value known.deref-2.ensures.value
+
+pub helpers-create_machine_id_from_values-get_c_string-value_ff2-allowed {𝓁} : needs.helpers-create_machine_id_from_values-get_c_string-value_ff2-allowed-goal {𝓁}
+helpers-create_machine_id_from_values-get_c_string-value_ff2-allowed known has_null =
+    absurd (has_null (no_null known.args.value_ff2.now known.bytes_to_hex_string-2.ensures.value known.deref-2.ensures.value))
+
+pub helpers-create_machine_id_from_values-get_c_string-value_3b3-ends {𝓁} : needs.helpers-create_machine_id_from_values-get_c_string-value_3b3-ends-goal {𝓁}
+helpers-create_machine_id_from_values-get_c_string-value_3b3-ends known _ =
+    no_null known.args.value_3b3.now known.bytes_to_hex_string-3.ensures.value known.deref-3.ensures.value
+
+pub helpers-create_machine_id_from_values-get_c_string-value_3b3-allowed {𝓁} : needs.helpers-create_machine_id_from_values-get_c_string-value_3b3-allowed-goal {𝓁}
+helpers-create_machine_id_from_values-get_c_string-value_3b3-allowed known has_null =
+    absurd (has_null (no_null known.args.value_3b3.now known.bytes_to_hex_string-3.ensures.value known.deref-3.ensures.value))
+
+-- ---- The message
+
+appended : {old copied new added : List ℕ} → Appends Equal old copied new → copied ≡ added → new ≡ old ++ added
+appended {old = old} grown same = equal_appends grown ∙ ap (λ more. old ++ more) same
+
+pub helpers-create_machine_id_from_values-returns {𝓁} : needs.helpers-create_machine_id_from_values-returns-goal {𝓁}
+helpers-create_machine_id_from_values-returns known =
+    let bb3_ends : known.get_c_string-value_bb3.result ≡ c_string (digits known.args.value_bb3.now) =
+      known.get_c_string-value_bb3.ensures.value ∙ ap c_string (known.deref.ensures.value ∙ known.bytes_to_hex_string.ensures.value) in
+    let ff2_ends : known.get_c_string-value_ff2.result ≡ c_string (digits known.args.value_ff2.now) =
+      known.get_c_string-value_ff2.ensures.value ∙ ap c_string (known.deref-2.ensures.value ∙ known.bytes_to_hex_string-2.ensures.value) in
+    let b3_ends : known.get_c_string-value_3b3.result ≡ c_string (digits known.args.value_3b3.now) =
+      known.get_c_string-value_3b3.ensures.value ∙ ap c_string (known.deref-3.ensures.value ∙ known.bytes_to_hex_string-3.ensures.value) in
+    let text_1 : known.borrow-extend_from_slice.new ≡ known.borrow-push.new ++ c_string message_object =
+      appended known.extend_from_slice.ensures.value (known.deref-4.ensures.value ∙ known.get_c_string.ensures.value) in
+    let text_2 : known.borrow-extend_from_slice-2.new ≡ known.borrow-push-2.new ++ c_string bb3 =
+      appended known.extend_from_slice-2.ensures.value (known.deref-5.ensures.value ∙ known.get_c_string-2.ensures.value) in
+    let text_3 : known.borrow-extend_from_slice-3.new ≡ known.borrow-extend_from_slice-2.new ++ c_string (digits known.args.value_bb3.now) =
+      appended known.extend_from_slice-3.ensures.value (known.deref-6.ensures.value ∙ bb3_ends) in
+    let text_4 : known.borrow-extend_from_slice-4.new ≡ known.borrow-push-3.new ++ c_string ff2 =
+      appended known.extend_from_slice-4.ensures.value (known.deref-7.ensures.value ∙ known.get_c_string-3.ensures.value) in
+    let text_5 : known.borrow-extend_from_slice-5.new ≡ known.borrow-extend_from_slice-4.new ++ c_string (digits known.args.value_ff2.now) =
+      appended known.extend_from_slice-5.ensures.value (known.deref-8.ensures.value ∙ ff2_ends) in
+    let text_6 : known.borrow-extend_from_slice-6.new ≡ known.borrow-push-4.new ++ c_string b3 =
+      appended known.extend_from_slice-6.ensures.value (known.deref-9.ensures.value ∙ known.get_c_string-4.ensures.value) in
+    let text_7 : known.borrow-extend_from_slice-7.new ≡ known.borrow-extend_from_slice-6.new ++ c_string (digits known.args.value_3b3.now) =
+      appended known.extend_from_slice-7.ensures.value (known.deref-10.ensures.value ∙ b3_ends) in
+    let start : known.borrow-push.new ≡ [ 0 ] = grind only (known.push.ensures.value, known.with_capacity-buffer.ensures.value) in
+    grind only (append_assoc, append-nil, start, text_1, text_2, text_3, text_4, text_5, text_6, text_7,
+      known.push-2.ensures.value, known.push-3.ensures.value, known.push-4.ensures.value, known.push-5.ensures.value,
+      known.push-6.ensures.value)

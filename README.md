@@ -27,7 +27,8 @@ code of its own.
 | `tf2_sku` | Proved | Proved for reading and writing item codes, as listed below. The rest is tested. |
 | `tf2_enum` | Proved | Proved for what `tf2_sku` needs of it, as listed below. The rest is tested. |
 | `steam_totp` | Proved | Proved, apart from the call that asks the system for the time, as listed below |
-| `nice_colors`, `steam_machine_id` | Proved | Tested |
+| `steam_machine_id` | Proved | Proved, apart from `random`, as listed below |
+| `nice_colors` | Proved | Tested |
 
 "Tested" means the tests above. The ports also gave the same results as the originals on random input, apart from the bugs fixed.
 `bazel test //...` checks everything else here, with Rattle's compiler at commit 3237c14.
@@ -113,6 +114,26 @@ What no contract covers:
 - What the errors say.
 - That Steam accepts the codes. The alphabet and the formats are the original's.
 
+### What is proved of `steam_machine_id`
+
+`specs/Lib.antt` says what a machine ID, its message and its text are, on top of `digest`'s contracts for SHA-1 and hexadecimal.
+
+- **Hashes:** `from_account_name` gives the SHA-1 of `SteamUser Hash BB3 NAME`, and the same for `FF2` and `3B3`, for every name.
+  `custom_format` gives the SHA-1 of each of the three texts.
+- **The message:** for any three hashes, `to_message` and both conversions to `Vec<u8>` give one `MessageObject` in Valve's binary
+  form of KeyValues, with the hashes in uppercase hexadecimal under their names.
+- **The text:** `Display` writes `BB3.`, `FF2.` and `3B3.`, each before its hash, with a colon between them.
+- **No panics:** no public function panics, and all but `random` are proved to end. The check for a null byte inside a text stays, but
+  it never fails here, since neither the digits nor the fixed names have one.
+
+`lemmas/Examples.antt` computes the three hashes that the original's own test expects from `specs/`, and proves that every message has
+155 bytes.
+
+What no contract covers:
+
+- What `random` gives. It hashes 20 bytes of `/dev/urandom` for each value, and a test checks that two of them differ.
+- That Steam accepts the message. Its layout is the original's.
+
 ## What was changed
 
 - **Bugs:** [BUGS.md](BUGS.md) lists the ones fixed. Some of the fixes change results.
@@ -123,7 +144,8 @@ What no contract covers:
   `src/numbers.rt`, since `try_from` has no contract.
 - **`steam_totp`:** The code is in `src/generate.rt`, and what depends on the clock is split from what asks for the time, so that it has
   a contract.
-- **`steam_machine_id`:** `random` returns a `Result`, since the system can fail to give random bytes.
+- **`steam_machine_id`:** `random` returns a `Result`, since the system can fail to give random bytes. The type is in
+  `src/machine_id.rt`, so that it has contracts, and `from_account_name` asks for the name's text once, not three times.
 - **Dependencies:** `op_ex`, `repr_enum` and `digest` from [rattle-extras](https://github.com/joekiller/rattle-extras) stand in
   for `auto_ops`, `strum`, `num_enum`, `sha-1`, `sha1_smol`, `hmac` and `base64`.
 

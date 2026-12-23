@@ -1,0 +1,13 @@
+-- What the loop keeps true.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.steam_machine_id.crate.given use helpers-has_null-given
+from Rattle.steam_machine_id.specs use HasNoNull
+
+-- No null byte so far: if any is there, it is in the rest.
+abbrev pub helpers-has_null {𝓁} : helpers-has_null-given {𝓁, _}
+helpers-has_null = record {
+  loop-byte = λ now.
+      (HasNoNull now.byte-iterator → HasNoNull now.bytes.now) × (HasNoNull now.bytes.now → HasNoNull now.byte-iterator);
+}
