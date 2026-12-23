@@ -35,6 +35,26 @@ impl fmt::Display for TryFromFloatCurrenciesError {
     }
 }
 
+/// Two prices can't be put together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PriceError {
+    /// A key costs a different amount in each, so their sum would have no single worth.
+    DifferentKeyPrices,
+    /// The keys or the weapons overflowed the integer bounds.
+    OutOfBounds,
+}
+
+impl std::error::Error for PriceError {}
+
+impl fmt::Display for PriceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PriceError::DifferentKeyPrices => write!(f, "Prices have different key prices"),
+            PriceError::OutOfBounds => write!(f, "Price is out of integer bounds"),
+        }
+    }
+}
+
 /// An error occurred parsing a currency from a string.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParseError {

@@ -1,0 +1,78 @@
+-- What the contracts of `Price` come to.
+
+use Rattle.core.specs.Traits.Cmp as cmp
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.tf2_price.types use currencies-Currencies as Currencies
+from Rattle.tf2_price.specs use minus, plus, worth
+from Rattle.tf2_price.specs.Prices use compared
+from RattleIntegers.Integer use negative_part, pos, positive_part, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌≤ℤ◌
+from RattleIntegers.Proofs.Integer use
+    eq_of_parts, integers, negative_part-add, negative_part-mul, negative_part-neg, positive_part-add, positive_part-mul, positive_part-neg
+from native.Nat use mul-le-mul_left
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+-- ---- Sums. At one key price, a sum is worth what its two parts are together. That is why only prices with one key price are added.
+
+ruleset parts = (positive_part-add, negative_part-add, positive_part-mul, negative_part-mul, positive_part-neg, negative_part-neg)
+
+minus_times : (m n p : ℕ) → (m - n) * p ≡ m * p - n * p
+minus_times m n p = over (m - n) refl
+  where
+    over : (more : ℕ) → m - n ≡ more → (m - n) * p ≡ m * p - n * p
+    over zero is =
+        let less = mul-le-mul_left {m = m} {n = n} p omega in
+        ap (λ d. d * p) is ∙ omega only (less)
+    over (suc more) is =
+        let all : m ≡ n + suc more = omega in
+        ap (λ d. d * p) is ∙ omega only (ap (λ d. d * p) all)
+
+sum_times : (k l : ℤ) (p : ℕ) → (k +ℤ l) *ℤ pos p ≡ k *ℤ pos p +ℤ l *ℤ pos p
+sum_times k l p =
+    let up = positive_part k + positive_part l in
+    let down = negative_part k + negative_part l in
+    eq_of_parts _ _ (simp (parts) (omega (minus_times up down p, minus_times down up p)))
+
+pub sum_worth : (a b : Currencies) (p : ℕ) → worth (plus a b) (pos p) ≡ worth a (pos p) +ℤ worth b (pos p)
+sum_worth a b p = grind (integers, sum_times a.keys b.keys p)
+
+pub sum_turned : (a b : Currencies) → plus a b ≡ plus b a
+sum_turned a b = grind (integers)
+
+-- ---- Comparing. The prices of any three days are in order, since no key price is 0.
+
+abbrev pub IsAtMost : Currencies → ℕ → Currencies → ℕ → Type 0
+IsAtMost a p b q = ¬ (compared a p b q ≡ cmp.Greater)
+
+-- If a / p is at most b / q, and b / q is at most c / r, then a / p is at most c / r. Each whole number is a difference of two here, so that
+-- all of it is about sums of products.
+steps : (a a' b b' c c' p q r : ℕ) → 0 < q
+    → a * q + b' * p ≤ b * p + a' * q
+    → b * r + c' * q ≤ c * q + b' * r
+    → a * r + c' * p ≤ c * p + a' * r
+steps a a' b b' c c' p q r positive one two = over ((a * r + c' * p) - (c * p + a' * r)) refl
+  where
+    over : (more : ℕ) → (a * r + c' * p) - (c * p + a' * r) ≡ more → a * r + c' * p ≤ c * p + a' * r
+    over zero is = omega
+    over (suc more) is =
+        let one' = mul-le-mul_left {m = a * q + b' * p} {n = b * p + a' * q} r one in
+        let two' = mul-le-mul_left {m = b * r + c' * q} {n = c * q + b' * r} p two in
+        let above = mul-le-mul_left {m = suc (c * p + a' * r)} {n = a * r + c' * p} q omega in
+        absurd (omega only (one', two', above, positive))
+
+at_most_so : (x y : ℤ) → ¬ (cmp.int_cmp x y ≡ cmp.Greater) → positive_part x + negative_part y ≤ positive_part y + negative_part x
+at_most_so x y is = grind (integers, is)
+
+so_at_most : (x y : ℤ) → positive_part x + negative_part y ≤ positive_part y + negative_part x → ¬ (cmp.int_cmp x y ≡ cmp.Greater)
+so_at_most x y is = grind (integers, is)
+
+pub at_most_trans : (a b c : Currencies) (p q r : ℕ) → 0 < q → IsAtMost a p b q → IsAtMost b q c r → IsAtMost a p c r
+at_most_trans a b c p q r positive one two =
+    let x = worth a (pos p) in
+    let y = worth b (pos q) in
+    let z = worth c (pos r) in
+    let one' : positive_part x * q + negative_part y * p ≤ positive_part y * p + negative_part x * q =
+      let is = simp (positive_part-mul, negative_part-mul) at (at_most_so (x *ℤ pos q) (y *ℤ pos p) one) in omega only (is) in
+    let two' : positive_part y * r + negative_part z * q ≤ positive_part z * q + negative_part y * r =
+      let is = simp (positive_part-mul, negative_part-mul) at (at_most_so (y *ℤ pos r) (z *ℤ pos q) two) in omega only (is) in
+    so_at_most (x *ℤ pos r) (z *ℤ pos p)
+      (let is = steps _ _ (positive_part y) (negative_part y) _ _ p q r positive one' two' in simp (positive_part-mul, negative_part-mul) omega)

@@ -1,0 +1,248 @@
+//! Currencies together with the key price that they were given at.
+#![dialect(Rust)]
+
+ghost { from RattleIntegers.Integer use magnitude, pos, ◌*ℤ◌, ◌-ℤ◌ };
+
+use crate::Currencies;
+use crate::error::PriceError;
+use crate::types::Currency;
+use std::cmp::Ordering;
+use std::lang::rust::native::{Eq, PartialEq};
+use std::num::NonZeroU32;
+
+/// Some keys and metal, and what a key cost in metal at that time.
+///
+/// [`Currencies`] alone don't say what they are worth: 1 key and 20 refined are 1.33 keys on a day when a key costs 60 refined, and 1.4
+/// keys when it costs 50. A `Price` keeps the key price it was seen at, so an old one stays what it was.
+///
+/// - The key price is never 0, or nothing could be worth any number of keys.
+/// - Prices with different key prices aren't added. The sum would be worth something else at each of the two. First bring one
+///   of them to the key price of the other with [`converted`](Self::converted), or give its currencies the other key price with
+///   [`new`](Self::new).
+/// - `==` asks whether both parts are the same. [`compare`](Self::compare) asks which one is worth more keys. So `Price` has no `<`,
+///   which would have to agree with `==`.
+///
+/// # Examples
+/// ```
+/// use tf2_price::{Currencies, Price, ref_to_weps};
+/// use std::cmp::Ordering;
+///
+/// let in_may = Price::new(Currencies { keys: 1, weapons: ref_to_weps!(20) }, ref_to_weps!(60)).unwrap();
+/// let in_june = Price::new(Currencies { keys: 1, weapons: ref_to_weps!(20) }, ref_to_weps!(50)).unwrap();
+///
+/// assert_eq!(in_june.to_keys(), 1.4);
+/// // The same metal bought more of a key in June.
+/// assert_eq!(in_may.compare(&in_june), Ordering::Less);
+/// // These don't add up to anything.
+/// assert!(in_may.checked_add(&in_june).is_err());
+/// // As much of a key as in May, at June's key price
+/// let as_in_june = in_may.converted(ref_to_weps!(50)).unwrap();
+/// assert_eq!(as_in_june.currencies(), Currencies { keys: 1, weapons: ref_to_weps!(16.66) });
+/// assert!(as_in_june.checked_add(&in_june).is_ok());
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Price {
+    currencies: Currencies,
+    /// In weapons. With 32 bits there is room to compare any two prices exactly, and for a key that costs 238 million refined.
+    key_price: NonZeroU32,
+}
+
+impl Price {
+    /// Puts currencies and a key price together. `None` if the key price is 0, below 0, or 2^32 weapons or more.
+    #[inline]
+    #[total]
+    pub fn new(currencies: Currencies, key_price_weapons: Currency) -> Option<Self>
+        ensures { elim result [ Some it ↦ specs.IsKeyPrice key_price_weapons × (it.currencies ≡ currencies) × (pos it.key_price ≡ key_price_weapons) | None ↦ ¬ specs.IsKeyPrice key_price_weapons ] }
+    {
+        // `NonZeroU32` refuses the 0.
+        if key_price_weapons < 0 || key_price_weapons as i128 > u32::MAX as i128 {
+            return None;
+        }
+        Some(Self {
+            currencies,
+            key_price: NonZeroU32::new(key_price_weapons as u32)?,
+        })
+    }
+    
+    /// The keys and the metal.
+    #[inline]
+    #[total]
+    pub fn currencies(&self) -> Currencies
+        ensures { result ≡ self.now.currencies }
+    {
+        self.currencies
+    }
+    
+    /// What a key costs, in weapons.
+    #[inline]
+    #[total]
+    pub fn key_price(&self) -> Currency
+        ensures { result ≡ pos self.now.key_price }
+    {
+        self.key_price.get() as Currency
+    }
+    
+    /// What it is worth in weapons, at its own key price. This is exact, and has room for any price.
+    #[inline]
+    #[total]
+    pub fn to_weapons(&self) -> i128
+        ensures { result ≡ specs.worth self.now.currencies (pos self.now.key_price) }
+    {
+        self.currencies.keys as i128 * self.key_price.get() as i128 + self.currencies.weapons as i128
+    }
+    
+    /// What it is worth in keys, at its own key price.
+    #[inline]
+    #[total]
+    pub fn to_keys(&self) -> f64
+        // Up to 2^53 weapons, that is the `f64` nearest to the exact fraction, since then turning the numbers into floats rounds nothing.
+        ensures { specs.IsRatio (specs.worth self.now.currencies (pos self.now.key_price)) (pos self.now.key_price) result }
+    {
+        self.to_weapons() as f64 / self.key_price.get() as f64
+    }
+    
+    /// Which one is worth more keys, each at its own key price. This is exact.
+    #[total]
+    pub fn compare(&self, other: &Self) -> Ordering
+        ensures { result ≡ specs.compared self.now.currencies self.now.key_price other.now.currencies other.now.key_price }
+    {
+        let own = self.key_price.get() as i128;
+        let others = other.key_price.get() as i128;
+        // a / p is less than b / q just if a * q is less than b * p. Each product has at most 127 bits and a sign.
+        let one = self.to_weapons() * others;
+        let two = other.to_weapons() * own;
+        
+        if one < two {
+            Ordering::Less
+        } else if one > two {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    }
+    
+    /// Adds a price with the same key price.
+    #[inline]
+    #[total]
+    pub fn checked_add(&self, other: &Self) -> Result<Self, PriceError>
+        ensures sum { (it : types.price-Price) → result ≡ Ok it → (self.now.key_price ≡ other.now.key_price) × (it.currencies ≡ specs.plus self.now.currencies other.now.currencies) × (it.key_price ≡ self.now.key_price) }
+        ensures error { (it : types.error-PriceError) → result ≡ Err it → specs.IsInTheWay types.types-BITS self.now.key_price other.now.key_price (specs.plus self.now.currencies other.now.currencies) it }
+    {
+        self.together(other, self.currencies.checked_add(other.currencies))
+    }
+    
+    /// Subtracts a price with the same key price.
+    #[inline]
+    #[total]
+    pub fn checked_sub(&self, other: &Self) -> Result<Self, PriceError>
+        ensures difference { (it : types.price-Price) → result ≡ Ok it → (self.now.key_price ≡ other.now.key_price) × (it.currencies ≡ specs.minus self.now.currencies other.now.currencies) × (it.key_price ≡ self.now.key_price) }
+        ensures error { (it : types.error-PriceError) → result ≡ Err it → specs.IsInTheWay types.types-BITS self.now.key_price other.now.key_price (specs.minus self.now.currencies other.now.currencies) it }
+    {
+        self.together(other, self.currencies.checked_sub(other.currencies))
+    }
+    
+    /// The currencies that came of two prices, if those have one key price.
+    #[inline]
+    #[total]
+    fn together(&self, other: &Self, currencies: Option<Currencies>) -> Result<Self, PriceError>
+        ensures together { (it : types.price-Price) → result ≡ Ok it → (self.now.key_price ≡ other.now.key_price) × (currencies ≡ Some it.currencies) × (it.key_price ≡ self.now.key_price) }
+        ensures different { result ≡ Err types.error-PriceError.DifferentKeyPrices → ¬ (self.now.key_price ≡ other.now.key_price) }
+        ensures none { result ≡ Err types.error-PriceError.OutOfBounds → (self.now.key_price ≡ other.now.key_price) × (currencies ≡ None) }
+    {
+        if self.key_price.get() != other.key_price.get() {
+            return Err(PriceError::DifferentKeyPrices);
+        }
+        match currencies {
+            Some(currencies) => Ok(Self { currencies, key_price: self.key_price }),
+            None => Err(PriceError::OutOfBounds),
+        }
+    }
+    
+    /// As many keys at another key price. Whole keys stay as they are, and the metal becomes the same part of a key as before, rounded
+    /// to a whole weapon. A half is rounded away from 0.
+    ///
+    /// `None` if the key price is one that [`new`](Self::new) refuses, or if the metal doesn't fit.
+    #[total]
+    pub fn converted(&self, key_price_weapons: Currency) -> Option<Self>
+        ensures some { (it : types.price-Price) → result ≡ Some it → (it.currencies.keys ≡ self.now.currencies.keys) × (pos it.key_price ≡ key_price_weapons) × specs.IsSamePart self.now.currencies.weapons self.now.key_price it.currencies.weapons it.key_price }
+        ensures same { (it : types.price-Price) → result ≡ Some it → key_price_weapons ≡ pos self.now.key_price → it ≡ self.now }
+    {
+        let new = Self::new(self.currencies, key_price_weapons)?;
+        let old = self.key_price.get() as i128;
+        // weapons * new / old, to the nearest: twice that, plus or minus one, halved toward 0.
+        let twice = 2 * (self.currencies.weapons as i128 * new.key_price.get() as i128);
+        let weapons = if twice < 0 { (twice - old) / (2 * old) } else { (twice + old) / (2 * old) };
+        
+        if weapons < Currency::MIN as i128 || weapons > Currency::MAX as i128 {
+            return None;
+        }
+        Some(Self {
+            currencies: Currencies { keys: self.currencies.keys, weapons: weapons as Currency },
+            key_price: new.key_price,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ref_to_weps;
+    
+    fn price(keys: Currency, weapons: Currency, key_price: Currency) -> Price {
+        Price::new(Currencies { keys, weapons }, key_price).unwrap()
+    }
+    
+    #[test]
+    fn refuses_a_key_price_that_is_none() {
+        let currencies = Currencies { keys: 5, weapons: 0 };
+        
+        assert!(Price::new(currencies, 0).is_none());
+        assert!(Price::new(currencies, -1).is_none());
+        // 2^32, or 0 if a `Currency` has 32 bits
+        assert!(Price::new(currencies, (u32::MAX as Currency).wrapping_add(1)).is_none());
+        assert_eq!(price(5, 0, 1).key_price(), 1);
+    }
+    
+    #[test]
+    fn worth_of_a_price() {
+        assert_eq!(price(1, 180, 900).to_weapons(), 1080);
+        assert_eq!(price(1, 180, 900).to_keys(), 1.2);
+        assert_eq!(price(-1, 450, 900).to_keys(), -0.5);
+        assert_eq!(price(Currency::MAX, Currency::MAX, 2).to_weapons(), Currency::MAX as i128 * 3);
+    }
+    
+    #[test]
+    fn compares_what_they_are_worth() {
+        // 1.5 keys each
+        assert_eq!(price(1, 450, 900).compare(&price(1, 500, 1000)), Ordering::Equal);
+        assert_ne!(price(1, 450, 900), price(1, 500, 1000));
+        // `Currencies` alone go by keys first.
+        assert_eq!(price(0, 1801, 900).compare(&price(2, 0, 900)), Ordering::Greater);
+        assert_eq!(price(5, 0, 900).compare(&price(5, 1, 2000)), Ordering::Less);
+        assert_eq!(price(Currency::MIN, Currency::MIN, Currency::MAX.min(u32::MAX as Currency)).compare(&price(Currency::MAX, Currency::MAX, 1)), Ordering::Less);
+    }
+    
+    #[test]
+    fn adds_only_at_one_key_price() {
+        let one = price(1, 10, 900);
+        
+        assert_eq!(one.checked_add(&price(2, 900, 900)), Ok(price(3, 910, 900)));
+        assert_eq!(one.checked_sub(&price(2, 900, 900)), Ok(price(-1, -890, 900)));
+        assert_eq!(one.checked_add(&price(2, 900, 901)), Err(PriceError::DifferentKeyPrices));
+        assert_eq!(one.checked_add(&price(Currency::MAX, 0, 900)), Err(PriceError::OutOfBounds));
+    }
+    
+    #[test]
+    fn converts_to_another_key_price() {
+        let half = price(3, ref_to_weps!(30), ref_to_weps!(60));
+        
+        assert_eq!(half.converted(ref_to_weps!(50)), Some(price(3, ref_to_weps!(25), ref_to_weps!(50))));
+        assert_eq!(half.converted(0), None);
+        // 1/3 and 2/3 of a weapon, and a half
+        assert_eq!(price(0, 1, 3).converted(1), Some(price(0, 0, 1)));
+        assert_eq!(price(0, 2, 3).converted(1), Some(price(0, 1, 1)));
+        assert_eq!(price(0, -2, 3).converted(1), Some(price(0, -1, 1)));
+        assert_eq!(price(0, -1, 2).converted(1), Some(price(0, -1, 1)));
+        assert_eq!(price(0, Currency::MAX, 1).converted(2), None);
+    }
+}

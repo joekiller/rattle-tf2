@@ -30,6 +30,9 @@
 //! assert_eq!(currencies, Currencies { keys: 12, weapons: 30 });
 //! ```
 //! 
+//! [`Price`] keeps currencies together with the key price that they were given at, for prices from
+//! different days.
+//! 
 //! # Conventions
 //! 
 //! Metal values are represented as weapons, the smallest unit of currency. To ensure accurate
@@ -49,12 +52,14 @@ pub mod error;
 mod types;
 mod helpers;
 mod currencies;
+mod price;
 mod float_currencies;
 mod rounding;
 mod constants;
 
 pub use currencies::Currencies;
 pub use float_currencies::FloatCurrencies;
+pub use price::Price;
 pub use types::Currency;
 pub use rounding::Rounding;
 pub use helpers::{

@@ -1,0 +1,29 @@
+-- There is room to compare any two prices.
+
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.tf2_price.types use currencies-Currencies as Currencies
+from Rattle.tf2_price.specs use Fits, worth
+from RattleIntegers.Integer use magnitude, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌
+from RattleIntegers.Proofs.Integer use integers, magnitude-parts, negative_part-mul, positive_part-mul
+from native.Nat use mul-le-mul_left
+from std.Path use ◌≡◌
+
+size_of_product : (a : ℤ) (n : ℕ) → magnitude (a *ℤ pos n) ≡ magnitude a * n
+size_of_product a n = simp (magnitude-parts, positive_part-mul, negative_part-mul) omega
+
+pub room : (it : Currencies) (p q : ℕ) → magnitude it.keys ≤ 2 ^ 63 → magnitude it.weapons ≤ 2 ^ 63 → p < 2 ^ 32 → q < 2 ^ 32
+    → magnitude (worth it (pos p) *ℤ pos q) < 2 ^ 127
+room it p q keys weapons low low' =
+    let of_keys : magnitude it.keys * p ≤ 2 ^ 63 * (2 ^ 32 - 1) =
+      let more = mul-le-mul_left {m = magnitude it.keys} {n = 2 ^ 63} p keys in omega in
+    let whole : magnitude (worth it (pos p)) ≤ magnitude (it.keys *ℤ pos p) + magnitude it.weapons = grind (integers) in
+    let most : magnitude (worth it (pos p)) ≤ 2 ^ 95 = omega only (whole, size_of_product it.keys p, of_keys, weapons) in
+    let of_all : magnitude (worth it (pos p)) * q ≤ 2 ^ 95 * (2 ^ 32 - 1) =
+      let more = mul-le-mul_left {m = magnitude (worth it (pos p))} {n = 2 ^ 95} q most in omega in
+    omega only (size_of_product (worth it (pos p)) q, of_all)
+
+pub fits : (it : Currencies) (p q : ℕ) → Fits 64 it.keys → Fits 64 it.weapons → p < 2 ^ 32 → q < 2 ^ 32
+    → Fits 128 (worth it (pos p) *ℤ pos q)
+fits it p q keys weapons low low' =
+    let size = room it p q (grind (integers, keys)) (grind (integers, weapons)) low low' in
+    grind (integers, size)

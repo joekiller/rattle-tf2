@@ -3,6 +3,7 @@
 
 pub mod Floats
 pub mod Lemmas
+pub mod Prices
 pub mod Text
 
 pub from Rattle.tf2_price.specs.Floats use at_most, comes_first, float_order, is_zero
@@ -22,8 +23,9 @@ from RattleIeee.Float use Float
 from RattleGenerated.Prelude use Ok, Result
 from std.Bool use cond
 from std.Path use ◌≡◌
-pub from Rattle.core.specs.Numbers.FloatText use binary32, float_of
+pub from Rattle.core.specs.Numbers.FloatText use binary32, binary64, float_of
 pub from Rattle.text_facts.specs use Gives, integer
+pub from Rattle.tf2_price.specs.Prices use IsInTheWay, IsKeyPrice, IsSamePart, compared
 pub from Rattle.tf2_price.specs.Text use
     CountsIn, IsNextWord, IsReading, ReadsBack, MetalIs, ReadsCurrencies, ReadsFloats, WeaponsFrom, i64_max, keys_text, metal_text, or_zero, positive_zero, text_of, written
 pub from Rattle.std.specs.Fmt use Shows, exactly
@@ -213,6 +215,10 @@ IsQuotientBy = EachBy (IsQuotient binary32)
 -- The float that is nearest to a whole number.
 abbrev pub decimal : ℤ → Float
 decimal = of_int binary32
+
+-- What two whole numbers give when each is turned into the nearest `f64`, and one divided by the other.
+abbrev pub IsRatio : (a b : ℤ) → Float → Type 0
+IsRatio a b result = IsQuotient binary64 (of_int binary64 a) (of_int binary64 b) result
 
 -- `Currencies` are turned into decimals first, as `From<Currencies>` does it.
 abbrev pub AfterDecimals : Currencies → (FloatCurrencies → Type 0) → Type 0

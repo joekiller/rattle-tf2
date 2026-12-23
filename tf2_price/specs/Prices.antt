@@ -1,0 +1,32 @@
+-- Currencies at a key price of their own. A key price is a whole number of weapons above 0.
+
+use Rattle.core.specs.Traits.Cmp as cmp
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Numbers.Int use Fits
+from Rattle.tf2_price.types use currencies-Currencies as Currencies
+from Rattle.tf2_price.types use error-PriceError as PriceError
+from Rattle.tf2_price.types.error-PriceError use DifferentKeyPrices, OutOfBounds
+from RattleIntegers.Integer use magnitude, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌
+from std.Path use ◌≡◌
+
+abbrev pub IsKeyPrice : ℤ → Type 0
+IsKeyPrice n = (pos 0 <ℤ n) × (n <ℤ pos (N.◌^◌ 2 32))
+
+-- What currencies are worth in weapons.
+abbrev worth : Currencies → ℕ → ℤ
+worth it key_price = it.keys *ℤ pos key_price +ℤ it.weapons
+
+-- Which is worth more keys. a / p compares to b / q as a * q does to b * p.
+abbrev pub compared : (a : Currencies) (p : ℕ) (b : Currencies) (q : ℕ) → cmp.Ordering
+compared a p b q = cmp.int_cmp (worth a p *ℤ pos q) (worth b q *ℤ pos p)
+
+-- What is in the way of putting together two prices with the key prices `p` and `q`, where `exact` is what would come of it.
+abbrev pub IsInTheWay : (bits p q : ℕ) (exact : Currencies) → PriceError → Type 0
+IsInTheWay bits p q exact DifferentKeyPrices = ¬ (p ≡ q)
+IsInTheWay bits p q exact OutOfBounds = (p ≡ q) × ¬ (Fits bits exact.keys × Fits bits exact.weapons)
+
+-- `new` weapons at a key price `q` are the same part of a key as `old` at `p`, to the nearest weapon: new / q and old / p are at most half a
+-- weapon apart. Multiplied by 2 * p * q, that is about whole numbers.
+abbrev pub IsSamePart : (old : ℤ) (p : ℕ) (new : ℤ) (q : ℕ) → Type 0
+IsSamePart old p new q = N.◌≤◌ (N.◌*◌ 2 (magnitude (new *ℤ pos p -ℤ old *ℤ pos q))) p
