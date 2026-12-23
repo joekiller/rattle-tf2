@@ -51,7 +51,7 @@ use Rattle.tf2_price.crate.proofs.Nearby as Nearby
 use Rattle.tf2_price.crate.proofs.Parts as Parts
 from RattleFloats.Solve.Rat use atom, follows, lin
 use Rattle.tf2_price.crate.proofs.Worth as Worth
-from Rattle.tf2_price.specs use AreFew, IsWhole, AreFewWithMetal, Fits, IsNearest, IsUpTo, IsWithoutFraction, SomeIf, fraction_worth, whole_part as exact_part, float_worth, keys_worth, worth
+from Rattle.tf2_price.specs use AreFew, IsWhole, AreFewWithMetal, Fits, IsNearest, IsUpTo, IsWithoutFraction, SomeIf, decimal, fraction_worth, whole_part as exact_part, float_worth, keys_worth, worth
 from Rattle.tf2_price.crate.proofs.Strict use finite_from, kept_so, is_so, strict_passes, strict_some
 from Rattle.tf2_price.crate.proofs.Text use metal_there, fits_in, goes_on, it_was, it_was_none, named, no_count, no_name, no_such_name, onward, room, small, too_many, turn, whole_room, next_found, no_next, still_there, what_follows
 
@@ -492,3 +492,35 @@ currencies-impl-TryFrom-FloatCurrencies-for-Currencies-try_from-returns known =
 pub float_currencies-impl-From-Currencies-for-FloatCurrencies-from-returns {𝓁} : needs.float_currencies-impl-From-Currencies-for-FloatCurrencies-from-returns-goal {𝓁}
 float_currencies-impl-From-Currencies-for-FloatCurrencies-from-returns known =
     (λ few. count_cast known.args.currencies.keys few, known.get_metal_float_from_weapons.ensures.value)
+
+-- ---- Decimals and currencies together: the currencies are turned into decimals as `From<Currencies>` does it
+
+pub float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-add-returns {𝓁} : needs.float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-add-returns-goal {𝓁}
+float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-add-returns known =
+    (record { keys = decimal known.args.other!.now.keys; metal = known.get_metal_float_from_weapons.result },
+      (λ few. count_cast known.args.other!.now.keys few, known.get_metal_float_from_weapons.ensures.value), (known.add.ensures.value, known.add-2.ensures.value))
+
+pub float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-add-returns {𝓁} : needs.float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-add-returns-goal {𝓁}
+float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-add-returns known =
+    (record { keys = decimal known.args.self!.now.keys; metal = known.get_metal_float_from_weapons.result },
+      (λ few. count_cast known.args.self!.now.keys few, known.get_metal_float_from_weapons.ensures.value), (known.add.ensures.value, known.add-2.ensures.value))
+
+pub float_currencies-impl-std-ops-AddAssign-Currencies-for-FloatCurrencies-add_assign-returns {𝓁} : needs.float_currencies-impl-std-ops-AddAssign-Currencies-for-FloatCurrencies-add_assign-returns-goal {𝓁}
+float_currencies-impl-std-ops-AddAssign-Currencies-for-FloatCurrencies-add_assign-returns known =
+    (record { keys = decimal known.args.other!.now.keys; metal = known.get_metal_float_from_weapons.result },
+      (λ few. count_cast known.args.other!.now.keys few, known.get_metal_float_from_weapons.ensures.value), (grind only (known.end-a, known.add-keys.ensures.value), grind only (known.end-a, known.add-metal.ensures.value)))
+
+pub float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-sub-returns {𝓁} : needs.float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-sub-returns-goal {𝓁}
+float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-sub-returns known =
+    (record { keys = decimal known.args.other!.now.keys; metal = known.get_metal_float_from_weapons.result },
+      (λ few. count_cast known.args.other!.now.keys few, known.get_metal_float_from_weapons.ensures.value), (known.sub.ensures.value, known.sub-2.ensures.value))
+
+pub float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-sub-returns {𝓁} : needs.float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-sub-returns-goal {𝓁}
+float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-sub-returns known =
+    (record { keys = decimal known.args.self!.now.keys; metal = known.get_metal_float_from_weapons.result },
+      (λ few. count_cast known.args.self!.now.keys few, known.get_metal_float_from_weapons.ensures.value), (known.sub.ensures.value, known.sub-2.ensures.value))
+
+pub float_currencies-impl-std-ops-SubAssign-Currencies-for-FloatCurrencies-sub_assign-returns {𝓁} : needs.float_currencies-impl-std-ops-SubAssign-Currencies-for-FloatCurrencies-sub_assign-returns-goal {𝓁}
+float_currencies-impl-std-ops-SubAssign-Currencies-for-FloatCurrencies-sub_assign-returns known =
+    (record { keys = decimal known.args.other!.now.keys; metal = known.get_metal_float_from_weapons.result },
+      (λ few. count_cast known.args.other!.now.keys few, known.get_metal_float_from_weapons.ensures.value), (grind only (known.end-a, known.sub-keys.ensures.value), grind only (known.end-a, known.sub-metal.ensures.value)))

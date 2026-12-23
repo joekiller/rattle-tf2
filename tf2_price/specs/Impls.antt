@@ -3,7 +3,11 @@
 use Rattle.core.specs.Traits.Cmp as cmp
 from Rattle.tf2_price.types use currencies-Currencies as Currencies
 from Rattle.tf2_price.types use float_currencies-FloatCurrencies as FloatCurrencies
+from Rattle.tf2_price.specs use AfterDecimals, IsDifferenceOf, IsProductBy, IsQuotientBy, IsSumOf, decimal
 from Rattle.tf2_price.specs.Floats use float_order
+from RattleFloats.Ieee use Float
+from RattleIntegers.Integer use ℤ
+from RattleOwnership.References use RefValue
 from std.Bool use Bool
 from std.Option use Option, some
 
@@ -21,3 +25,137 @@ float_currencies-impl-PartialOrd-for-FloatCurrencies-partial_cmp x y = some (flo
 
 abbrev pub float_currencies-impl-PartialEq-for-FloatCurrencies-eq : FloatCurrencies → FloatCurrencies → Bool
 float_currencies-impl-PartialEq-for-FloatCurrencies-eq x y = cmp.is_eq (float_currencies-impl-Ord-for-FloatCurrencies-cmp x y)
+
+-- ---- The operators of decimals, for owned and borrowed operands, in the order in which `impl_op_ex!` writes them
+
+abbrev pub float_currencies-impl-std-ops-Add-FloatCurrencies-for-FloatCurrencies-gives : RefValue FloatCurrencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-FloatCurrencies-for-FloatCurrencies-gives a b result = IsSumOf a.now b.now result
+
+abbrev pub float_currencies-impl-std-ops-Add-FloatCurrencies-for-FloatCurrencies-2-gives : RefValue FloatCurrencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-FloatCurrencies-for-FloatCurrencies-2-gives a b result = IsSumOf a.now b result
+
+abbrev pub float_currencies-impl-std-ops-Add-FloatCurrencies-for-FloatCurrencies-3-gives : FloatCurrencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-FloatCurrencies-for-FloatCurrencies-3-gives a b result = IsSumOf a b.now result
+
+abbrev pub float_currencies-impl-std-ops-Add-FloatCurrencies-for-FloatCurrencies-4-gives : FloatCurrencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-FloatCurrencies-for-FloatCurrencies-4-gives a b result = IsSumOf a b result
+
+abbrev pub float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-gives : RefValue FloatCurrencies → RefValue Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-gives a b result = AfterDecimals b.now λ b. IsSumOf a.now b result
+
+abbrev pub float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-2-gives : RefValue FloatCurrencies → Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-2-gives a b result = AfterDecimals b λ b. IsSumOf a.now b result
+
+abbrev pub float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-3-gives : FloatCurrencies → RefValue Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-3-gives a b result = AfterDecimals b.now λ b. IsSumOf a b result
+
+abbrev pub float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-4-gives : FloatCurrencies → Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-Currencies-for-FloatCurrencies-4-gives a b result = AfterDecimals b λ b. IsSumOf a b result
+
+abbrev pub float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-gives : RefValue Currencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-gives a b result = AfterDecimals a.now λ a. IsSumOf a b.now result
+
+abbrev pub float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-2-gives : RefValue Currencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-2-gives a b result = AfterDecimals a.now λ a. IsSumOf a b result
+
+abbrev pub float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-3-gives : Currencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-3-gives a b result = AfterDecimals a λ a. IsSumOf a b.now result
+
+abbrev pub float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-4-gives : Currencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Add-FloatCurrencies-for-Currencies-4-gives a b result = AfterDecimals a λ a. IsSumOf a b result
+
+abbrev pub float_currencies-impl-std-ops-AddAssign-FloatCurrencies-for-FloatCurrencies-gives : FloatCurrencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-AddAssign-FloatCurrencies-for-FloatCurrencies-gives a b after = IsSumOf a b.now after
+
+abbrev pub float_currencies-impl-std-ops-AddAssign-FloatCurrencies-for-FloatCurrencies-2-gives : FloatCurrencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-AddAssign-FloatCurrencies-for-FloatCurrencies-2-gives a b after = IsSumOf a b after
+
+abbrev pub float_currencies-impl-std-ops-AddAssign-Currencies-for-FloatCurrencies-gives : FloatCurrencies → RefValue Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-AddAssign-Currencies-for-FloatCurrencies-gives a b after = AfterDecimals b.now λ b. IsSumOf a b after
+
+abbrev pub float_currencies-impl-std-ops-AddAssign-Currencies-for-FloatCurrencies-2-gives : FloatCurrencies → Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-AddAssign-Currencies-for-FloatCurrencies-2-gives a b after = AfterDecimals b λ b. IsSumOf a b after
+
+abbrev pub float_currencies-impl-std-ops-Sub-FloatCurrencies-for-FloatCurrencies-gives : RefValue FloatCurrencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-FloatCurrencies-for-FloatCurrencies-gives a b result = IsDifferenceOf a.now b.now result
+
+abbrev pub float_currencies-impl-std-ops-Sub-FloatCurrencies-for-FloatCurrencies-2-gives : RefValue FloatCurrencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-FloatCurrencies-for-FloatCurrencies-2-gives a b result = IsDifferenceOf a.now b result
+
+abbrev pub float_currencies-impl-std-ops-Sub-FloatCurrencies-for-FloatCurrencies-3-gives : FloatCurrencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-FloatCurrencies-for-FloatCurrencies-3-gives a b result = IsDifferenceOf a b.now result
+
+abbrev pub float_currencies-impl-std-ops-Sub-FloatCurrencies-for-FloatCurrencies-4-gives : FloatCurrencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-FloatCurrencies-for-FloatCurrencies-4-gives a b result = IsDifferenceOf a b result
+
+abbrev pub float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-gives : RefValue FloatCurrencies → RefValue Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-gives a b result = AfterDecimals b.now λ b. IsDifferenceOf a.now b result
+
+abbrev pub float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-2-gives : RefValue FloatCurrencies → Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-2-gives a b result = AfterDecimals b λ b. IsDifferenceOf a.now b result
+
+abbrev pub float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-3-gives : FloatCurrencies → RefValue Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-3-gives a b result = AfterDecimals b.now λ b. IsDifferenceOf a b result
+
+abbrev pub float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-4-gives : FloatCurrencies → Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-Currencies-for-FloatCurrencies-4-gives a b result = AfterDecimals b λ b. IsDifferenceOf a b result
+
+abbrev pub float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-gives : RefValue Currencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-gives a b result = AfterDecimals a.now λ a. IsDifferenceOf a b.now result
+
+abbrev pub float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-2-gives : RefValue Currencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-2-gives a b result = AfterDecimals a.now λ a. IsDifferenceOf a b result
+
+abbrev pub float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-3-gives : Currencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-3-gives a b result = AfterDecimals a λ a. IsDifferenceOf a b.now result
+
+abbrev pub float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-4-gives : Currencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Sub-FloatCurrencies-for-Currencies-4-gives a b result = AfterDecimals a λ a. IsDifferenceOf a b result
+
+abbrev pub float_currencies-impl-std-ops-SubAssign-FloatCurrencies-for-FloatCurrencies-gives : FloatCurrencies → RefValue FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-SubAssign-FloatCurrencies-for-FloatCurrencies-gives a b after = IsDifferenceOf a b.now after
+
+abbrev pub float_currencies-impl-std-ops-SubAssign-FloatCurrencies-for-FloatCurrencies-2-gives : FloatCurrencies → FloatCurrencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-SubAssign-FloatCurrencies-for-FloatCurrencies-2-gives a b after = IsDifferenceOf a b after
+
+abbrev pub float_currencies-impl-std-ops-SubAssign-Currencies-for-FloatCurrencies-gives : FloatCurrencies → RefValue Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-SubAssign-Currencies-for-FloatCurrencies-gives a b after = AfterDecimals b.now λ b. IsDifferenceOf a b after
+
+abbrev pub float_currencies-impl-std-ops-SubAssign-Currencies-for-FloatCurrencies-2-gives : FloatCurrencies → Currencies → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-SubAssign-Currencies-for-FloatCurrencies-2-gives a b after = AfterDecimals b λ b. IsDifferenceOf a b after
+
+abbrev pub float_currencies-impl-std-ops-Mul-Currency-for-FloatCurrencies-gives : RefValue FloatCurrencies → ℤ → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Mul-Currency-for-FloatCurrencies-gives a b result = IsProductBy a.now (decimal b) result
+
+abbrev pub float_currencies-impl-std-ops-Mul-Currency-for-FloatCurrencies-2-gives : FloatCurrencies → ℤ → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Mul-Currency-for-FloatCurrencies-2-gives a b result = IsProductBy a (decimal b) result
+
+abbrev pub float_currencies-impl-std-ops-MulAssign-Currency-for-FloatCurrencies-gives : FloatCurrencies → ℤ → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-MulAssign-Currency-for-FloatCurrencies-gives a b after = IsProductBy a (decimal b) after
+
+abbrev pub float_currencies-impl-std-ops-Mul-f32-for-FloatCurrencies-gives : RefValue FloatCurrencies → Float → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Mul-f32-for-FloatCurrencies-gives a b result = IsProductBy a.now b result
+
+abbrev pub float_currencies-impl-std-ops-Mul-f32-for-FloatCurrencies-2-gives : FloatCurrencies → Float → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Mul-f32-for-FloatCurrencies-2-gives a b result = IsProductBy a b result
+
+abbrev pub float_currencies-impl-std-ops-MulAssign-f32-for-FloatCurrencies-gives : FloatCurrencies → Float → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-MulAssign-f32-for-FloatCurrencies-gives a b after = IsProductBy a b after
+
+abbrev pub float_currencies-impl-std-ops-Div-Currency-for-FloatCurrencies-gives : RefValue FloatCurrencies → ℤ → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Div-Currency-for-FloatCurrencies-gives a b result = IsQuotientBy a.now (decimal b) result
+
+abbrev pub float_currencies-impl-std-ops-Div-Currency-for-FloatCurrencies-2-gives : FloatCurrencies → ℤ → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Div-Currency-for-FloatCurrencies-2-gives a b result = IsQuotientBy a (decimal b) result
+
+abbrev pub float_currencies-impl-std-ops-DivAssign-Currency-for-FloatCurrencies-gives : FloatCurrencies → ℤ → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-DivAssign-Currency-for-FloatCurrencies-gives a b after = IsQuotientBy a (decimal b) after
+
+abbrev pub float_currencies-impl-std-ops-Div-f32-for-FloatCurrencies-gives : RefValue FloatCurrencies → Float → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Div-f32-for-FloatCurrencies-gives a b result = IsQuotientBy a.now b result
+
+abbrev pub float_currencies-impl-std-ops-Div-f32-for-FloatCurrencies-2-gives : FloatCurrencies → Float → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-Div-f32-for-FloatCurrencies-2-gives a b result = IsQuotientBy a b result
+
+abbrev pub float_currencies-impl-std-ops-DivAssign-f32-for-FloatCurrencies-gives : FloatCurrencies → Float → FloatCurrencies → Type 0
+float_currencies-impl-std-ops-DivAssign-f32-for-FloatCurrencies-gives a b after = IsQuotientBy a b after

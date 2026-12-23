@@ -14,7 +14,8 @@ from Rattle.tf2_price.types use float_currencies-FloatCurrencies as FloatCurrenc
 from Rattle.tf2_price.types use rounding-Rounding as Rounding
 from Rattle.tf2_price.types.rounding-Rounding use DownRefined, DownScrap, None, Refined, UpRefined, UpScrap
 from RattleIntegers.Integer use floor_div, ltb_ℤ, magnitude, neg_ℤ, negsuc, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
-from RattleFloats.Ieee use to_signed
+from Rattle.core.specs.Numbers.F64.Operators use IsDifference, IsProduct, IsQuotient, IsSum
+from RattleFloats.Ieee use of_int, to_signed
 from RattleFloats.Value use IsFinite, val
 from reals.Rational.Rat use abs, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌//◌, ◌<◌, ◌≤◌
 from RattleIeee.Float use Float
@@ -188,3 +189,31 @@ GivesBack it result =
 
 abbrev pub FromDecimals : {Error : Type 0} → FloatCurrencies → Result Currencies Error → Type 0
 FromDecimals it result = IsOnlyWhole it result × GivesNear it result × GivesBack it result
+
+-- ---- Arithmetic on decimals: one float operation for the keys and one for the metal, each rounded as IEEE 754 says
+
+abbrev pub Each : (Float → Float → Float → Type 0) → (a b result : FloatCurrencies) → Type 0
+Each Gives' a b result = Gives' a.keys b.keys result.keys × Gives' a.metal b.metal result.metal
+
+abbrev pub IsSumOf : (a b result : FloatCurrencies) → Type 0
+IsSumOf = Each (IsSum binary32)
+
+abbrev pub IsDifferenceOf : (a b result : FloatCurrencies) → Type 0
+IsDifferenceOf = Each (IsDifference binary32)
+
+abbrev pub EachBy : (Float → Float → Float → Type 0) → (a : FloatCurrencies) (num : Float) (result : FloatCurrencies) → Type 0
+EachBy Gives' a num = Each Gives' a (record { keys = num; metal = num })
+
+abbrev pub IsProductBy : (a : FloatCurrencies) (num : Float) (result : FloatCurrencies) → Type 0
+IsProductBy = EachBy (IsProduct binary32)
+
+abbrev pub IsQuotientBy : (a : FloatCurrencies) (num : Float) (result : FloatCurrencies) → Type 0
+IsQuotientBy = EachBy (IsQuotient binary32)
+
+-- The float that is nearest to a whole number.
+abbrev pub decimal : ℤ → Float
+decimal = of_int binary32
+
+-- `Currencies` are turned into decimals first, as `From<Currencies>` does it.
+abbrev pub AfterDecimals : Currencies → (FloatCurrencies → Type 0) → Type 0
+AfterDecimals it Rest = (decimals : FloatCurrencies) × AreDecimals it decimals × Rest decimals
