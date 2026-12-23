@@ -1,0 +1,74 @@
+-- What a text reads as. `core` says the same as a relation, which can't be computed.
+
+pub mod Lemmas
+
+from Prim.Native.Nat use suc, ℕ, ◌-◌, ◌^◌
+from Rattle.core.specs.Numbers.Decimal use minus, plus, value_after
+from Rattle.core.specs.Numbers.F64.Plain use is_finite
+from Rattle.core.specs.Numbers.FloatText use binary32, float_of
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.core.specs.Traits.Cmp use text_eq
+from RattleFloats.Ieee use Float
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use neg_ℤ, pos, ℤ
+from native.Bool use eqb, leb
+from native.List use drop, length, take
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], all, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+mod _ {A B : Type 0} where
+  abbrev pub then : Option A → (A → Option B) → Option B
+  then (some it) next = next it
+  then none next = none
+
+abbrev pub is_empty : {A : Type 0} → List A → Bool
+is_empty [] = true
+is_empty (_ ∷ _) = false
+
+-- A function gives what a spec says, and an error if that is `none`. This doesn't say which error.
+abbrev pub Gives : {A Error : Type 0} → Option A → Result A Error → Type 0
+Gives found (Ok it) = found ≡ some it
+Gives found (Err _) = found ≡ none
+
+-- ---- Whole numbers
+
+-- Some digits and nothing else, as a number of at most `max`.
+abbrev pub digits_within : (max : ℕ) → List ℕ → Option ℕ
+digits_within max text =
+    cond (not (is_empty text) && (all text is_ascii_digit && leb (value_after 0 text) max)) (some (value_after 0 text)) none
+
+-- The same, with or without a `+` in front.
+abbrev pub natural : (max : ℕ) → List ℕ → Option ℕ
+natural max [] = none
+natural max (byte ∷ rest) = cond (eqb byte plus) (digits_within max rest) (digits_within max (byte ∷ rest))
+
+-- The same, or with a `-` in front.
+abbrev pub integer : (max : ℕ) → List ℕ → Option ℤ
+integer max [] = none
+integer max (byte ∷ rest) =
+    cond (eqb byte minus)
+      (then (digits_within (suc max) rest) λ n. some (neg_ℤ (pos n)))
+      (then (natural max (byte ∷ rest)) λ n. some (pos n))
+
+-- ---- Floats
+
+abbrev pub if_finite : Float → Option Float
+if_finite x = cond (is_finite x) (some x) none
+
+-- The nearest `f32` to a number, but neither an infinity nor a NaN.
+abbrev pub finite_float : List ℕ → Option Float
+finite_float text = then (float_of binary32 text) if_finite
+
+-- ---- The ends
+
+abbrev pub starts : (front text : List ℕ) → Bool
+starts front text = text_eq (take (length front) text) front
+
+abbrev pub without_front : (front text : List ℕ) → Option (List ℕ)
+without_front front text = cond (starts front text) (some (drop (length front) text)) none
+
+abbrev pub without_back : (back text : List ℕ) → Option (List ℕ)
+without_back back text =
+    let size = length text - length back in cond (text_eq (drop size text) back) (some (take size text)) none

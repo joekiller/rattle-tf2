@@ -1,0 +1,34 @@
+-- What the lemmas say of a float: how near it is to an exact fraction.
+
+pub mod Lemmas
+
+from Prim.Native.Nat use suc, ℕ
+from RattleFloats.Ieee use Float, fin, inf, nan
+from RattleFloats.Ordered use Within
+from RattleFloats.Value use IsFinite, val
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from reals.Rational.Rat use max, min, nat, neg, ℚ, 𝟘, ◌≤◌
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Bool use false, true
+
+-- The float is a number, and it is at most this far from the exact one.
+abbrev pub About : (error : ℚ) → Float → (exact : ℚ) → Type 0
+About error x exact = IsFinite x × Within ℚ_algebra error (val x) exact
+
+abbrev pub Bounded : (most : ℕ) → ℚ → Type 0
+Bounded most x = (neg (nat most) ≤ x) × (x ≤ nat most)
+
+abbrev pub clamped : (high x : ℚ) → ℚ
+clamped high x = min (max x 𝟘) high
+
+-- The same for a float, which may be infinite. A NaN counts as 0.
+abbrev pub clamped_float : (high : ℚ) → Float → ℚ
+clamped_float high (fin s m e) = clamped high (val (fin s m e))
+clamped_float high (inf false) = high
+clamped_float high (inf true) = 𝟘
+clamped_float high (nan _ _ _) = 𝟘
+
+-- A whole number as a fraction.
+abbrev pub whole : ℤ → ℚ
+whole (pos n) = nat n
+whole (negsuc n) = neg (nat (suc n))

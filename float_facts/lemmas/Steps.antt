@@ -1,0 +1,139 @@
+-- What one operation on `f32` can be off by: one part in 2 ^ 23 of a bound on its result.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌^◌
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary32, canonicalize, fin, fits, inf, nan, rounded
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.Compare use lt_iff
+from RattleFloats.Proofs.Exact use //_pos
+from RattleFloats.Proofs.ErrorFree use canonicalize_finite
+from RattleFloats.Proofs.FloatOps use InRange, add_val, div_val, mul_val, sub_val
+from RattleFloats.Proofs.Rounding use fl_error
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+from RattleSep.Proofs.Floats use rounded_same
+from Rattle.float_facts.specs use About, Bounded
+from reals.Rational.Rat use abs, inv, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌/◌, ◌<◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub tiny : ℚ
+tiny = 1 // (2 ^ 23)
+
+abbrev pub IsRoom : ℕ → Type 0
+IsRoom most = (N.◌≤◌ 1 most) × (N.◌≤◌ most (2 ^ 24))
+
+size_of : (most : ℕ) (x : ℚ) → Bounded most x → abs x ≤ nat most
+size_of most x (low, high) = Ord.abs-≤ ℚ_algebra _ _ high (lin low (reify atom) unfold follows in tt)
+
+pub in_range : (most : ℕ) (x : ℚ) → IsRoom most → Bounded most x → InRange binary32 x
+in_range most x room (low, high) =
+    let few : nat most ≤ nat (2 ^ 24) = Q.nat_mono _ _ room.1 in
+    (lin (low & few) (reify atom) unfold follows in tt, lin (high & few) (reify atom) unfold follows in tt)
+
+pub off_by : (most : ℕ) (x : ℚ) → IsRoom most → Bounded most x → Within ℚ_algebra (nat most * tiny) (fl binary32 x) x
+off_by most x room bounded =
+    let size = size_of most x bounded in
+    let one : nat 1 ≤ nat most = Q.nat_mono _ _ room.0 in
+    let near = fl_error binary32 x in
+    (lin (near.0 & size & one) (reify atom) unfold follows in tt, lin (near.1 & size & one) (reify atom) unfold follows in tt)
+
+-- A result is only known apart from a NaN's bits, and it isn't one here.
+pub plain : (r e : Float) {q : ℚ} → canonicalize r ≡ e → HasVal e q → HasVal r q
+plain (fin _ _ _) _ {q} is value = subst (λ x. HasVal x q) (sym is) value
+plain (inf _) _ {q} is value = subst (λ x. HasVal x q) (sym is) value
+plain (nan _ _ _) _ is value = absurd (subst IsFinite (sym is) value.0)
+
+-- The code passes each operand through one more rounding, which changes nothing.
+pub again : (x : Float) → T (fits binary32 x) → IsFinite x → rounded binary32 x ≡ x
+again x it finite = rounded_same binary32 x it ∙ canonicalize_finite x finite
+
+finish : (r e : Float) (x exact error : ℚ) (most : ℕ)
+    → canonicalize r ≡ e
+    → (InRange binary32 x → HasVal e (fl binary32 x))
+    → IsRoom most
+    → Bounded most x
+    → Within ℚ_algebra error x exact
+    → About (error + nat most * tiny) r exact
+finish r e x exact error most is gives room bounded near =
+    let (finite, value) = plain r e is (gives (in_range most x room bounded)) in
+    let off = off_by most x room bounded in
+    (finite,
+      (lin (value & off.0 & near.0) (reify atom) unfold follows in tt,
+        lin (value & off.1 & near.1) (reify atom) unfold follows in tt))
+
+mod _ (x y r : Float) (exact error : ℚ) (most : ℕ)
+    (x_fits : T (fits binary32 x)) (y_fits : T (fits binary32 y))
+    (x_finite : IsFinite x) (y_finite : IsFinite y) where
+  pub added : canonicalize r ≡ F.add binary32 (rounded binary32 x) (rounded binary32 y)
+      → IsRoom most
+      → Bounded most (val x + val y)
+      → Within ℚ_algebra error (val x + val y) exact
+      → About (error + nat most * tiny) r exact
+  added is = finish r _ _ exact error most
+      (is ∙ λ i. F.add binary32 (again x x_fits x_finite i) (again y y_fits y_finite i))
+      (add_val binary32 x y x_finite y_finite)
+
+  pub subtracted : canonicalize r ≡ F.sub binary32 (rounded binary32 x) (rounded binary32 y)
+      → IsRoom most
+      → Bounded most (val x - val y)
+      → Within ℚ_algebra error (val x - val y) exact
+      → About (error + nat most * tiny) r exact
+  subtracted is = finish r _ _ exact error most
+      (is ∙ λ i. F.sub binary32 (again x x_fits x_finite i) (again y y_fits y_finite i))
+      (sub_val binary32 x y x_finite y_finite)
+
+  pub multiplied : canonicalize r ≡ F.mul binary32 (rounded binary32 x) (rounded binary32 y)
+      → IsRoom most
+      → Bounded most (val x * val y)
+      → Within ℚ_algebra error (val x * val y) exact
+      → About (error + nat most * tiny) r exact
+  multiplied is = finish r _ _ exact error most
+      (is ∙ λ i. F.mul binary32 (again x x_fits x_finite i) (again y y_fits y_finite i))
+      (mul_val binary32 x y x_finite y_finite)
+
+  pub divided : canonicalize r ≡ F.div binary32 (rounded binary32 x) (rounded binary32 y)
+      → ¬ (val y ≡ 𝟘)
+      → IsRoom most
+      → Bounded most (val x / val y)
+      → Within ℚ_algebra error (val x / val y) exact
+      → About (error + nat most * tiny) r exact
+  divided is nonzero = finish r _ _ exact error most
+      (is ∙ λ i. F.div binary32 (again x x_fits x_finite i) (again y y_fits y_finite i))
+      (div_val binary32 x y x_finite y_finite nonzero)
+
+-- Dividing by the whole number `n` is multiplying by `1 // n`.
+mod _ (x y r : Float) (a : ℚ) (n : ℕ)
+    (x_fits : T (fits binary32 x)) (y_fits : T (fits binary32 y))
+    (x_is : HasVal x a) (y_is : HasVal y (nat n)) (positive : N.◌<◌ 0 n)
+    (is : canonicalize r ≡ F.div binary32 (rounded binary32 x) (rounded binary32 y)) where
+  nonzero : ¬ (val y ≡ 𝟘)
+  nonzero zero = lin (//_pos n 1 positive omega & y_is.1 & zero) (reify atom) unfold follows in tt
+
+  same : val x / val y ≡ a * 1 // n
+  same =
+      let one = Q.//-mul 1 n positive in
+      let by_n : nat n * inv (val y) ≡ 𝟙 = ap (λ v. v * inv (val y)) (sym y_is.1) ∙ Q.mul-inv (val y) nonzero in
+      let inverse : inv (val y) ≡ 1 // n =
+        lin (multiple (1 // n) by_n & multiple (inv (val y)) one) (reify atom) unfold follows in tt in
+      ap (λ v. v * inv (val y)) x_is.1 ∙ ap (λ v. a * v) inverse
+
+  pub over : (exact error : ℚ) (most : ℕ)
+      → IsRoom most
+      → Bounded most (a * 1 // n)
+      → Within ℚ_algebra error (a * 1 // n) exact
+      → About (error + nat most * tiny) r exact
+  over exact error most room bounded near =
+      divided x y r exact error most x_fits y_fits x_is.0 y_is.0 is nonzero room
+        (subst (Bounded most) (sym same) bounded) (subst (λ q. Within ℚ_algebra error q exact) (sym same) near)
+
+  pub over_val : InRange binary32 (a * 1 // n) → HasVal r (fl binary32 (a * 1 // n))
+  over_val range =
+      let steps = is ∙ λ i. F.div binary32 (again x x_fits x_is.0 i) (again y y_fits y_is.0 i) in
+      let given = plain r _ steps
+        (div_val binary32 x y x_is.0 y_is.0 nonzero (subst (InRange binary32) (sym same) range)) in
+      subst (λ q. HasVal r (fl binary32 q)) same given

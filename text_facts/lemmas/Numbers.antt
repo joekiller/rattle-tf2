@@ -1,0 +1,99 @@
+-- Whole numbers and floats: what `parse` gives is what the functions in `specs/Lib.antt` say.
+
+from Prim.Native.Nat use suc, ℕ, ◌≤◌
+from Rattle.core.specs.Lemmas.Numbers.Decimal use digits_are_all
+from Rattle.core.specs.Numbers.Decimal use IsNumeral, ParsesInteger, ParsesNatural, ReadsAs, ReadsAsInteger, minus
+from Rattle.core.specs.Numbers.FloatText use ParsesFloat, binary32, float_of
+from Rattle.text_facts.specs use Gives, digits_within, integer, natural, then
+from RattleFloats.Ieee use Float
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use neg_ℤ, pos, ℤ
+from RattleIntegers.Proofs.Integer use integers
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌↔◌
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+
+within_is : (max : ℕ) (text : List ℕ) (n : ℕ) → digits_within max text ≡ some n ↔ (IsNumeral text n × n ≤ max)
+within_is max [] n = grind
+within_is max (byte ∷ rest) n = grind only (digits_are_all (byte ∷ rest))
+
+pub natural_is : (max : ℕ) (text : List ℕ) (n : ℕ) → natural max text ≡ some n ↔ (ReadsAs text n × n ≤ max)
+natural_is max [] n = grind
+natural_is max (byte ∷ rest) n = grind (within_is max rest n, within_is max (byte ∷ rest) n)
+
+gives : {A Error : Type 0} (found : Option A) (result : Result A Error)
+    → ((it : A) → found ≡ some it ↔ result ≡ Ok it)
+    → Gives found result
+gives found (Ok it) same = (same it).1 refl
+gives none (Err _) same = refl
+gives (some it) (Err _) same = grind only ((same it).0 refl)
+
+pub gives_natural : {Error : Type 0} (max : ℕ) (text : List ℕ) (result : Result ℕ Error)
+    → ParsesNatural max text result
+    → Gives (natural max text) result
+gives_natural max text result parses =
+    gives _ result λ n.
+      let (reads, says) = natural_is max text n in
+      let (reads', says') = parses n in
+      (λ is. says' (reads is), λ is. says (reads' is))
+
+pub then_some : {A B : Type 0} (first : Option A) (next : A → Option B) (value : B)
+    → then first next ≡ some value
+    → (it : A) × (first ≡ some it) × (next it ≡ some value)
+then_some (some it) next value is = (it, refl, is)
+then_some none next value is = grind only is
+
+mod _ (max byte : ℕ) (rest : List ℕ) (value : ℤ) where
+  integer_reads : (is_minus : Bool)
+      → eqb byte minus ≡ is_minus
+      → cond is_minus
+          (then (digits_within (suc max) rest) λ n. some (neg_ℤ (pos n)))
+          (then (natural max (byte ∷ rest)) λ n. some (pos n)) ≡ some value
+      → ReadsAsInteger max (byte ∷ rest) value
+  integer_reads true sign is =
+      let (n, found, same) = then_some (digits_within (suc max) rest) _ value is in
+      let (numeral, fits) = (within_is (suc max) rest n).0 found in
+      (n, inr ((rest, grind only sign, numeral), omega only fits, grind only (integers, same)))
+  integer_reads false sign is =
+      let (n, found, same) = then_some (natural max (byte ∷ rest)) _ value is in
+      let (reads, fits) = (natural_is max (byte ∷ rest) n).0 found in
+      (n, inl (reads, fits, grind only same))
+
+  integer_says : (is_minus : Bool)
+      → eqb byte minus ≡ is_minus
+      → ReadsAsInteger max (byte ∷ rest) value
+      → cond is_minus
+          (then (digits_within (suc max) rest) λ n. some (neg_ℤ (pos n)))
+          (then (natural max (byte ∷ rest)) λ n. some (pos n)) ≡ some value
+  integer_says true sign (n, inl (inl numeral, _, _)) = grind (sign, numeral.1.0)
+  integer_says true sign (n, inl (inr (_, same, _), _, _)) = grind (sign, same)
+  integer_says true sign (n, inr ((rest', same, numeral), fits, sums)) =
+      let numeral' : IsNumeral rest n = grind only (same, numeral) in
+      let found = (within_is (suc max) rest n).1 (numeral', omega only fits) in
+      grind (found, integers, sums)
+  integer_says false sign (n, inl (reads, fits, same)) =
+      let found = (natural_is max (byte ∷ rest) n).1 (reads, fits) in
+      grind (found, same)
+  integer_says false sign (n, inr ((rest', same, _), _, _)) = grind only (sign, same)
+
+pub integer_is : (max : ℕ) (text : List ℕ) (value : ℤ) → integer max text ≡ some value ↔ ReadsAsInteger max text value
+integer_is max [] value = grind
+integer_is max (byte ∷ rest) value =
+    (integer_reads max byte rest value (eqb byte minus) refl, integer_says max byte rest value (eqb byte minus) refl)
+
+pub gives_integer : {Error : Type 0} (max : ℕ) (text : List ℕ) (result : Result ℤ Error)
+    → ParsesInteger max text result
+    → Gives (integer max text) result
+gives_integer max text result parses =
+    gives _ result λ value.
+      let (reads, says) = integer_is max text value in
+      let (reads', says') = parses value in
+      (λ is. says' (reads is), λ is. says (reads' is))
+
+pub gives_float : {Error : Type 0} (text : List ℕ) (result : Result Float Error)
+    → ParsesFloat binary32 text result
+    → Gives (float_of binary32 text) result
+gives_float text result parses = gives _ result λ x. ((parses x).1, (parses x).0)

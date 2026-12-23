@@ -1,0 +1,66 @@
+-- `strip_prefix`, `strip_suffix` and `starts_with` with a text do what the functions in `specs/Lib.antt` say.
+
+from Prim.Native.Nat use ℕ, ◌-◌
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.core.specs.Text.Str.Pattern use EndsWith, StartsWith, drop_last
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.text_facts.specs use starts, without_back, without_front
+from native.List use drop, length, take
+from RattleOwnership.References use RefValue
+from std.Bool use Bool, false, true
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+mod _ (it text : List ℕ) where
+  pub front_found : (len : ℕ) → StartsWith it text (some len) → without_front it text ≡ some (drop len text)
+  front_found len (size, same) = grind (size, same, text_eq-eq (take (length it) text) it)
+
+  pub no_front : StartsWith it text none → without_front it text ≡ none
+  no_front differs = grind (differs, text_eq-eq (take (length it) text) it)
+
+  pub starts_so : (len : ℕ) → StartsWith it text (some len) → starts it text ≡ true
+  starts_so len (size, same) = grind (size, same, text_eq-eq (take (length it) text) it)
+
+  pub starts_not : StartsWith it text none → starts it text ≡ false
+  starts_not differs = grind (differs, text_eq-eq (take (length it) text) it)
+
+  pub back_found : (len : ℕ) → EndsWith it text (some len) → without_back it text ≡ some (drop_last len text)
+  back_found len (size, same) = grind (size, same, text_eq-eq (drop (length text - length it) text) it)
+
+  pub no_back : EndsWith it text none → without_back it text ≡ none
+  no_back differs = grind (differs, text_eq-eq (drop (length text - length it) text) it)
+
+-- ---- The contracts of `core`, whole
+
+abbrev pub Text : Type 0
+Text = RefValue (List ℕ)
+
+abbrev pub now_of : Option Text → Option (List ℕ)
+now_of (some it) = some it.now
+now_of none = none
+
+mod _ (it text : List ℕ) where
+  pub front_is : (found : Option Text)
+      → elim found [
+          | some rest ↦ (len : ℕ) × StartsWith it text (some len) × (rest.now ≡ drop len text)
+          | none ↦ StartsWith it text none
+        ]
+      → without_front it text ≡ now_of found
+  front_is (some rest) (len, begins, same) = front_found it text len begins ∙ ap some (sym same)
+  front_is none differs = no_front it text differs
+
+  pub back_is : (found : Option Text)
+      → elim found [
+          | some rest ↦ (len : ℕ) × EndsWith it text (some len) × (rest.now ≡ drop_last len text)
+          | none ↦ EndsWith it text none
+        ]
+      → without_back it text ≡ now_of found
+  back_is (some rest) (len, ends, same) = back_found it text len ends ∙ ap some (sym same)
+  back_is none differs = no_back it text differs
+
+  pub begins_is : (found : Bool)
+      → elim found [ true ↦ (len : ℕ) × StartsWith it text (some len) | false ↦ StartsWith it text none ]
+      → starts it text ≡ found
+  begins_is true (len, begins) = starts_so it text len begins
+  begins_is false differs = starts_not it text differs

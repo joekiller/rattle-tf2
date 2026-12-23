@@ -1,0 +1,492 @@
+-- Rounding to whole numbers, casts to integers, and what `max` and `min` give.
+
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, ℕ, ◌^◌
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use
+    Float, binary32, canonicalize, down, fin, fits, inf, is_nan, nan, ratio_floor, ratio_round_half_up, ties_away, to_signed,
+    to_whole, toward_zero, up
+from RattleFloats.Ordered use Within
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.Compare use le_iff, lt_iff
+from RattleFloats.Proofs.Exact use //_pos, //_same
+from RattleFloats.Proofs.FloatOps use InRange, round_gives, val-zero
+from RattleFloats.Proofs.Fractions use //_le_iff
+from RattleFloats.Proofs.RoundRat use fl-nat
+from RattleFloats.Proofs.Rounding use fl-neg, fl_mono, fl_nonneg
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, signed, val
+from RattleIntegers.Integer use magnitude, neg_ℤ, negsuc, pos, positive_part, ℤ
+from RattleSep.Proofs.Ieee.Class use fits→Proper
+from RattleSep.Proofs.Ieee.Fits use down_pos
+from Rattle.core.specs.Numbers.F64.Plain use greatest, least
+from Rattle.core.specs.Numbers.Int.Conversions use float_as_unsigned
+from Rattle.float_facts.specs use Bounded, clamped, clamped_float, whole
+from Rattle.float_facts.specs.Lemmas.Steps use off_by, plain, tiny
+use native.Nat as Nat
+from reals.Rational.Rat use abs, max, min, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌//◌, ◌/◌, ◌<◌, ◌≤◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use Bool, false, false≢true, true
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+in_range : (x : ℚ) → abs x ≤ nat (2 ^ 24) → InRange binary32 x
+in_range x small =
+    (lin (small & Ord.neg-≤-abs ℚ_algebra x) (reify atom) unfold follows in tt,
+      lin (small & Ord.≤-abs ℚ_algebra x) (reify atom) unfold follows in tt)
+
+-- ---- Whole numbers
+
+abbrev count : Bool → ℕ → ℚ
+count s n = signed s (nat n)
+
+count_kept : (s : Bool) (n : ℕ) → N.◌≤◌ n (2 ^ 24) → fl binary32 (count s n) ≡ count s n
+count_kept false n few = fl-nat binary32 n few
+count_kept true n few = fl-neg binary32 _ ∙ ap neg (fl-nat binary32 n few)
+
+count_size : (s : Bool) (n : ℕ) → abs (count s n) ≡ nat n
+count_size false n = Ord.abs_of_nonneg ℚ_algebra (nat n) (Q.//_nonneg n 1)
+count_size true n = Ord.abs-neg ℚ_algebra (nat n) ∙ Ord.abs_of_nonneg ℚ_algebra (nat n) (Q.//_nonneg n 1)
+
+count_range : (s : Bool) (n : ℕ) → N.◌≤◌ n (2 ^ 24) → abs (count s n) ≤ nat (2 ^ 24)
+count_range s n few = subst (λ size. size ≤ nat (2 ^ 24)) (sym (count_size s n)) (Q.nat_mono n _ few)
+
+-- A float holds every whole number up to 2 ^ 24.
+pub count_is : (s : Bool) (n : ℕ) → N.◌≤◌ n (2 ^ 24) → HasVal (F.round binary32 s n 1) (count s n)
+count_is s n few =
+    let (finite, value) = round_gives binary32 s n 1 omega (inl (in_range _ (count_range s n few))) in
+    (finite, value ∙ count_kept s n few)
+
+floor_near : (a c : ℕ) → N.◌<◌ 0 c → (nat (N.◌/◌ a c) ≤ a // c) × (a // c ≤ nat (N.◌/◌ a c) + 𝟙)
+floor_near a c positive =
+    let n = N.◌/◌ a c in
+    let whole_and_rest = Nat.div-add-mod' a c in
+    let rest = Nat.mod-lt a positive in
+    let size = //_pos c 1 positive omega in
+    let low : nat n * nat c ≤ nat a = subst (λ x. x ≤ nat a) (Q.nat-mul n c) (Q.nat_mono _ _ omega) in
+    let high : nat a ≤ nat (N.◌+◌ n 1) * nat c = subst (λ x. nat a ≤ x) (Q.nat-mul (N.◌+◌ n 1) c) (Q.nat_mono _ _ omega) in
+    (Ord.mul_cancel ℚ_algebra _ _ _ size (lin (low & Q.//-mul a c positive) (reify atom) unfold follows in tt),
+      Ord.mul_cancel ℚ_algebra _ _ _ size
+        (lin (high & Q.//-mul a c positive & multiple (nat c) (Q.nat-add n 1)) (reify atom) unfold follows in tt))
+
+-- Rounding half up is rounding down after adding a half.
+nearest_near : (a c : ℕ) → N.◌<◌ 0 c → Within ℚ_algebra (1 // 2) (nat (ratio_round_half_up a c)) (a // c)
+nearest_near a c positive =
+    let doubled : N.◌+◌ (N.◌*◌ 2 a) c // N.◌*◌ 2 c ≡ a // c + 1 // 2 =
+      let size = //_pos (N.◌*◌ 2 c) 1 omega omega in
+      let whole = Q.//-mul (N.◌+◌ (N.◌*◌ 2 a) c) (N.◌*◌ 2 c) omega in
+      Q.≤_antisymm _ _
+        (Ord.mul_cancel ℚ_algebra _ _ _ size
+          (lin (whole & Q.nat-add (N.◌*◌ 2 a) c & Q.nat-mul 2 a & Q.//-mul a c positive & multiple (a // c + 1 // 2) (Q.nat-mul 2 c)) (reify atom) unfold follows in tt))
+        (Ord.mul_cancel ℚ_algebra _ _ _ size
+          (lin (whole & Q.nat-add (N.◌*◌ 2 a) c & Q.nat-mul 2 a & Q.//-mul a c positive & multiple (a // c + 1 // 2) (Q.nat-mul 2 c)) (reify atom) unfold follows in tt)) in
+    let near = floor_near (N.◌+◌ (N.◌*◌ 2 a) c) (N.◌*◌ 2 c) omega in
+    (lin (near & doubled) (reify atom) unfold follows in tt, lin (near & doubled) (reify atom) unfold follows in tt)
+
+-- A float that is rounded to a whole number, and how far that is from it.
+pub record Whole (x r : Float) (error : ℚ) : Type 0 where
+  pub sign : Bool
+  pub size : ℕ
+  pub few : N.◌≤◌ size (2 ^ 24)
+  pub is : HasVal r (count sign size)
+  pub near : Within ℚ_algebra error (count sign size) (val x)
+
+few_of : (n most : ℕ) (q : ℚ) → nat n ≤ q + 𝟙 → q ≤ nat most → N.◌≤◌ (suc most) (2 ^ 24) → N.◌≤◌ n (2 ^ 24)
+few_of n most q near small room =
+    Q.nat_reflects n _
+      (lin (near & small & Q.nat_mono _ _ room & Q.nat-add most 1 & ap nat (the_next most)) (reify atom) unfold follows in tt)
+  where
+    the_next : (k : ℕ) → N.◌+◌ k 1 ≡ suc k
+    the_next k = omega
+
+pub nearest_whole : (x : Float) (most : ℕ)
+    → IsFinite x
+    → abs (val x) ≤ nat most
+    → N.◌≤◌ (suc most) (2 ^ 24)
+    → Whole x (to_whole ties_away binary32 x) (1 // 2)
+unfolding val
+nearest_whole (fin false m e) most _ small room =
+    let near = nearest_near (N.◌*◌ m (up e)) (down e) (down_pos e) in
+    let q = N.◌*◌ m (up e) // down e in
+    let few = few_of (ratio_round_half_up (N.◌*◌ m (up e)) (down e)) most q
+      (lin near (reify atom) unfold follows in tt) (Q.≤_trans _ _ _ (Ord.≤-abs ℚ_algebra q) small) room in
+    record { sign = false; size = _; few = few; is = count_is false _ few; near = near }
+nearest_whole (fin true m e) most _ small room =
+    let near = nearest_near (N.◌*◌ m (up e)) (down e) (down_pos e) in
+    let q = N.◌*◌ m (up e) // down e in
+    let few = few_of (ratio_round_half_up (N.◌*◌ m (up e)) (down e)) most q
+      (lin near (reify atom) unfold follows in tt)
+      (lin (small & Ord.neg-≤-abs ℚ_algebra (neg q)) (reify atom) unfold follows in tt) room in
+    record {
+      sign = true;
+      size = _;
+      few = few;
+      is = count_is true _ few;
+      near = (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt);
+    }
+nearest_whole (inf _) _ never _ _ = absurd never
+nearest_whole (nan _ _ _) _ never _ _ = absurd never
+
+pub cut_whole : (x : Float) (most : ℕ)
+    → IsFinite x
+    → abs (val x) ≤ nat most
+    → N.◌≤◌ (suc most) (2 ^ 24)
+    → Whole x (to_whole toward_zero binary32 x) 𝟙
+unfolding val
+cut_whole (fin false m e) most _ small room =
+    let near = floor_near (N.◌*◌ m (up e)) (down e) (down_pos e) in
+    let q = N.◌*◌ m (up e) // down e in
+    let few = few_of (ratio_floor (N.◌*◌ m (up e)) (down e)) most q
+      (lin near (reify atom) unfold follows in tt) (Q.≤_trans _ _ _ (Ord.≤-abs ℚ_algebra q) small) room in
+    record {
+      sign = false;
+      size = _;
+      few = few;
+      is = count_is false _ few;
+      near = (lin near (reify atom) unfold follows in tt, near.1);
+    }
+cut_whole (fin true m e) most _ small room =
+    let near = floor_near (N.◌*◌ m (up e)) (down e) (down_pos e) in
+    let q = N.◌*◌ m (up e) // down e in
+    let few = few_of (ratio_floor (N.◌*◌ m (up e)) (down e)) most q
+      (lin near (reify atom) unfold follows in tt)
+      (lin (small & Ord.neg-≤-abs ℚ_algebra (neg q)) (reify atom) unfold follows in tt) room in
+    record {
+      sign = true;
+      size = _;
+      few = few;
+      is = count_is true _ few;
+      near = (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt);
+    }
+cut_whole (inf _) _ never _ _ = absurd never
+cut_whole (nan _ _ _) _ never _ _ = absurd never
+
+-- A cast to an integer keeps a whole number.
+same_count : (a c n : ℕ) → N.◌<◌ 0 c → a // c ≡ nat n → N.◌/◌ a c ≡ n
+same_count a c n positive same =
+    let crossed : nat a ≡ nat (N.◌*◌ n c) =
+      sym (Q.//-mul a c positive) ∙ ap (λ x. x * nat c) same ∙ sym (Q.nat-mul n c) in
+    let order = λ (i j : ℕ) (is : nat i ≡ nat j). Q.nat_reflects i j (lin is (reify atom) unfold follows in tt) in
+    let equal : a ≡ N.◌*◌ n c = Nat.le_antisymm (order _ _ crossed) (order _ _ (sym crossed)) in
+    ap (λ x. N.◌/◌ x c) equal ∙ Nat.mul-div_cancel n positive
+
+whole-neg : (n : ℕ) → whole (neg_ℤ (pos n)) ≡ neg (nat n)
+whole-neg N.zero = ring (reify atom) unfold alike in tt
+whole-neg (suc _) = refl
+
+signed_abs : (s : Bool) (a c : ℕ) → abs (signed s (a // c)) ≡ a // c
+signed_abs false a c = Ord.abs_of_nonneg ℚ_algebra _ (Q.//_nonneg a c)
+signed_abs true a c = Ord.abs-neg ℚ_algebra _ ∙ Ord.abs_of_nonneg ℚ_algebra _ (Q.//_nonneg a c)
+
+pub kept_by_cast : (bits : ℕ) (x : Float) (s : Bool) (n : ℕ)
+    → N.◌<◌ n (2 ^ bits)
+    → HasVal x (count s n)
+    → whole (to_signed bits x) ≡ count s n
+unfolding val
+kept_by_cast bits (fin t m e) s n few (_, is) =
+    let a = N.◌*◌ m (up e) in
+    let size : a // down e ≡ nat n = sym (signed_abs t a (down e)) ∙ ap abs is ∙ count_size s n in
+    let quotient = same_count a (down e) n (down_pos e) size in
+    go t (sym (ap (signed t) size) ∙ is) quotient
+  where
+    go : (sign : Bool) → signed sign (nat n) ≡ count s n → N.◌/◌ (N.◌*◌ m (up e)) (down e) ≡ n → whole (to_signed bits (fin sign m e)) ≡ count s n
+    go false same quotient =
+        let kept : N.min (N.◌/◌ (N.◌*◌ m (up e)) (down e)) (N.◌-◌ (2 ^ bits) 1) ≡ n = omega in ap nat kept ∙ same
+    go true same quotient =
+        let kept : N.min (N.◌/◌ (N.◌*◌ m (up e)) (down e)) (2 ^ bits) ≡ n = omega in
+        ap (λ k. whole (neg_ℤ (pos k))) kept ∙ whole-neg n ∙ same
+kept_by_cast _ (inf _) _ _ _ (never, _) = absurd never
+kept_by_cast _ (nan _ _ _) _ _ _ (never, _) = absurd never
+
+-- ---- A float from 0 to 255 as a byte
+
+not_negative : (p : ℤ) → neg (1 // 2) ≤ whole p → nat (positive_part p) ≡ whole p
+not_negative (pos n) _ = refl
+not_negative (negsuc n) low = absurd (lin (low & Q.nat_mono 1 (suc n) omega) (reify atom) unfold follows in tt)
+
+small_enough : (s : Bool) (n : ℕ) → count s n ≤ nat 255 + 1 // 2 → neg (1 // 2) ≤ count s n → N.◌<◌ n 256
+small_enough false n high _ =
+    let less : ¬ (N.◌≤◌ 256 n) = λ more. lin (high & Q.nat_mono 256 n more) (reify atom) unfold follows in tt in
+    omega only less
+small_enough true n _ low =
+    let less : ¬ (N.◌≤◌ 256 n) = λ more. lin (low & Q.nat_mono 256 n more) (reify atom) unfold follows in tt in
+    omega only less
+
+pub to_byte : (x r : Float) (n : ℕ)
+    → IsFinite x
+    → (𝟘 ≤ val x) × (val x ≤ nat 255)
+    → canonicalize r ≡ to_whole ties_away binary32 x
+    → n ≡ float_as_unsigned 8 r
+    → Within ℚ_algebra (1 // 2) (nat n) (val x)
+to_byte x r n finite (low, high) is cast =
+    let size : abs (val x) ≤ nat 255 = Ord.abs-≤ ℚ_algebra _ _ high (lin low (reify atom) unfold follows in tt) in
+    let it = nearest_whole x 255 finite size omega in
+    let above : neg (1 // 2) ≤ count it.sign it.size = lin (it.near & low) (reify atom) unfold follows in tt in
+    let few = small_enough it.sign it.size (lin (it.near & high) (reify atom) unfold follows in tt) above in
+    let kept = kept_by_cast 8 r it.sign it.size few (plain r _ is it.is) in
+    let same : nat n ≡ count it.sign it.size =
+      ap nat cast ∙ not_negative (to_signed 8 r) (subst (λ q. neg (1 // 2) ≤ q) (sym kept) above) ∙ kept in
+    subst (λ q. Within ℚ_algebra (1 // 2) q (val x)) (sym same) it.near
+
+-- ---- `x.max(0.0).min(high)`
+
+abbrev pub zero : Float
+zero = F.of_bits binary32 0
+
+mod _ (x y : Float) (x_finite : IsFinite x) (y_finite : IsFinite y) where
+  pub passes : F.lt x y ≡ true → val x < val y
+  passes is = (lt_iff x y x_finite y_finite).0 (T_of_true _ is)
+
+  pub fails : F.lt x y ≡ false → val y ≤ val x
+  fails is = Q.stable _ _ λ below. absurd (false≢true (sym is ∙ true_of_T _ ((lt_iff x y x_finite y_finite).1 below)))
+
+mod _ (x y : Float) (x_finite : IsFinite x) (y_finite : IsFinite y) where
+  pub at_most : F.le x y ≡ true → val x ≤ val y
+  at_most is = (le_iff x y x_finite y_finite).0 (T_of_true _ is)
+
+  pub more_than : F.le x y ≡ false → val y ≤ val x
+  more_than is = Q.stable _ _ λ below.
+    absurd (false≢true (sym is ∙ true_of_T _ ((le_iff x y x_finite y_finite).1 (Q.total _ _ below))))
+
+not_nan : (x : Float) → IsFinite x → is_nan x ≡ false
+not_nan (fin _ _ _) _ = refl
+not_nan (inf _) never = absurd never
+not_nan (nan _ _ _) never = absurd never
+
+pub least_val : (x y : Float) → IsFinite x → IsFinite y → HasVal (least x y) (min (val x) (val y))
+least_val x y x_finite y_finite = go (F.lt x y) refl
+  where
+    go : (test : Bool) → F.lt x y ≡ test → HasVal (least x y) (min (val x) (val y))
+    go true is =
+      let picked : least x y ≡ x = rw (is) refl in
+      subst (λ z. HasVal z (min (val x) (val y))) (sym picked)
+        (x_finite, sym (ℚ_algebra.min-eq_left (val x) (val y) (Q.total _ _ (passes x y x_finite y_finite is))))
+    go false is =
+      let picked : least x y ≡ y = rw (is, not_nan y y_finite) refl in
+      subst (λ z. HasVal z (min (val x) (val y))) (sym picked)
+        (y_finite, sym (ℚ_algebra.min-eq_right (val x) (val y) (fails x y x_finite y_finite is)))
+
+pub greatest_val : (x y : Float) → IsFinite x → IsFinite y → HasVal (greatest x y) (max (val x) (val y))
+greatest_val x y x_finite y_finite = go (F.lt y x) refl
+  where
+    go : (test : Bool) → F.lt y x ≡ test → HasVal (greatest x y) (max (val x) (val y))
+    go true is =
+      let picked : greatest x y ≡ x = rw (is) refl in
+      subst (λ z. HasVal z (max (val x) (val y))) (sym picked)
+        (x_finite, sym (ℚ_algebra.max-eq_left (val x) (val y) (Q.total _ _ (passes y x y_finite x_finite is))))
+    go false is =
+      let picked : greatest x y ≡ y = rw (is, not_nan y y_finite) refl in
+      subst (λ z. HasVal z (max (val x) (val y))) (sym picked)
+        (y_finite, sym (ℚ_algebra.max-eq_right (val x) (val y) (fails y x y_finite x_finite is)))
+
+pub zero_val : HasVal zero 𝟘
+unfolding val
+zero_val = (tt, //_same _ _ _ _ omega omega omega)
+
+none_left : (high : Float) → IsFinite high → 𝟘 ≤ val high → HasVal (least zero high) 𝟘
+none_left high finite room =
+    let it = least_val zero high zero_val.0 finite in
+    (it.0, it.1 ∙ ap (λ q. min q (val high)) zero_val.1 ∙ ℚ_algebra.min-eq_left 𝟘 (val high) room)
+
+pub clamp_is : (x high : Float) → IsFinite high → 𝟘 ≤ val high → HasVal (least (greatest x zero) high) (clamped_float (val high) x)
+clamp_is (fin s m e) high finite _ =
+    let raised = greatest_val (fin s m e) zero tt zero_val.0 in
+    let both = least_val _ high raised.0 finite in
+    (both.0, both.1 ∙ ap (λ q. min q (val high)) (raised.1 ∙ ap (max (val (fin s m e))) zero_val.1))
+clamp_is (inf false) (fin _ _ _) _ _ = (tt, refl)
+clamp_is (inf false) (inf _) never _ = absurd never
+clamp_is (inf false) (nan _ _ _) never _ = absurd never
+clamp_is (inf true) high finite room = none_left high finite room
+clamp_is (nan _ _ _) high finite room = none_left high finite room
+
+pub clamped_from : (high : ℚ) (x : Float) → 𝟘 ≤ high → (𝟘 ≤ clamped_float high x) × (clamped_float high x ≤ high)
+clamped_from high (fin s m e) room =
+    (Ord.≤-min ℚ_algebra _ _ _ (Ord.≤-max_right ℚ_algebra (val (fin s m e)) 𝟘) room, Ord.min-≤_right ℚ_algebra _ _)
+clamped_from high (inf false) room = (room, Ord.≤_refl ℚ_algebra _)
+clamped_from high (inf true) room = (Ord.≤_refl ℚ_algebra _, room)
+clamped_from high (nan _ _ _) room = (Ord.≤_refl ℚ_algebra _, room)
+
+-- ---- Constants
+
+abbrev pub one : Float
+one = F.of_bits binary32 1065353216
+
+abbrev pub f255 : Float
+f255 = F.of_bits binary32 1132396544
+
+pub one_val : HasVal one 𝟙
+unfolding val
+one_val = (tt, //_same _ _ _ _ omega omega omega)
+
+pub f255_val : HasVal f255 (nat 255)
+unfolding val
+f255_val = (tt, //_same _ _ _ _ omega omega omega)
+
+-- `x.max(0.0).min(high)`, step by step.
+pub clamp_steps : (x raised it high : Float) (h : ℚ) → HasVal high h → 𝟘 ≤ h
+    → raised ≡ greatest x zero → it ≡ least raised high → HasVal it (clamped_float h x)
+clamp_steps x raised it high h (finite, value) room is_raised is_it =
+    let both : it ≡ least (greatest x zero) high = is_it ∙ ap (λ y. least y high) is_raised in
+    let done = clamp_is x high finite (subst (λ q. 𝟘 ≤ q) (sym value) room) in
+    subst (λ y. HasVal y (clamped_float h x)) (sym both) (subst (λ q. HasVal (least (greatest x zero) high) (clamped_float q x)) value done)
+
+-- `x.max(0.0).min(255.0).round() as u8`
+pub clamped_byte : (x raised it r : Float) (n : ℕ)
+    → raised ≡ greatest x zero
+    → it ≡ least raised f255
+    → canonicalize r ≡ to_whole ties_away binary32 it
+    → n ≡ float_as_unsigned 8 r
+    → Within ℚ_algebra (1 // 2) (nat n) (clamped_float (nat 255) x)
+clamped_byte x raised it r n is_raised is_it is_round cast =
+    let room : 𝟘 ≤ nat 255 = Q.//_nonneg 255 1 in
+    let (finite, value) = clamp_steps x raised it f255 (nat 255) f255_val room is_raised is_it in
+    let from = subst (λ q. (𝟘 ≤ q) × (q ≤ nat 255)) (sym value) (clamped_from (nat 255) x room) in
+    subst (Within ℚ_algebra (1 // 2) (nat n)) value (to_byte it r n finite from is_round cast)
+
+-- ---- More on bounds
+
+-- A cast from a byte is exact.
+pub byte_is : (n : ℕ) → N.◌<◌ n (2 ^ 8) → HasVal (F.of_int binary32 (pos n)) (nat n)
+byte_is n small =
+    let (finite, value) = count_is false n omega in
+    (finite, value)
+
+-- Clamping brings a number no further from one that is in range.
+pub clamp_nearer : (high x exact error : ℚ) → 𝟘 ≤ exact → exact ≤ high → 𝟘 ≤ error → Within ℚ_algebra error x exact
+    → Within ℚ_algebra error (clamped high x) exact
+clamp_nearer high x exact error low most room (above, below) =
+    let raised : max x 𝟘 ≤ exact + error =
+      Ord.max-≤ ℚ_algebra _ _ _ above (lin (low & room) (reify atom) unfold follows in tt) in
+    let kept : exact - error ≤ max x 𝟘 =
+      Q.≤_trans _ _ _ (lin below (reify atom) unfold follows in tt) (Ord.≤-max_left ℚ_algebra x 𝟘) in
+    let floor : exact - error ≤ clamped high x =
+      Ord.≤-min ℚ_algebra _ _ _ kept (lin (most & room) (reify atom) unfold follows in tt) in
+    (Q.≤_trans _ _ _ (Ord.min-≤_left ℚ_algebra _ _) raised, lin floor (reify atom) unfold follows in tt)
+
+pub clamp_float_nearer : (high exact error : ℚ) (x : Float) → 𝟘 ≤ exact → exact ≤ high → 𝟘 ≤ error → IsFinite x
+    → Within ℚ_algebra error (val x) exact → Within ℚ_algebra error (clamped_float high x) exact
+clamp_float_nearer high exact error (fin s m e) low most room _ near = clamp_nearer high _ exact error low most room near
+clamp_float_nearer _ _ _ (inf _) _ _ _ never _ = absurd never
+clamp_float_nearer _ _ _ (nan _ _ _) _ _ _ never _ = absurd never
+
+-- Rounding keeps a number between 0 and 1 there.
+pub fl_part : (x : ℚ) → 𝟘 ≤ x → x ≤ 𝟙 → (𝟘 ≤ fl binary32 x) × (fl binary32 x ≤ 𝟙)
+fl_part x low high =
+    (fl_nonneg binary32 x low, subst (λ q. fl binary32 x ≤ q) (fl-nat binary32 1 omega) (fl_mono binary32 x 𝟙 high))
+
+-- ---- `max` and `min` bring numbers no further apart.
+
+pub max_near : (a b c d error : ℚ) → Within ℚ_algebra error a b → Within ℚ_algebra error c d → Within ℚ_algebra error (max a c) (max b d)
+max_near a b c d error first second = (one a b c d first.0 second.0, one b a d c first.1 second.1)
+  where
+    one : (a b c d : ℚ) → a ≤ b + error → c ≤ d + error → max a c ≤ max b d + error
+    one a b c d first second =
+      Ord.max-≤ ℚ_algebra _ _ _
+        (lin (first & Ord.≤-max_left ℚ_algebra b d) (reify atom) unfold follows in tt)
+        (lin (second & Ord.≤-max_right ℚ_algebra b d) (reify atom) unfold follows in tt)
+
+pub min_near : (a b c d error : ℚ) → Within ℚ_algebra error a b → Within ℚ_algebra error c d → Within ℚ_algebra error (min a c) (min b d)
+min_near a b c d error first second = (one a b c d first.0 second.0, one b a d c first.1 second.1)
+  where
+    one : (a b c d : ℚ) → a ≤ b + error → c ≤ d + error → min a c ≤ min b d + error
+    one a b c d first second =
+      let low : min a c - error ≤ min b d = Ord.≤-min ℚ_algebra _ _ _
+        (lin (first & Ord.min-≤_left ℚ_algebra a c) (reify atom) unfold follows in tt)
+        (lin (second & Ord.min-≤_right ℚ_algebra a c) (reify atom) unfold follows in tt) in
+      lin low (reify atom) unfold follows in tt
+
+pub same_near : (a error : ℚ) → 𝟘 ≤ error → Within ℚ_algebra error a a
+same_near a error room = (lin room (reify atom) unfold follows in tt, lin room (reify atom) unfold follows in tt)
+
+-- ---- Products
+
+abbrev pub Up : (most x : ℚ) → Type 0
+Up most x = (neg most ≤ x) × (x ≤ most)
+
+pub product_up : (a b u v : ℚ) → Up a u → Up b v → Up (a * b) (u * v)
+product_up a b u v (u_low, u_high) (v_low, v_high) =
+    (lin (u_low ✕ v_low & u_high ✕ v_high) (reify atom) unfold follows in tt,
+      lin (u_low ✕ v_high & u_high ✕ v_low) (reify atom) unfold follows in tt)
+
+-- The error of a product, from each factor's error and size.
+pub product_near : (a a' x x' e f most_a most_x : ℚ)
+    → Within ℚ_algebra e a a' → Within ℚ_algebra f x x' → Up most_a a' → Up most_x x
+    → Within ℚ_algebra (e * most_x + f * most_a) (a * x) (a' * x')
+product_near a a' x x' e f most_a most_x first second a_size x_size =
+    let one = product_up e most_x (a - a') x
+      (lin first (reify atom) unfold follows in tt, lin first (reify atom) unfold follows in tt) x_size in
+    let two = product_up f most_a (x - x') a'
+      (lin second (reify atom) unfold follows in tt, lin second (reify atom) unfold follows in tt) a_size in
+    (lin (one & two) (reify atom) unfold follows in tt, lin (one & two) (reify atom) unfold follows in tt)
+
+-- ---- Any `f32`
+
+below_overflow : (x : Float) → T (fits binary32 x) → IsFinite x → val x ≤ nat (2 ^ 128)
+unfolding val
+below_overflow (fin false N.zero e) _ _ =
+    Q.≤_trans _ _ _ (lin (Q.//_nonneg 0 1 & val-zero false e) (reify atom) unfold follows in tt) (Q.//_nonneg (2 ^ 128) 1)
+below_overflow (fin false (suc m) e) it _ =
+    (//_le_iff _ _ _ 1 (down_pos e) omega).1 (omega only (fits→Proper binary32 false m e it).3)
+below_overflow (fin true m e) _ _ =
+    lin (Q.//_nonneg (N.◌*◌ m (up e)) (down e) & Q.//_nonneg (2 ^ 128) 1) (reify atom) unfold follows in tt
+below_overflow (inf _) _ never = absurd never
+below_overflow (nan _ _ _) _ never = absurd never
+
+pub clamped_low : (x : ℚ) → x ≤ 𝟘 → clamped 𝟙 x ≡ 𝟘
+clamped_low x low = ap (λ q. min q 𝟙) (ℚ_algebra.max-eq_right x 𝟘 low) ∙ ℚ_algebra.min-eq_left 𝟘 𝟙 (Q.//_nonneg 1 1)
+
+pub clamped_high : (x : ℚ) → 𝟙 ≤ x → clamped 𝟙 x ≡ 𝟙
+clamped_high x high = ℚ_algebra.min-eq_right (max x 𝟘) 𝟙 (Q.≤_trans _ _ _ high (Ord.≤-max_left ℚ_algebra x 𝟘))
+
+-- Rounding stays on the same side of 0 and of 1.
+pub clamped_fl : (x : ℚ) → Within ℚ_algebra tiny (clamped 𝟙 (fl binary32 x)) (clamped 𝟙 x)
+clamped_fl x =
+    let zero_kept = fl-nat binary32 0 omega in
+    let one_kept = fl-nat binary32 1 omega in
+    let some : 𝟘 ≤ tiny = Q.//_nonneg 1 (2 ^ 23) in
+    elim (Q.≤_dec x 𝟘) [
+      | inl low ↦
+          let low' : fl binary32 x ≤ 𝟘 = subst (λ q. fl binary32 x ≤ q) zero_kept (fl_mono binary32 x 𝟘 low) in
+          let one = clamped_low (fl binary32 x) low' in
+          let two = clamped_low x low in
+          (lin (one & two & some) (reify atom) unfold follows in tt, lin (one & two & some) (reify atom) unfold follows in tt)
+      | inr above ↦ elim (Q.≤_dec 𝟙 x) [
+          | inl high ↦
+              let high' : 𝟙 ≤ fl binary32 x = subst (λ q. q ≤ fl binary32 x) one_kept (fl_mono binary32 𝟙 x high) in
+              let one = clamped_high (fl binary32 x) high' in
+              let two = clamped_high x high in
+              (lin (one & two & some) (reify atom) unfold follows in tt, lin (one & two & some) (reify atom) unfold follows in tt)
+          | inr below ↦
+              let from_0 = Q.total _ _ above in
+              let to_1 = Q.total _ _ below in
+              let bounded : Bounded 1 x = (lin from_0 (reify atom) unfold follows in tt, to_1) in
+              let near = off_by 1 x omega bounded in
+              let same : clamped 𝟙 x ≡ x = ap (λ q. min q 𝟙) (ℚ_algebra.max-eq_left x 𝟘 from_0) ∙ ℚ_algebra.min-eq_left x 𝟙 to_1 in
+              let kept = clamp_nearer 𝟙 (fl binary32 x) x tiny from_0 to_1 some
+                (lin near (reify atom) unfold follows in tt, lin near (reify atom) unfold follows in tt) in
+              (lin (kept & same) (reify atom) unfold follows in tt, lin (kept & same) (reify atom) unfold follows in tt)
+        ]
+    ]
+
+pub from_f32 : (x : Float) → T (fits binary32 x) → IsFinite x → (neg (nat (2 ^ 128)) ≤ val x) × (val x ≤ nat (2 ^ 128))
+unfolding fits val
+from_f32 (fin true m e) it finite =
+    (lin (below_overflow (fin false m e) it finite) (reify atom) unfold follows in tt, below_overflow (fin true m e) it finite)
+from_f32 (fin false m e) it finite =
+    (lin (Q.//_nonneg (N.◌*◌ m (up e)) (down e) & Q.//_nonneg (2 ^ 128) 1) (reify atom) unfold follows in tt,
+      below_overflow (fin false m e) it finite)
+from_f32 (inf _) _ never = absurd never
+from_f32 (nan _ _ _) _ never = absurd never
+
+-- ---- Clamping what is in range already
+
+pub kept : (high q : ℚ) → 𝟘 ≤ q → q ≤ high → clamped high q ≡ q
+kept high q low most = ap (λ y. min y high) (ℚ_algebra.max-eq_left q 𝟘 low) ∙ ℚ_algebra.min-eq_left q high most
+
+pub kept_float : (high : ℚ) (x : Float) → IsFinite x → 𝟘 ≤ val x → val x ≤ high → clamped_float high x ≡ val x
+kept_float high (fin s m e) _ low most = kept high (val (fin s m e)) low most
+kept_float _ (inf _) never _ _ = absurd never
+kept_float _ (nan _ _ _) never _ _ = absurd never
