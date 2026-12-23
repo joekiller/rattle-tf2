@@ -9,6 +9,7 @@ from Rattle.core.specs.Text.Str.Pattern use EndIs, Implies, IsAmong, IsFirstMatc
 from Rattle.core.specs.Text.Str.Split use FindsFirst, Onward, Splitting, Text, YieldsPart, searching
 from Rattle.core.specs.Text.Utf8 use IsFirst, encode
 from Rattle.core.specs.Text.Char use is_whitespace
+from Rattle.nice_colors.specs.Lemmas.Parts use HasNone, parts_alone, parts_until
 from Rattle.nice_colors.specs.Text use ArePieces, Piece, is_separator, onto_first, parts, unless_empty
 from Rattle.text_facts.specs use is_empty
 from native.List use drop, get_elem?, length
@@ -37,19 +38,6 @@ parts_left none = []
 parts_left (some it) = parts it.rest
 
 -- ---- Lists of bytes
-
-abbrev pub HasNone : List ℕ → Type 0
-HasNone text = (i byte : ℕ) → get_elem? text i ≡ some byte → is_separator byte ≡ false
-
-pub parts_alone : (text : List ℕ) → HasNone text → parts text ≡ text ∷ []
-parts_alone [] _ = refl
-parts_alone (byte ∷ rest) clear = grind (parts_alone rest λ i. clear (suc i), clear 0 byte refl)
-
-pub parts_until : (before after : List ℕ) (byte : ℕ) → HasNone before → is_separator byte ≡ true
-    → parts (before ++ (byte ∷ after)) ≡ before ∷ parts after
-parts_until [] after byte _ separates = grind only separates
-parts_until (first ∷ rest) after byte clear separates =
-    grind (parts_until rest after byte (λ i. clear (suc i)) separates, clear 0 first refl)
 
 in_bounds : (text : List ℕ) (i byte : ℕ) → get_elem? text i ≡ some byte → i < length text
 in_bounds [] i byte is = grind only is

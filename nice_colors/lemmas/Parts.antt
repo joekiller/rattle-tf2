@@ -1,0 +1,22 @@
+-- Where `parts` cuts a text.
+
+from Prim.Native.Nat use suc, ℕ
+from Rattle.nice_colors.specs.Text use is_separator, onto_first, parts
+from native.List use get_elem?
+from std.Bool use false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+abbrev pub HasNone : List ℕ → Type 0
+HasNone text = (i byte : ℕ) → get_elem? text i ≡ some byte → is_separator byte ≡ false
+
+pub parts_alone : (text : List ℕ) → HasNone text → parts text ≡ text ∷ []
+parts_alone [] _ = refl
+parts_alone (byte ∷ rest) clear = grind (parts_alone rest λ i. clear (suc i), clear 0 byte refl)
+
+pub parts_until : (before after : List ℕ) (byte : ℕ) → HasNone before → is_separator byte ≡ true
+    → parts (before ++ (byte ∷ after)) ≡ before ∷ parts after
+parts_until [] after byte _ separates = grind only separates
+parts_until (first ∷ rest) after byte clear separates =
+    grind (parts_until rest after byte (λ i. clear (suc i)) separates, clear 0 first refl)

@@ -1,0 +1,207 @@
+-- `rgb(RED GREEN BLUE)`, as `to_rgb_string` writes it, reads as the same color again.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+use Prim.Native.Nat as N
+from Rattle.core.specs.Lemmas.Numbers.Decimal use is_numeral
+from Rattle.core.specs.Numbers.Decimal use AreDigits, of_natural
+from Rattle.core.specs.Text.Char use is_whitespace
+from Rattle.core.specs.Text.Str.Pattern use EndIs, Matcher, Strips, Trims, another, nothing
+from Rattle.core.specs.Text.Utf8 use IsFirst, IsLast, encode
+from Rattle.nice_colors.specs use Color, rgb_text
+from Rattle.nice_colors.specs.Lemmas.Parts use HasNone, parts_alone, parts_until
+from Rattle.nice_colors.specs.Lemmas.RoundTrip use IsColor
+from Rattle.nice_colors.specs.Shades use NearHalf
+from Rattle.nice_colors.specs.Text use
+    ArePieces, IsAmount, IsRgb, Piece, Read, ReadsColor, ReadsRgb, channel_of, i64_max, inside, parts, percent_sign, rgb_of, rgb_open, rgba_open, unless_empty
+from Rattle.text_facts.specs use Gives, integer, is_empty, then, without_back
+from Rattle.text_facts.specs.Lemmas.Ends use back_found
+from Rattle.text_facts.specs.Lemmas.Numbers use integer_is
+from RattleFloats.Ieee use Float
+from RattleFloats.Ordered use Within
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use pos
+from RattleIntegers.Proofs.Integer use integers
+from native.Bool use eqb
+from native.List use drop, length, lengths, take
+from reals.Rational.Rat use nat, ℚ, 𝟙, ◌+◌ as ◌+ℚ◌, ◌//◌, ◌≤◌ as ◌≤ℚ◌
+use reals.Rational.RatLaws as Q
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Bool use Bool, false, true
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Digits
+
+no_separator : (text : List ℕ) → AreDigits text → HasNone text
+no_separator [] _ i byte is = grind only is
+no_separator (_ ∷ _) (first, _) zero byte is = grind only (is, first)
+no_separator (_ ∷ rest) (_, later) (suc i) byte is = no_separator rest later i byte is
+
+-- ---- Trimming takes nothing off
+
+stays : (matches : Matcher) (cut : ℕ → List ℕ → List ℕ) (whole rest : List ℕ)
+    → ((len : ℕ) → ¬ matches whole (some len))
+    → Strips matches cut whole rest
+    → rest ≡ whole
+stays matches cut whole _ never nothing = refl
+stays matches cut whole _ never (another text len earlier found) =
+    absurd (never len (subst (λ it. matches it (some len)) (stays matches cut whole text never earlier) found))
+
+digits_end : (rest tail : List ℕ) → AreDigits (rest ++ tail) → AreDigits tail
+digits_end [] tail all = all
+digits_end (_ ∷ rest) tail (_, later) = digits_end rest tail later
+
+digits_front : (front rest : List ℕ) → AreDigits (front ++ rest) → AreDigits front
+digits_front [] rest _ = tt
+digits_front (_ ∷ front) rest (first, later) = (first, digits_front front rest later)
+
+not_white : (c : ℕ) → AreDigits (encode c) → is_whitespace c ≡ false
+not_white c digits = grind (digits)
+
+trims_nothing : (whole rest : List ℕ) → AreDigits whole → Trims is_whitespace whole rest → rest ≡ whole
+trims_nothing whole rest digits (middle, (from_front, _), (from_back, _)) =
+    let one = stays _ _ whole middle
+      (λ _ (c, after, (_, is), white, _).
+        grind only (white, not_white c (digits_front (encode c) after (subst AreDigits is digits)))) from_front in
+    let digits' : AreDigits middle = subst AreDigits (sym one) digits in
+    let two = stays _ _ middle rest
+      (λ _ (c, before, (_, is), white, _).
+        grind only (white, not_white c (digits_end before (encode c) (subst AreDigits is digits')))) from_back in
+    two ∙ one
+
+-- ---- One of the three numbers
+
+no_percent : (text : List ℕ) → AreDigits text → without_back percent_sign text ≡ none
+no_percent text digits = by_size (length text - 1) (drop (length text - 1) text) refl
+  where
+    tail_is : (at : ℕ) → AreDigits (drop at text)
+    tail_is at = from_there text at digits
+      where
+        from_there : (text : List ℕ) (at : ℕ) → AreDigits text → AreDigits (drop at text)
+        from_there [] zero _ = tt
+        from_there [] (suc _) _ = tt
+        from_there (_ ∷ _) zero all = all
+        from_there (_ ∷ rest) (suc at) (_, later) = from_there rest at later
+    by_size : (at : ℕ) (tail : List ℕ) → drop (length text - 1) text ≡ tail → without_back percent_sign text ≡ none
+    by_size _ [] is = grind only (is)
+    by_size _ (byte ∷ rest) is =
+      let (first, _) = subst AreDigits is (tail_is (length text - 1)) in
+      grind only (is, first)
+
+one_channel : (n : ℕ) → n < 256 → channel_of (of_natural n) ≡ some (nat n)
+one_channel n small =
+    let (there, digits, value) = is_numeral n in
+    let reads : integer i64_max (of_natural n) ≡ some (pos n) =
+      (integer_is i64_max (of_natural n) (pos n)).1 (n, inl (inl (is_numeral n), omega only small, refl)) in
+    let fits : N.◌<◌ n 256 = small in
+    rw (no_percent (of_natural n) digits, reads) (grind (fits))
+
+same_byte : (a b : ℕ) → NearHalf 1024 a (nat b) → a ≡ b
+same_byte a b near =
+    let below : (m n : ℕ) → nat m ≤ℚ nat n +ℚ 3 // 4 → m ≤ n = λ m n less.
+      let not_above : ¬ (n < m) = λ above.
+        lin (less & Q.nat_mono (n + 1) m omega & Q.nat-add n 1) (reify atom) unfold follows in tt in
+      omega only not_above in
+    let one = below a b (lin near (reify atom) unfold follows in tt) in
+    let two = below b a (lin near (reify atom) unfold follows in tt) in
+    omega only (one, two)
+
+-- ---- The whole text
+
+abbrev three : (one two other : List ℕ) → List ℕ
+three one two other = one ++ (32 ∷ (two ++ (32 ∷ other)))
+
+abbrev body_of : Color → List ℕ
+body_of it = three (of_natural it.red) (of_natural it.green) (of_natural it.blue)
+
+past : (front back : List ℕ) → (length (front ++ back) - length back ≡ length front)
+    × (drop (length front) (front ++ back) ≡ back) × (take (length front) (front ++ back) ≡ front)
+past [] back = (omega, refl, refl)
+past (byte ∷ front) back =
+    let (size, rest, first) = past front back in
+    (grind lengths, rest, ap (λ it. byte ∷ it) first)
+
+closes : (body : List ℕ) → without_back [ 41 ] (body ++ [ 41 ]) ≡ some body
+closes body =
+    let (size, rest, first) = past body [ 41 ] in
+    back_found [ 41 ] (body ++ [ 41 ]) 1 (refl, rw size rest) ∙ ap some (rw size first)
+
+joined : (one two other : List ℕ)
+    → one ++ [ 32 ] ++ two ++ [ 32 ] ++ other ++ [ 41 ] ≡ three one two other ++ [ 41 ]
+joined one two other =
+    grind (append_assoc one [ 32 ] two, append_assoc one (32 ∷ two) [ 32 ], append_assoc one (32 ∷ (two ++ [ 32 ])) other,
+      append_assoc two [ 32 ] other)
+
+abbrev named : Option (List ℕ) → Option (List ℕ × Bool)
+named found = then found λ it. some (it, false)
+
+abbrev closed : List ℕ → Option (List ℕ × Bool)
+closed rest = named (without_back [ 41 ] rest)
+
+opened : (it : Color) → inside rgb_open rgba_open (rgb_text it) ≡ some (body_of it, false)
+opened it =
+    ap closed (joined (of_natural it.red) (of_natural it.green) (of_natural it.blue)) ∙ ap named (closes (body_of it))
+
+cut_up : (one two other : List ℕ) → AreDigits one → AreDigits two → AreDigits other
+    → parts (three one two other) ≡ one ∷ (two ∷ (other ∷ []))
+cut_up one two other digits digits' digits'' =
+    parts_until one (two ++ (32 ∷ other)) 32 (no_separator one digits) refl
+      ∙ ap (λ it. one ∷ it) (parts_until two other 32 (no_separator two digits') refl
+        ∙ ap (λ it. two ∷ it) (parts_alone other (no_separator other digits'')))
+
+kept : (n : ℕ) (it : Piece) (others : List Piece) → it.now ≡ of_natural n → unless_empty it others ≡ it ∷ others
+kept n it others is = by_size it.now refl
+  where
+    by_size : (text : List ℕ) → it.now ≡ text → unless_empty it others ≡ it ∷ others
+    by_size [] none_there = absurd ((is_numeral n).0 (sym is ∙ none_there))
+    by_size (_ ∷ _) some_there = rw some_there refl
+
+abbrev Says : Read → Option (List ℕ × Bool) → Type 0
+Says result found = elim found [
+  | some (body, has_alpha) ↦ (pieces : List Piece) × ArePieces (parts body) pieces × IsRgb result (rgb_of has_alpha pieces)
+  | none ↦ result ≡ none
+]
+
+-- The text that `to_rgb_string` writes gives the color, and an alpha of 1.
+pub rgb_back : (it : Color) (result : Read) → IsColor it → ReadsRgb (rgb_text it) result
+    → (alpha : Float) × (result ≡ some (it, alpha)) × IsAmount alpha 𝟙
+rgb_back it result (red, green, blue) reads = from_body (subst (Says result) (opened it) reads)
+  where
+    digits_of : (n : ℕ) → AreDigits (of_natural n)
+    digits_of n = let (_, digits, _) = is_numeral n in digits
+    values : (found : Read) → IsRgb found (some (record { red = nat it.red; green = nat it.green; blue = nat it.blue; }, 𝟙))
+        → (alpha : Float) × (found ≡ some (it, alpha)) × IsAmount alpha 𝟙
+    values (some (back, alpha)) ((near_red, near_green, near_blue), amount) =
+      let one = same_byte back.red it.red near_red in
+      let two = same_byte back.green it.green near_green in
+      let other = same_byte back.blue it.blue near_blue in
+      (alpha, grind only (one, two, other), amount)
+    values none missing = absurd missing
+    from_body : Says result (some (body_of it, false)) → (alpha : Float) × (result ≡ some (it, alpha)) × IsAmount alpha 𝟙
+    from_body (pieces, are, is) =
+      let cut = cut_up (of_natural it.red) (of_natural it.green) (of_natural it.blue) (digits_of it.red) (digits_of it.green) (digits_of it.blue) in
+      let (r, rest, trims, (g, rest', trims', (b, rest'', trims'', done, last), later'), later) = subst (λ found. ArePieces found pieces) cut are in
+      let r_is = trims_nothing (of_natural it.red) r.now (digits_of it.red) trims in
+      let g_is = trims_nothing (of_natural it.green) g.now (digits_of it.green) trims' in
+      let b_is = trims_nothing (of_natural it.blue) b.now (digits_of it.blue) trims'' in
+      let pieces_are : pieces ≡ r ∷ (g ∷ (b ∷ [])) =
+        later ∙ kept it.red r rest r_is
+          ∙ ap (λ others. r ∷ others) (later' ∙ kept it.green g rest' g_is
+            ∙ ap (λ others. g ∷ others) (last ∙ kept it.blue b rest'' b_is ∙ ap (λ others. b ∷ others) done)) in
+      let exact : rgb_of false pieces ≡ some (record { red = nat it.red; green = nat it.green; blue = nat it.blue; }, 𝟙) =
+        rw (pieces_are, r_is, g_is, b_is, one_channel it.red red, one_channel it.green green, one_channel it.blue blue) refl in
+      values result (subst (IsRgb result) exact is)
+
+ok_is : {Error : Type 0} (it color : Color) (result : Result Color Error) → Gives (some color) result → color ≡ it → result ≡ Ok it
+ok_is it color (Ok back) is same = grind only (is, same)
+ok_is it color (Err _) is _ = grind only is
+
+-- And so it does where any kind of text can stand, as with `from_str`.
+pub parses_back : {Error : Type 0} (it : Color) (result : Result Color Error) → IsColor it → ReadsColor (rgb_text it) result
+    → result ≡ Ok it
+parses_back it result fine (some color, (alpha, reads), gives) =
+    let (_, same, _) = rgb_back it (some (color, alpha)) fine reads in ok_is it color result gives (grind only same)
+parses_back it result fine (none, reads, _) = let (_, missing, _) = rgb_back it none fine reads in grind only missing

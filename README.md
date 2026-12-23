@@ -196,8 +196,8 @@ Rounding to a whole number is off by up to 1/2 itself. The bounds below are what
 - **Darkening and blending:** each value is within 1/1024 of the exact one, for any amount.
 - **HSL to RGB:** within 1/64, as CSS Color Module Level 3 defines it. RGB to HSL gives a hue, a saturation and a lightness that this
   definition takes back to within 1/16 of each value.
-- **There and back:** a color turned into HSL and back is the same one, for all 16,777,216. So is one that is written in hexadecimal and
-  read, or turned into a number and back.
+- **There and back:** a color turned into HSL and back is the same one, for all 16,777,216. So is one that is written in hexadecimal or
+  as `rgb()` and read, or turned into a number and back.
 - **Lightening, saturating, desaturating and turning the hue:** within 1/60 of what the exact change gives, for amounts up to 1,048,576, and within
   1/64 for turns of up to 32,768 degrees.
 - **Writing `rgb()`, `rgba()`, `hsl()` and `hsla()`:** the text is the one that `specs/Lib.antt` defines. Hues are rounded to whole
@@ -208,7 +208,8 @@ Rounding to a whole number is off by up to 1/2 itself. The bounds below are what
 What no contract covers, so that only tests back it:
 
 - Changing a color by an amount that is infinite, isn't a number or is above those limits, except in `darken` and `blend`.
-- That the text of `rgb()` and its like is read back as the same color.
+- That the text of `rgba()` is read back as the same color and alpha. The text of `hsl()` and `hsla()` needn't be: its hue is a whole
+  number of degrees.
 - What the errors say.
 
 `specs/Text.antt` follows the original where CSS is stricter: commas and spaces are the same, `0.5` counts as `50%`, and a whole alpha
