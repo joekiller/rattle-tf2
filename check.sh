@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the six ports, tf2_schema and tf2_item, and the crates of rattle-extras under them, and runs their unit and doc tests with stable rustc,
+# Builds the six ports and tf2_item, and the crates of rattle-extras under them, and runs their unit and doc tests with stable rustc,
 # without Cargo or any crate from outside. This says nothing about Rattle, nor about contracts, which Rust can't read.
 # With the game's folder `tf`, as in `./check.sh ~/tf`, it also compares the tables of tf2_enum with the game's files,
 # and checks what the proofs of tf2_item ask of them.
@@ -43,13 +43,13 @@ check "$extras" op_ex
 check "$extras" repr_enum
 check "$extras" digest
 check "$extras" keyvalues
+check "$extras" tf2_schema keyvalues
 check "$ports" nice_colors
 check "$ports" tf2_price op_ex
 check "$ports" tf2_enum repr_enum
 check "$ports" tf2_sku repr_enum tf2_enum
 check "$ports" steam_totp digest
 check "$ports" steam_machine_id digest
-check "$ports" tf2_schema keyvalues
 check "$ports" tf2_item keyvalues tf2_enum tf2_schema tf2_sku
 
 if [ -n "$game" ]; then

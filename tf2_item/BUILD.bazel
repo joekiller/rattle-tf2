@@ -6,10 +6,10 @@ rattle_library(
     name = "tf2_item",
     deps = [
         "//tf2_enum",
-        "//tf2_schema",
         "//tf2_sku",
         "@rattle//library/std",
         "@rattle_extras//keyvalues",
+        "@rattle_extras//tf2_schema",
     ],
 )
 
