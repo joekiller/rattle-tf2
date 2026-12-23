@@ -25,7 +25,7 @@ impl Class {
     /// Gets the set of stock weapons available to the class.
     #[total]
     pub fn stock_weapons(&self) -> &'static [StockWeapon]
-        ensures { (weapon : _) → specs.has_weapon weapon result.now ≡ specs.uses self.now weapon }
+        ensures { (weapon : _) → specs.has_weapon weapon result.now ≡ specs.lists self.now weapon }
     {
         StockWeapon::class_stock_weapons(*self)
     }

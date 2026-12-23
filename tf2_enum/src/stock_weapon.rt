@@ -216,10 +216,11 @@ impl StockWeapon {
         false
     }
     
-    /// Gets the stock weapons available to a specific class.
+    /// Gets the stock weapons available to a specific class. The Engineer's leave out [`StockWeapon::PDA`]: it is in the
+    /// item schema, but the game doesn't use it.
     #[total]
     pub fn class_stock_weapons(class: Class) -> &'static [StockWeapon]
-        ensures { (weapon : _) → specs.has_weapon weapon result.now ≡ specs.uses class weapon }
+        ensures { (weapon : _) → specs.has_weapon weapon result.now ≡ specs.lists class weapon }
     {
         match class {
             Class::Scout => &[Self::Scattergun, Self::Pistol, Self::Bat],
@@ -229,7 +230,7 @@ impl StockWeapon {
             Class::Spy => &[Self::Revolver, Self::Knife, Self::DisguiseKit, Self::InvisWatch],
             Class::Heavy => &[Self::Minigun, Self::Shotgun, Self::Fists],
             Class::Soldier => &[Self::RocketLauncher, Self::Shotgun, Self::Shovel],
-            Class::Engineer => &[Self::Shotgun, Self::Pistol, Self::Wrench, Self::ConstructionPDA, Self::DestructionPDA, Self::PDA],
+            Class::Engineer => &[Self::Shotgun, Self::Pistol, Self::Wrench, Self::ConstructionPDA, Self::DestructionPDA],
             Class::Medic => &[Self::SyringeGun, Self::MediGun, Self::Bonesaw],
         }
     }
@@ -334,10 +335,13 @@ mod tests {
     }
     
     #[test]
-    fn regression_classes_list_the_weapons_that_they_use() {
+    fn classes_list_the_weapons_that_they_use() {
         for class in <Class as repr_enum::Enumerated>::iter() {
             for weapon in <StockWeapon as repr_enum::Enumerated>::iter() {
-                assert_eq!(class.stock_weapons().contains(&weapon), weapon.used_by_class(class), "{class}, {weapon}");
+                // The PDA is left out on purpose.
+                let is_listed = weapon.used_by_class(class) && weapon != StockWeapon::PDA;
+                
+                assert_eq!(class.stock_weapons().contains(&weapon), is_listed, "{class}, {weapon}");
             }
         }
     }

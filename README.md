@@ -109,7 +109,7 @@ What no contract covers, so that only tests back it:
 ### What is proved of `tf2_enum`
 
 The tables are data: a proof can't show that a number or a name is the one that the game uses. What it can show is that the tables fit
-together, and five of the bugs in [BUGS.md](BUGS.md) turned up that way.
+together, and four of the bugs in [BUGS.md](BUGS.md) turned up that way.
 
 - **Names:** `from_str` reads just the names of the 27 enums, each as the variant that has it, and nothing else.
 - **Numbers:** `try_from` and `u32::from`, for the 16 enums that have numbers. No two in a table share one, so each is read back as it
@@ -118,8 +118,9 @@ together, and five of the bugs in [BUGS.md](BUGS.md) turned up that way.
   every color stands for the one that has it. Where qualities share one, it is the one that the original gives. Both colors of a
   paint are read back, and `is_team_paint` is whether they differ.
 - **Items:** `defindex` and `from_defindex` of paints, strange parts and stock weapons, each read back as it was.
-- **Stock weapons:** `Class::stock_weapons` lists a weapon just if `used_by_class` says so, and `ItemSlot::stock_weapons` just if
-  `item_slot` is that slot. The Shotgun is in two. `econ_defindex` is the last of a weapon's items, if it has more than one.
+- **Stock weapons:** `Class::stock_weapons` lists a weapon just if `used_by_class` says so, but for the Engineer's `PDA`, which the
+  game doesn't use and the original leaves out on purpose. `ItemSlot::stock_weapons` lists one just if `item_slot` is that slot. The
+  Shotgun is in two. `econ_defindex` is the last of a weapon's items, if it has more than one.
 - **Levels:** each rank's levels count up from 0, and `score_level` gives the first one whose required score is above the score, or the last.
 - **Strange parts and kinds of scores:** each strange part has a kind of score, and back. `is_cosmetic_part` agrees with the part's own
   name, which `from_strange_part_name` reads back.

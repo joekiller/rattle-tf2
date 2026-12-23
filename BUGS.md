@@ -57,7 +57,6 @@ inputs (prices, SKUs, colors, codes and machine IDs).
 | `item_slot.rs`, `stock_weapons` | Melee lists the Bottle twice | Once | Seen |
 | `stock_weapon.rs`, `item_slot` | The Bottle is a secondary weapon, though `ItemSlot::Melee` lists it | Melee | Seen |
 | `stock_weapon.rs`, `econ_defindex` | `None` for the Medi Gun, the Invis Watch and the Construction PDA, which have one. The docs name just three others that don't. | 211, 212 and 737, the last of each one's `defindexes` | Seen |
-| `stock_weapon.rs`, `class_stock_weapons` | The Engineer's leave out `PDA`, which only the Engineer uses, says `used_by_classes` | List it | Seen |
 | `item_level.rs`, `levels` | The Duck Badge has no level 11, and after 12 it goes on with levels 6 to 20 of the Halloween ranks, so 10,000 is "Cheerful" and 38,000 is "Merasmus's Own" | Levels 11 and 13 to 20 have the names from the [Team Fortress Wiki](https://wiki.teamfortress.com/wiki/Duck_Journal). Their required scores go on as the first ones do, one more for each level. That isn't checked against the game. | Seen |
 | `strange_part.rs`, `is_cosmetic_part` | Says yes for Full Health Kills and no for Fires Survived. Their items are called "Strange Part: Full Health Kills" and "Strange Cosmetic Part: Fires Survived". | The other way round | Seen |
 | `traits.rs`, `extract_color` | Takes `+` for a digit, but no named color is small enough to be reached that way | Digits only | Latent |

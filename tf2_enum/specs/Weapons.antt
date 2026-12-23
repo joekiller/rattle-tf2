@@ -107,6 +107,12 @@ uses Class.Engineer StockWeapon.DestructionPDA = true
 uses Class.Engineer StockWeapon.PDA = true
 uses _ _ = false
 
+-- What a class's list has: the weapons that it uses, without the Engineer's `PDA`. That one is in the item schema, but the
+-- game doesn't use it.
+abbrev pub lists : Class → StockWeapon → Bool
+lists _ StockWeapon.PDA = false
+lists it weapon = uses it weapon
+
 -- ---- Slots
 
 -- The Shotgun is both a primary and a secondary weapon. This is its slot for most classes.

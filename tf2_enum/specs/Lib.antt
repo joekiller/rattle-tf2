@@ -15,7 +15,7 @@ pub from Rattle.tf2_enum.specs.Data use
     AreNumbered, each_score, is_cosmetic, level_of, level_scores, paint_second, score_type_level, strange_part_item_name
 pub from Rattle.tf2_enum.specs.Names use kill_eater_score_type, kill_eater_score_type_all, named
 pub from Rattle.tf2_enum.specs.Tables use stock_weapon_defindexes
-pub from Rattle.tf2_enum.specs.Weapons use fits_slot, has_class, has_weapon, last_of_several, uses, weapon_slot
+pub from Rattle.tf2_enum.specs.Weapons use fits_slot, has_class, has_weapon, last_of_several, lists, uses, weapon_slot
 pub from Rattle.tf2_enum.specs.Colors use color_text, hex_digit, hex_pair, read_color, read_digit, read_pair
 pub from Rattle.tf2_enum.specs.Numbers use
     numbered,
