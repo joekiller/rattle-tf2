@@ -1,0 +1,139 @@
+-- What the contracts of this crate mean: a secret's key, and the login code, confirmation key and device ID that Steam
+-- expects. A byte is a number below 2^8, and text is its bytes.
+
+pub mod Lemmas
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Numbers.Bits use big_endian, of_big_endian
+from Rattle.core.specs.Numbers.Decimal use of_natural
+from Rattle.digest.specs use base64, base64_read, hex, hex_read, lowercase, sha1
+pub from Rattle.digest.specs use hmac_sha1
+pub from Rattle.steam_totp.types use tag-Tag as Tag
+pub from Rattle.steam_totp.types use error-Error as Error
+pub from Rattle.std.specs.Fmt use exactly
+from Rattle.core.specs.Numbers.Unsigned use saturated
+from Rattle.core.specs.Numbers.Int use saturated as saturated_signed
+pub from Rattle.std.specs.System.Time use system
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleIntegers.Integer use pos, ℤ, ◌+ℤ◌, ◌-ℤ◌
+from RattleOwnership.References use RefValue
+from native.List use drop, get_or, take
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌≢◌, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- ---- Secrets
+
+abbrev pub first_of : {A : Type 0} → Option A → Option A → Option A
+first_of (some it) _ = some it
+first_of none other = other
+
+-- A secret is hexadecimal if it can be, and Base64 otherwise.
+abbrev pub secret_key : List ℕ → Option (List ℕ)
+secret_key secret = first_of (hex_read secret) (base64_read secret)
+
+abbrev pub IsKey : Option (List ℕ) → Result (List ℕ) Error → Type 0
+IsKey key (Ok it) = key ≡ some it
+IsKey key (Err (Error.InvalidSecret _)) = key ≡ none
+IsKey _ _ = ⊥
+
+-- The answer is made from the secret's key. If there is none, or it is empty, the error says which.
+abbrev pub Gives : {A : Type 0} → (secret : List ℕ) (made : (key : List ℕ) → A) → Result A Error → Type 0
+Gives secret made (Ok it) = (key : List ℕ) × (secret_key secret ≡ some key) × (key ≢ []) × (it ≡ made key)
+Gives secret _ (Err (Error.InvalidSecret _)) = secret_key secret ≡ none
+Gives secret _ (Err Error.EmptySecret) = secret_key secret ≡ some []
+Gives _ _ (Err (Error.SystemTime _)) = ⊥
+
+-- ---- Login codes
+
+-- RFC 4226's dynamic truncation: the last four bits of the hash say where to read four bytes, without their first bit.
+abbrev pub chosen_number : (hash : List ℕ) → ℕ
+chosen_number hash = of_big_endian (take 4 (drop (get_or hash 19 0 % 16) hash)) % 2 ^ 31
+
+-- "23456789BCDFGHJKMNPQRTVWXY"
+abbrev pub alphabet : List ℕ
+alphabet =
+    [ 50, 51, 52, 53, 54, 55, 56, 57, 66, 67, 68, 70, 71, 72, 74, 75, 77, 78, 80, 81, 82, 84, 86, 87, 88, 89 ]
+
+-- The digits of a number in base 26, the last one first.
+abbrev pub code_characters : (count n : ℕ) → List ℕ
+code_characters zero _ = []
+code_characters (suc count) n = get_or alphabet (n % 26) 0 ∷ code_characters count (n / 26)
+
+-- RFC 6238 with steps of 30 seconds, but for how the number is written.
+abbrev pub login_code : (key : List ℕ) (time : ℕ) → List ℕ
+login_code key time = code_characters 5 (chosen_number (hmac_sha1 key (big_endian 8 (time / 30))))
+
+-- ---- Confirmation keys
+
+-- "conf", "details", "allow" and "cancel"
+abbrev pub tag_name : Tag → List ℕ
+tag_name Tag.Conf = [ 99, 111, 110, 102 ]
+tag_name Tag.Details = [ 100, 101, 116, 97, 105, 108, 115 ]
+tag_name Tag.Allow = [ 97, 108, 108, 111, 119 ]
+tag_name Tag.Cancel = [ 99, 97, 110, 99, 101, 108 ]
+
+abbrev pub confirmation_key : (key : List ℕ) (tag : Tag) (time : ℕ) → List ℕ
+confirmation_key key tag time = base64 (hmac_sha1 key (big_endian 8 time ++ tag_name tag))
+
+abbrev pub key_and_time : (key : List ℕ) (tag : Tag) (time : ℕ) → List ℕ × ℕ
+key_and_time key tag time = (confirmation_key key tag time, time)
+
+-- ---- Device IDs
+
+abbrev pub hyphen : List ℕ
+hyphen = [ 45 ]
+
+-- "android:", and then the first 32 digits of the hash in groups of 8, 4, 4, 4 and 12.
+abbrev pub grouped : (digits : List ℕ) → List ℕ
+grouped digits =
+    [ 97, 110, 100, 114, 111, 105, 100, 58 ]
+      ++ take 8 digits
+      ++ hyphen
+      ++ take 4 (drop 8 digits)
+      ++ hyphen
+      ++ take 4 (drop 12 digits)
+      ++ hyphen
+      ++ take 4 (drop 16 digits)
+      ++ hyphen
+      ++ take 12 (drop 20 digits)
+
+abbrev pub device_id : (steamid : ℕ) (salt : List ℕ) → List ℕ
+device_id steamid salt = grouped (hex lowercase (sha1 (of_natural steamid ++ salt)))
+
+abbrev pub text_or_empty : Option (RefValue (List ℕ)) → List ℕ
+text_or_empty (some text) = text.now
+text_or_empty none = []
+
+-- ---- The clock
+
+-- The clock's reading is in nanoseconds since the earliest one, which is 2^63 seconds before 1970.
+abbrev pub start_of_1970 : ℕ
+start_of_1970 = 2 ^ 63 * 10 ^ 9
+
+abbrev pub unix_time : (now : ℕ) → ℕ
+unix_time now = (now - start_of_1970) / 10 ^ 9
+
+-- Steam's time, if the clock is this many seconds behind it. It stays within 64 bits.
+abbrev pub steam_time : (now : ℕ) (offset : ℤ) → ℕ
+steam_time now offset = saturated (2 ^ 64) (pos (unix_time now) +ℤ offset)
+
+-- How many seconds the clock is behind a server's.
+abbrev pub offset_from : (now : ℕ) (server_time : ℤ) → ℤ
+offset_from now server_time = saturated_signed 64 (server_time -ℤ pos (unix_time now))
+
+abbrev pub offset_or_zero : Option ℤ → ℤ
+offset_or_zero (some offset) = offset
+offset_or_zero none = pos 0
+
+abbrev pub IsTimeError : {A : Type 0} → Result A Error → Type 0
+IsTimeError (Err (Error.SystemTime _)) = Unit {0}
+IsTimeError _ = ⊥
+
+-- The clock is set to 1970 or later and the answer has this, or it is an error that says it isn't.
+abbrev pub IfAfter1970 : {A : Type 0} → (now : ℕ) (Holds : Result A Error → Type 0) → Result A Error → Type 0
+IfAfter1970 now Holds result = (start_of_1970 ≤ now × Holds result) ⊎ (now < start_of_1970 × IsTimeError result)
+
+abbrev pub Is : {A : Type 0} → A → Result A Error → Type 0
+Is it result = result ≡ Ok it

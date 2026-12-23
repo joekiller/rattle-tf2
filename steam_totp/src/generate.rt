@@ -1,0 +1,303 @@
+//! Login codes, confirmation keys and device IDs. `specs/Lib.antt` says what each of them is.
+
+#![dialect(Rust)]
+
+use crate::decode::decode_secret;
+use crate::{Error, Tag};
+use std::time::{SystemTime, UNIX_EPOCH};
+use digest::{base64, hex, hmac_sha1, sha1, Sha1Hash};
+
+const CHARS: [char; 26] = [
+    '2', '3', '4', '5', '6', '7', '8', '9', 'B', 'C', 'D', 'F', 'G',
+    'H', 'J', 'K', 'M', 'N', 'P', 'Q', 'R', 'T', 'V', 'W', 'X', 'Y',
+];
+
+/// Generates the 5-character authentication code to login to Steam using your base64-encoded or
+/// hex-encoded `shared_secret`.
+/// 
+/// The `time_offset` is the number of seconds in which your system is **behind** Steam's servers.
+/// Defaults to `0` if `None` is provided. [`get_offset_from_server_time`]
+/// works it out.
+/// 
+/// # Examples
+/// ```
+/// use steam_totp::generate_auth_code;
+/// 
+/// let shared_secret = "000000000000000000000000000=";
+/// let code = generate_auth_code(shared_secret, None).unwrap();
+/// ```
+pub fn generate_auth_code<T: AsRef<[u8]>>(
+    shared_secret: T,
+    time_offset: Option<i64>,
+) -> Result<String, Error> {
+    auth_code_at(SystemTime::now(), shared_secret.as_ref(), time_offset)
+}
+
+/// Generates a confirmation key for responding to mobile confirmations using your base64-encoded
+/// or hex-encoded `identity_secret`.
+/// 
+/// The `time_offset` is the number of seconds in which your system is **behind** Steam's servers.
+/// Defaults to `0` if `None` is provided. [`get_offset_from_server_time`]
+/// works it out.
+/// 
+/// Returns both the confirmation key and the timestamp used to generate the confirmation key,
+/// these are required parameters when sending the request for
+/// `https://steamcommunity.com/mobileconf/mobileconf/ajaxop`.
+/// 
+/// # Examples
+/// ```
+/// use steam_totp::{generate_confirmation_key, Tag};
+/// 
+/// let identity_secret = "000000000000000000000000000=";
+/// let (code, timestamp) = generate_confirmation_key(identity_secret, Tag::Allow, None).unwrap();
+/// ```
+pub fn generate_confirmation_key<T: AsRef<[u8]>>(
+    identity_secret: T,
+    tag: Tag,
+    time_offset: Option<i64>,
+) -> Result<(String, u64), Error> {
+    confirmation_key_at(SystemTime::now(), identity_secret.as_ref(), tag, time_offset)
+}
+
+/// Gets the device ID for a given 64-bit `steamid`.
+/// 
+/// # Examples
+/// ```
+/// use steam_totp::get_device_id;
+/// 
+/// let steamid: u64 = 76561197960287930;
+/// let device_id = get_device_id(steamid);
+/// 
+/// assert_eq!(device_id, "android:6d3f10d9-6369-a1ae-97a0-94df28b95192");
+/// ```
+#[total]
+pub fn get_device_id(steamid: u64) -> String
+    ensures { result ≡ specs.device_id steamid [] }
+{
+    generate_device_id(steamid, None)
+}
+
+/// Gets the device ID for a given 64-bit `steamid` with a salt.
+/// 
+/// # Examples
+/// ```
+/// use steam_totp::get_device_id_with_salt;
+/// 
+/// let steamid: u64 = 76561197960287930;
+/// let device_id = get_device_id_with_salt(steamid, "my_salt");
+/// 
+/// assert_eq!(device_id, "android:bf5ccd6c-3baf-53a8-b21d-7c2d8bb1e9bb");
+/// ```
+#[total]
+pub fn get_device_id_with_salt(steamid: u64, salt: &str) -> String
+    ensures { result ≡ specs.device_id steamid salt.now }
+{
+    generate_device_id(steamid, Some(salt))
+}
+
+/// Gets the device ID for a given 64-bit `steamid` and an optional salt.
+#[total]
+fn generate_device_id(steamid: u64, salt: Option<&str>) -> String
+    ensures { result ≡ specs.device_id steamid (specs.text_or_empty salt) }
+{
+    let hash = hex::encode(&sha1(format!("{steamid}{}", salt.unwrap_or("")).as_bytes()));
+    // sourced from https://github.com/saskenuba/SteamHelper-rs/blob/37d890c1491677415562d6e7440fde64bbeef12e/crates/steam-totp/src/lib.rs#L124
+    let (p1, rest) = hash.split_at(8);
+    let (p2, rest) = rest.split_at(4);
+    let (p3, rest) = rest.split_at(4);
+    let (p4, rest) = rest.split_at(4);
+    let (p5, _) = rest.split_at(12);
+    
+    format!("android:{p1}-{p2}-{p3}-{p4}-{p5}")
+}
+
+/// Generates an auth code when our clock says `now`.
+#[total]
+fn auth_code_at(now: SystemTime, shared_secret: &[u8], time_offset: Option<i64>) -> Result<String, Error>
+    ensures { specs.IfAfter1970 (specs.system now) (specs.Gives shared_secret.now (λ key. specs.login_code key (specs.steam_time (specs.system now) (specs.offset_or_zero time_offset)))) result }
+{
+    let timestamp = offset_timestamp(now, time_offset)?;
+    
+    generate_auth_code_for_time(shared_secret, timestamp)
+}
+
+/// Generates a confirmation key when our clock says `now`, and returns Steam's time with it.
+#[total]
+fn confirmation_key_at(
+    now: SystemTime,
+    identity_secret: &[u8],
+    tag: Tag,
+    time_offset: Option<i64>,
+) -> Result<(String, u64), Error>
+    ensures { specs.IfAfter1970 (specs.system now) (specs.Gives identity_secret.now (λ key. specs.key_and_time key tag (specs.steam_time (specs.system now) (specs.offset_or_zero time_offset)))) result }
+{
+    let timestamp = offset_timestamp(now, time_offset)?;
+    let confirmation_key = generate_confirmation_key_for_time(identity_secret, tag, timestamp)?;
+    
+    Ok((confirmation_key, timestamp))
+}
+
+/// Gets a clock's time as a Unix timestamp.
+#[total]
+fn unix_timestamp(now: SystemTime) -> Result<u64, Error>
+    ensures { specs.IfAfter1970 (specs.system now) (specs.Is (specs.unix_time (specs.system now))) result }
+{
+    Ok(now.duration_since(UNIX_EPOCH)?.as_secs())
+}
+
+/// Generates an auth code for the given time.
+#[total]
+fn generate_auth_code_for_time(shared_secret: &[u8], timestamp: u64) -> Result<String, Error>
+    ensures { specs.Gives shared_secret.now (λ key. specs.login_code key timestamp) result }
+{
+    // The time counts in steps of 30 seconds, and the code is good for one step.
+    let hash = get_hmac_msg(shared_secret, &(timestamp / 30).to_be_bytes())?;
+    
+    Ok(write_code(&hash))
+}
+
+/// Writes the five characters for a hash.
+#[total]
+fn write_code(hash: &Sha1Hash) -> String
+    ensures { result ≡ specs.code_characters 5 (specs.chosen_number hash.now) }
+{
+    // The hash's last 4 bits choose where to read 4 bytes. That is 15 at most, so they end by byte
+    // 19 and the indices below are always inside its 20 bytes.
+    let start = (hash[19] % 16) as usize;
+    let bytes = [hash[start], hash[start + 1], hash[start + 2], hash[start + 3]];
+    // Without its top bit the number is the same whether it is read as signed or not.
+    let mut left = u32::from_be_bytes(bytes) % 0x8000_0000;
+    let mut code = String::with_capacity(5);
+    
+    // The last digit in base 26 comes first.
+    for _ in 0..5u32 {
+        code.push(CHARS[(left % 26) as usize]);
+        left /= 26;
+    }
+    code
+}
+
+/// Generates a confirmation key for the given time.
+#[total]
+fn generate_confirmation_key_for_time(
+    identity_secret: &[u8],
+    tag: Tag,
+    timestamp: u64,
+) -> Result<String, Error>
+    ensures { specs.Gives identity_secret.now (λ key. specs.confirmation_key key tag timestamp) result }
+{
+    let mut message = timestamp.to_be_bytes().to_vec();
+    
+    message.extend_from_slice(tag.as_str().as_bytes());
+    Ok(base64::encode(&get_hmac_msg(identity_secret, &message)?))
+}
+
+/// Generates an hmac message.
+#[total]
+fn get_hmac_msg(secret: &[u8], bytes: &[u8]) -> Result<Sha1Hash, Error>
+    ensures { specs.Gives secret.now (λ key. specs.hmac_sha1 key bytes.now) result }
+{
+    let decoded = decode_secret(secret)?;
+    
+    // HMAC takes a key of any length, so nothing further down would notice.
+    if decoded.is_empty() {
+        return Err(Error::EmptySecret);
+    }
+    
+    Ok(hmac_sha1(&decoded, bytes))
+}
+
+/// Gets how many seconds we are **behind** Steam's servers, given the time that they answered with.
+/// 
+/// This is the `server_time` of
+/// `https://api.steampowered.com/ITwoFactorService/QueryTime/v1/`, as a Unix timestamp.
+pub fn get_offset_from_server_time(server_time: i64) -> Result<i64, Error> {
+    offset_at(SystemTime::now(), server_time)
+}
+
+/// Gets how many seconds we are behind Steam's servers when our clock says `now`.
+#[total]
+fn offset_at(now: SystemTime, server_time: i64) -> Result<i64, Error>
+    ensures { specs.IfAfter1970 (specs.system now) (specs.Is (specs.offset_from (specs.system now) server_time)) result }
+{
+    Ok(server_time.saturating_sub_unsigned(unix_timestamp(now)?))
+}
+
+/// Gets Steam's time when our clock says `now`.
+#[total]
+fn offset_timestamp(now: SystemTime, time_offset: Option<i64>) -> Result<u64, Error>
+    ensures { specs.IfAfter1970 (specs.system now) (specs.Is (specs.steam_time (specs.system now) (specs.offset_or_zero time_offset))) result }
+{
+    let current_timestamp = unix_timestamp(now)?;
+    let time_offset = time_offset.unwrap_or(0);
+    
+    // The offset is how far our clock is behind, so adding it gives Steam's time.
+    Ok(current_timestamp.saturating_add_signed(time_offset))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    
+    #[test]
+    fn generates_confirmation_key_for_time() {
+        let identity_secret: &'static str = "000000000000000000000000000=";
+        let timestamp = 1634603498;
+        let hash = generate_confirmation_key_for_time(
+            identity_secret.as_bytes(),
+            Tag::Allow,
+            timestamp,
+        ).unwrap();
+        
+        assert_eq!(hash, "9/OyNC3rk7VNsMFklzayOuznImU=");
+    }
+    
+    #[test]
+    fn generating_a_code_works() {
+        let shared_secret = "000000000000000000000000000=";
+        let timestamp = 1634603498;
+        let code = generate_auth_code_for_time(shared_secret.as_bytes(), timestamp).unwrap();
+        
+        assert_eq!(code, "2C5H2");
+    }
+    
+    #[test]
+    fn generating_a_code_from_hex_works() {
+        // This is the same as `000000000000000000000000000=` (base64)
+        let shared_secret = "D34D34D34D34D34D34D34D34D34D34D34D34D34D";
+        let timestamp = 1634603498;
+        let code = generate_auth_code_for_time(shared_secret.as_bytes(), timestamp).unwrap();
+        
+        assert_eq!(code, "2C5H2");
+    }
+    
+    #[test]
+    fn gets_device_id() {
+        let device_id = get_device_id(76561197960287930);
+        
+        assert_eq!(device_id, "android:6d3f10d9-6369-a1ae-97a0-94df28b95192");
+    }
+    
+    // The tests below are new in the port. Each fails on another-steam-totp 0.4.2.
+    
+    // The original subtracts the offset, which doubles the clock's error.
+    #[test]
+    fn regression_the_offset_leads_to_the_servers_time() {
+        for ahead in [-86_400, 86_400] {
+            let server_time = unix_timestamp(SystemTime::now()).unwrap() as i64 + ahead;
+            let offset = get_offset_from_server_time(server_time).unwrap();
+            let timestamp = offset_timestamp(SystemTime::now(), Some(offset)).unwrap() as i64;
+            
+            // The clock may tick between the calls.
+            assert!((timestamp - server_time).abs() <= 1);
+        }
+        
+        // This one overflowed.
+        assert_eq!(offset_timestamp(SystemTime::now(), Some(i64::MIN)).unwrap(), 0);
+    }
+    
+    #[test]
+    fn regression_an_empty_secret_is_refused() {
+        assert!(matches!(generate_auth_code("", None), Err(Error::EmptySecret)));
+    }
+}

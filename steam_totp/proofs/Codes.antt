@@ -1,0 +1,96 @@
+-- The characters of a code, and the cuts in a device ID.
+from RattleGenerated.Prelude use ThisTarget
+mod Codes ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, drop_next
+from Rattle.core.specs.Numbers.Bits use of_big_endian
+from Rattle.core.specs.Text.Str use IsBoundary
+from Rattle.core.specs.Text.Utf8 use encode
+from Rattle.digest.specs use hex, lowercase
+from Rattle.steam_totp.specs use Gives, Error, alphabet, chosen_number, code_characters
+from RattleGenerated.Prelude use Ok, Result
+from native.List use drop, get_elem?, get_elem?-eq-get_or, get_or, length, take
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Logic use ◌≢◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Login codes
+
+character_is_one : (n c : ℕ) → n < 26 → get_elem? alphabet n ≡ some c → encode c ≡ [ get_or alphabet n 0 ]
+character_is_one n c small at_c = grind
+
+-- One more character.
+pub code_step : (code after : List ℕ) (count left c : ℕ) → 0 < count → get_elem? alphabet (left % 26) ≡ some c
+    → after ≡ code ++ encode c
+    → after ++ code_characters (count - 1) (left / 26) ≡ code ++ code_characters count left
+code_step code after zero left c none_left at_c is_after = absurd (omega none_left)
+code_step code after (suc count) left c _ at_c is_after =
+    let less : suc count - 1 ≡ count = omega in
+    rw (is_after, less, character_is_one (left % 26) c omega at_c)
+      (append_assoc code [ get_or alphabet (left % 26) 0 ] (code_characters count (left / 26)))
+
+some_same : {x y : ℕ} → some x ≡ some y → x ≡ y
+some_same same = grind only (same)
+
+pub item_is : (list : List ℕ) (i : ℕ) {x : ℕ} → get_elem? list i ≡ some x → get_or list i 0 ≡ x
+item_is list i at_x = some_same (sym (get_elem?-eq-get_or list 0 (at_bound list i at_x)) ∙ at_x)
+
+-- The four bytes that the hash's last one chooses.
+pub number_read : (hash : List ℕ) (start last p q r s : ℕ) → get_elem? hash 19 ≡ some last → start ≡ last % 16
+    → get_elem? hash start ≡ some p → get_elem? hash (start + 1) ≡ some q
+    → get_elem? hash (start + 2) ≡ some r → get_elem? hash (start + 3) ≡ some s
+    → chosen_number hash ≡ of_big_endian [ p, q, r, s ] % 2 ^ 31
+number_read hash start last p q r s at_last is_start at_p at_q at_r at_s =
+    let chosen : get_or hash 19 0 % 16 ≡ start = ap (λ n. n % 16) (item_is hash 19 at_last) ∙ sym is_start in
+    let at_r : get_elem? hash (start + 1 + 1) ≡ some r = subst (λ n. get_elem? hash n ≡ some r) omega at_r in
+    let at_s : get_elem? hash (start + 1 + 1 + 1) ≡ some s = subst (λ n. get_elem? hash n ≡ some s) omega at_s in
+    let four : drop start hash ≡ p ∷ q ∷ r ∷ s ∷ drop (start + 1 + 1 + 1 + 1) hash =
+      drop_next hash start at_p
+        ∙ ap (λ rest. p ∷ rest)
+            (drop_next hash (start + 1) at_q
+              ∙ ap (λ rest. q ∷ rest)
+                  (drop_next hash (start + 1 + 1) at_r ∙ ap (λ rest. r ∷ rest) (drop_next hash (start + 1 + 1 + 1) at_s))) in
+    ap (λ from. of_big_endian (take 4 (drop from hash)) % 2 ^ 31) chosen
+      ∙ ap (λ rest. of_big_endian (take 4 rest) % 2 ^ 31) four
+
+-- An answer that is made from another one.
+pub gives_on : {A B : Type 0} (secret : List ℕ) (made : List ℕ → A) (on : A → B) {result : Result A Error} {it : A}
+    → Gives secret made result → result ≡ Ok it → Gives secret (λ key. on (made key)) (Ok (on it))
+gives_on secret made on gives is_ok =
+    let (key, is_key, not_empty, is_made) = subst (Gives secret made) is_ok gives in
+    (key, is_key, not_empty, ap on is_made)
+
+-- ---- Device IDs
+
+abbrev pub IsAscii : List ℕ → Type 0
+IsAscii [] = Unit {0}
+IsAscii (c ∷ rest) = (c < 128) × IsAscii rest
+
+pub ascii_left : (count : ℕ) (text : List ℕ) → IsAscii text → IsAscii (drop count text)
+ascii_left zero text all = all
+ascii_left (suc count) [] _ = tt
+ascii_left (suc count) (_ ∷ rest) (_, all) = ascii_left count rest all
+
+ascii_at : (text : List ℕ) (i c : ℕ) → IsAscii text → get_elem? text i ≡ some c → c < 128
+ascii_at (d ∷ rest) zero c (small, _) at_c = subst (λ n. n < 128) (some_same at_c) small
+ascii_at (_ ∷ rest) (suc i) c (_, all) at_c = ascii_at rest i c all at_c
+ascii_at [] zero c _ at_c = absurd (grind only (at_c))
+ascii_at [] (suc i) c _ at_c = absurd (grind only (at_c))
+
+pub ascii_cut : (text : List ℕ) (position : ℕ) → IsAscii text → position ≤ length text → IsBoundary text position
+ascii_cut text position all fits =
+    (fits, λ byte _ at_byte. let small = ascii_at text position byte all at_byte in omega)
+
+pub hex_is_ascii : (bytes : List ℕ) → ((i byte : ℕ) → get_elem? bytes i ≡ some byte → byte < 256)
+    → IsAscii (hex lowercase bytes)
+hex_is_ascii [] _ = tt
+hex_is_ascii (byte ∷ rest) each =
+    let small : byte < 256 = each 0 byte refl in
+    (grind, (grind, hex_is_ascii rest (λ i. each (suc i))))
+
+pub hex_is_long : (bytes : List ℕ) → length (hex lowercase bytes) ≡ 2 * length bytes
+hex_is_long [] = refl
+hex_is_long (_ ∷ rest) = omega (hex_is_long rest)

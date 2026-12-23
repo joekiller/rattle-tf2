@@ -1,0 +1,42 @@
+//! Tags for confirmations.
+
+#![dialect(Rust)]
+
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Hash, Ord, PartialOrd)]
+/// The tag used in [`generate_confirmation_key`](crate::generate_confirmation_key).
+pub enum Tag {
+    /// To load the confirmations page.
+    Conf,
+    /// To load details about a trade.
+    Details,
+    /// To confirm a confirmation.
+    Allow,
+    /// To cancel a confirmation.
+    Cancel,
+}
+
+impl Tag {
+    /// The tag as Steam spells it.
+    #[total]
+    pub(crate) fn as_str(self) -> &'static str
+        ensures { result.now ≡ specs.tag_name self }
+    {
+        match self {
+            Self::Conf => "conf",
+            Self::Details => "details",
+            Self::Allow => "allow",
+            Self::Cancel => "cancel",
+        }
+    }
+}
+
+impl fmt::Display for Tag {
+    ghost shows = { λ it. Some (specs.exactly (specs.tag_name it)) };
+
+    #[total]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.as_str())
+    }
+}

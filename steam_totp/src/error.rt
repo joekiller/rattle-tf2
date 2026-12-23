@@ -1,5 +1,7 @@
 //! Errors.
 
+#![dialect(Rust)]
+
 use std::time::SystemTimeError;
 use std::fmt;
 
@@ -27,12 +29,18 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 impl From<SystemTimeError> for Error {
+    ghost from_gives = { λ e it. it ≡ specs.Error.SystemTime e };
+
+    #[total]
     fn from(e: SystemTimeError) -> Self {
         Self::SystemTime(e)
     }
 }
 
 impl From<digest::base64::DecodeError> for Error {
+    ghost from_gives = { λ e it. it ≡ specs.Error.InvalidSecret e };
+
+    #[total]
     fn from(e: digest::base64::DecodeError) -> Self {
         Self::InvalidSecret(e)
     }

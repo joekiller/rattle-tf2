@@ -1,0 +1,31 @@
+-- The same codes that Julia Rose's tests expect, computed from `specs/`. They show that those say what Steam does.
+
+from Prim.Native.Nat use ℕ
+from Rattle.steam_totp.specs use Tag, confirmation_key, device_id, login_code, secret_key
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+abbrev key : List ℕ
+key = [ 211, 77, 52, 211, 77, 52, 211, 77, 52, 211, 77, 52, 211, 77, 52, 211, 77, 52, 211, 77 ]
+
+-- "000000000000000000000000000="
+pub key_of_secret : secret_key [ 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 61 ] ≡ some key
+key_of_secret = refl
+
+-- "2C5H2"
+pub code_of_key : login_code key 1634603498 ≡ [ 50, 67, 53, 72, 50 ]
+unfolding native.List.replicate
+code_of_key = refl
+
+-- "9/OyNC3rk7VNsMFklzayOuznImU="
+pub confirmation_of_key : confirmation_key key Tag.Allow 1634603498
+    ≡ [ 57, 47, 79, 121, 78, 67, 51, 114, 107, 55, 86, 78, 115, 77, 70, 107, 108, 122, 97, 121, 79, 117, 122, 110, 73, 109, 85, 61 ]
+unfolding native.List.replicate
+confirmation_of_key = refl
+
+-- "android:6d3f10d9-6369-a1ae-97a0-94df28b95192"
+pub device_of_account : device_id 76561197960287930 []
+    ≡ [ 97, 110, 100, 114, 111, 105, 100, 58, 54, 100, 51, 102, 49, 48, 100, 57, 45, 54, 51, 54, 57, 45, 97, 49, 97, 101, 45, 57, 55, 97, 48, 45, 57, 52, 100, 102, 50, 56, 98, 57, 53, 49, 57, 50 ]
+unfolding native.List.replicate
+device_of_account = refl

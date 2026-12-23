@@ -26,7 +26,8 @@ code of its own.
 | `tf2_metal` | Proved | Proved |
 | `tf2_sku` | Proved | Proved for reading and writing item codes, as listed below. The rest is tested. |
 | `tf2_enum` | Proved | Proved for what `tf2_sku` needs of it, as listed below. The rest is tested. |
-| `nice_colors`, `steam_totp`, `steam_machine_id` | Proved | Tested |
+| `steam_totp` | Proved | Proved, apart from the call that asks the system for the time, as listed below |
+| `nice_colors`, `steam_machine_id` | Proved | Tested |
 
 "Tested" means the tests above. The ports also gave the same results as the originals on random input, apart from the bugs fixed.
 `bazel test //...` checks everything else here, with Rattle's compiler at commit 3237c14.
@@ -88,6 +89,30 @@ What no contract covers, so that only tests back it:
 
 The tables and names are the original's. A proof can't show that they are what the game uses.
 
+### What is proved of `steam_totp`
+
+`specs/Lib.antt` says what a login code, a confirmation key and a device ID are. It builds on the contracts of `digest`, which say that
+SHA-1, HMAC, Base64 and hexadecimal are what their standards define.
+
+- **Secrets:** a secret is hexadecimal if it can be, and Base64 otherwise. If it is neither, or it is empty, the error says which.
+- **Login codes:** for every secret and every time, the code is the one that `login_code` defines: RFC 6238's code with steps of 30
+  seconds, written as five characters in Steam's alphabet.
+- **Confirmation keys:** the key is the Base64 of the HMAC of the time and the tag.
+- **Device IDs:** `get_device_id` and `get_device_id_with_salt` give the hash of the account's number and the salt, cut into groups.
+- **The clock:** given what the clock says, the offset is added to it, or worked out from a server's time, with the right sign and
+  without wrapping around. A clock before 1970 gives an error.
+- **No panics:** none of the functions with a contract panics or runs forever.
+
+`lemmas/Examples.antt` computes what the original's own tests expect from `specs/`, as a check that those say what Steam does.
+
+What no contract covers:
+
+- That `generate_auth_code`, `generate_confirmation_key` and `get_offset_from_server_time` ask the system for the time. Each is one line,
+  which passes that time and its arguments to a function that has a contract. A contract about the clock would need one from every
+  function that calls them.
+- What the errors say.
+- That Steam accepts the codes. The alphabet and the formats are the original's.
+
 ## What was changed
 
 - **Bugs:** [BUGS.md](BUGS.md) lists the ones fixed. Some of the fixes change results.
@@ -96,6 +121,8 @@ The tables and names are the original's. A proof can't show that they are what t
   that from `From<u32>`, and Rattle doesn't.
 - **`tf2_sku`:** Reading a code is split into more functions, so that each has its contract. The enums' numbers are read in
   `src/numbers.rt`, since `try_from` has no contract.
+- **`steam_totp`:** The code is in `src/generate.rt`, and what depends on the clock is split from what asks for the time, so that it has
+  a contract.
 - **`steam_machine_id`:** `random` returns a `Result`, since the system can fail to give random bytes.
 - **Dependencies:** `op_ex`, `repr_enum` and `digest` from [rattle-extras](https://github.com/joekiller/rattle-extras) stand in
   for `auto_ops`, `strum`, `num_enum`, `sha-1`, `sha1_smol`, `hmac` and `base64`.

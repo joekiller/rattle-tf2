@@ -1,0 +1,17 @@
+-- What each loop keeps true.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌
+from Rattle.steam_totp.crate.given use generate-write_code-given
+from Rattle.steam_totp.specs use chosen_number, code_characters
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+-- What is written, with the characters that are left to write, is the whole code.
+abbrev pub generate-write_code {𝓁} : generate-write_code-given {𝓁, _}
+generate-write_code = record {
+  loop-code = λ now.
+      now.code ++ code_characters (5 - now.for-counter) now.left
+      ≡ code_characters 5 (chosen_number now.hash.now);
+}

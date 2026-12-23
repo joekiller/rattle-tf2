@@ -1,0 +1,2 @@
+-- What this crate's own tests expect, computed from `specs/`.
+pub mod Examples

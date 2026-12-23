@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Codes
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from RattleIntegers.Proofs.Integer use integers
+from std.List use append-nil, append_assoc
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Numbers.Bits use big_endian
+from Rattle.core.specs.Text.Str use IsBoundary
+from Rattle.digest.specs use base64, hex, lowercase
+from Rattle.steam_totp.crate.proofs.Codes use
+    ascii_cut, ascii_left, code_step, gives_on, hex_is_ascii, hex_is_long, number_read
+from Rattle.steam_totp.specs use Gives, code_characters, confirmation_key, hmac_sha1, tag_name
+from RattleGenerated.Prelude use Ok
+from native.List use drop, drop-drop, get_elem?, length, length-drop
+from std.List use List, ◌++◌
+from std.Option use some
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+use Rattle.steam_totp.crate.needs as needs
+
+pub ruleset default_tactic = (auto, integers, append-nil, append_assoc)
+
+pub generate-write_code-loop-code-init {𝓁} : needs.generate-write_code-loop-code-init-goal {𝓁}
+generate-write_code-loop-code-init known =
+    ap (λ code. code ++ code_characters 5 known.left.result) known.with_capacity-code.ensures.value
+      ∙ ap (code_characters 5) (known.left.is
+        ∙ ap (λ n. n % 2 ^ 31) known.from_be_bytes.ensures.value.0
+        ∙ sym
+            (number_read known.args.hash.now known.start.result _ _ _ _ _ known.element-hash.is known.start.is
+              known.element-hash-2.is known.element-hash-3.is known.element-hash-4.is known.element-hash-5.is))
+
+pub generate-generate_confirmation_key_for_time-returns {𝓁} : needs.generate-generate_confirmation_key_for_time-returns-goal {𝓁}
+generate-generate_confirmation_key_for_time-returns known =
+    let time = known.args.timestamp in
+    let tag = known.args.tag in
+    let secret = known.args.identity_secret.now in
+    let is_message : known.deref.result.now ≡ big_endian 8 time ++ tag_name tag = grind in
+    let keyed : Gives secret (λ key. hmac_sha1 key (big_endian 8 time ++ tag_name tag)) known.get_hmac_msg.result =
+      subst (λ message. Gives secret (λ key. hmac_sha1 key message) known.get_hmac_msg.result) is_message
+        known.get_hmac_msg.ensures.value in
+    subst (λ text. Gives secret (λ key. confirmation_key key tag time) (Ok text)) (sym known.encode.ensures.value)
+      (gives_on secret (λ key. hmac_sha1 key (big_endian 8 time ++ tag_name tag)) base64 keyed known.in_ok-get_hmac_msg.is)
+
+pub generate-write_code-loop-code-preserved {𝓁} : needs.generate-write_code-loop-code-preserved-goal {𝓁}
+generate-write_code-loop-code-preserved known =
+    let count = known.loop-code.for-counter in
+    let less : 5 - (count + 1) % 2 ^ 32 ≡ 5 - count - 1 = omega in
+    rw (less, known.left-2.is)
+      (code_step known.loop-code.code known.borrow-push.new (5 - count) known.loop-code.left _ omega
+          known.element-value.is known.push.ensures.value
+        ∙ known.loop-code.invariant)
+
+-- ---- The cuts in a device ID, which are all inside the hash's 40 digits.
+
+cut_after : (bytes text : List ℕ) (before position : ℕ) → length bytes ≡ 20
+    → ((i byte : ℕ) → get_elem? bytes i ≡ some byte → byte < 256)
+    → text ≡ drop before (hex lowercase bytes) → before + position ≤ 40 → IsBoundary text position
+cut_after bytes text before position twenty each is_text fits =
+    let whole = hex lowercase bytes in
+    let long : length whole ≡ 40 = omega (hex_is_long bytes) in
+    let left : length (drop before whole) ≡ 40 - before = length-drop before whole ∙ ap (λ n. n - before) long in
+    rw is_text (ascii_cut (drop before whole) position (ascii_left before whole (hex_is_ascii bytes each)) omega)
+
+pub generate-generate_device_id-split_at-p1-allowed {𝓁} : needs.generate-generate_device_id-split_at-p1-allowed-goal {𝓁}
+generate-generate_device_id-split_at-p1-allowed known bad =
+    let is_text = known.deref.ensures.value ∙ known.encode-hash.ensures.value in
+    absurd (bad (cut_after known.sha1.result known.deref.result.now 0 8 known.sha1.range-length known.sha1.range-items is_text omega))
+
+pub generate-generate_device_id-split_at-p2-allowed {𝓁} : needs.generate-generate_device_id-split_at-p2-allowed-goal {𝓁}
+generate-generate_device_id-split_at-p2-allowed known bad =
+    let is_text = known.split_at-p1.ensures.rest ∙ ap (drop 8) (known.deref.ensures.value ∙ known.encode-hash.ensures.value) in
+    absurd (bad (cut_after known.sha1.result known.split_at-p1.result.1.now 8 4 known.sha1.range-length known.sha1.range-items is_text omega))
+
+pub generate-generate_device_id-split_at-p3-allowed {𝓁} : needs.generate-generate_device_id-split_at-p3-allowed-goal {𝓁}
+generate-generate_device_id-split_at-p3-allowed known bad =
+    let is_text = known.split_at-p2.ensures.rest ∙ ap (drop 4) (known.split_at-p1.ensures.rest ∙ ap (drop 8) (known.deref.ensures.value ∙ known.encode-hash.ensures.value)) ∙ drop-drop 4 8 (hex lowercase known.sha1.result) in
+    absurd (bad (cut_after known.sha1.result known.split_at-p2.result.1.now 12 4 known.sha1.range-length known.sha1.range-items is_text omega))
+
+pub generate-generate_device_id-split_at-p4-allowed {𝓁} : needs.generate-generate_device_id-split_at-p4-allowed-goal {𝓁}
+generate-generate_device_id-split_at-p4-allowed known bad =
+    let is_text = known.split_at-p3.ensures.rest ∙ ap (drop 4) (known.split_at-p2.ensures.rest ∙ ap (drop 4) (known.split_at-p1.ensures.rest ∙ ap (drop 8) (known.deref.ensures.value ∙ known.encode-hash.ensures.value)) ∙ drop-drop 4 8 (hex lowercase known.sha1.result)) ∙ drop-drop 4 12 (hex lowercase known.sha1.result) in
+    absurd (bad (cut_after known.sha1.result known.split_at-p3.result.1.now 16 4 known.sha1.range-length known.sha1.range-items is_text omega))
+
+pub generate-generate_device_id-split_at-p5-allowed {𝓁} : needs.generate-generate_device_id-split_at-p5-allowed-goal {𝓁}
+generate-generate_device_id-split_at-p5-allowed known bad =
+    let is_text = known.split_at-p4.ensures.rest ∙ ap (drop 4) (known.split_at-p3.ensures.rest ∙ ap (drop 4) (known.split_at-p2.ensures.rest ∙ ap (drop 4) (known.split_at-p1.ensures.rest ∙ ap (drop 8) (known.deref.ensures.value ∙ known.encode-hash.ensures.value)) ∙ drop-drop 4 8 (hex lowercase known.sha1.result)) ∙ drop-drop 4 12 (hex lowercase known.sha1.result)) ∙ drop-drop 4 16 (hex lowercase known.sha1.result) in
+    absurd (bad (cut_after known.sha1.result known.split_at-p4.result.1.now 20 12 known.sha1.range-length known.sha1.range-items is_text omega))

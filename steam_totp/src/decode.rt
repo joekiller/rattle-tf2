@@ -1,20 +1,23 @@
 //! Helper methods for decoding secrets into the required format.
 
+#![dialect(Rust)]
+
 use crate::Error;
 use digest::{base64, hex};
 
 /// Decodes a secret from either base64 or hex encoding.
-pub fn decode_secret<T: AsRef<[u8]>>(secret: T) -> Result<Vec<u8>, Error> {
+#[total]
+pub fn decode_secret(secret: &[u8]) -> Result<Vec<u8>, Error>
+    ensures { specs.IsKey (specs.secret_key secret.now) result }
+{
     // Attempt to decode the secret as hex if it is hex-encoded. This should fail if the secret is
     // base64-encoded.
-    let decoded = if let Some(decoded) = hex::decode(secret.as_ref()) {
-        decoded
-    } else {
-        // Decode from base64
-        base64::decode(secret.as_ref())?
-    };
+    if let Some(decoded) = hex::decode(secret) {
+        return Ok(decoded);
+    }
     
-    Ok(decoded)
+    // Decode from base64
+    Ok(base64::decode(secret)?)
 }
 
 #[cfg(test)]
