@@ -1,3 +1,6 @@
+#![dialect(Rust)]
+
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use repr_enum::repr_enum;
 use crate::{
     Attributes,
@@ -134,17 +137,24 @@ impl StrangePart {
     pub const DEFINDEX_KILL_EATER_USER_SCORE_TYPE_3: u32 = 384;
     
     /// Gets the `kill_eater_score_type` attribute value for this [`StrangePart`].
-    pub fn score_type(&self) -> u32 {
+    pub fn score_type(&self) -> u32
+        ensures { result ≡ specs.strange_part self.now }
+    {
         u32::from(*self)
     }
     
     /// Converts a `kill_eater_score_type` attribute value into a [`StrangePart`].
-    pub fn from_score_type(score_type: u32) -> Option<Self> {
+    pub fn from_score_type(score_type: u32) -> Option<Self>
+        ensures { result ≡ specs.numbered specs.strange_part specs.strange_part_all score_type }
+    {
         Self::try_from(score_type).ok()
     }
     
     /// Gets the name of the strange part for this [`StrangePart`].
-    pub fn strange_part_name(&self) -> &'static str {
+    #[total]
+    pub fn strange_part_name(&self) -> &'static str
+        ensures { result.now ≡ specs.strange_part_item_name self.now }
+    {
         match self {
             Self::ScoutsKilled => STR_SCOUTS_KILLED,
             Self::SnipersKilled => STR_SNIPERS_KILLED,
@@ -202,7 +212,10 @@ impl StrangePart {
     }
     
     /// Gets the related [`StrangePart`] by its strange part name, if it exists.
-    pub fn from_strange_part_name(name: &str) -> Option<StrangePart> {
+    #[total]
+    pub fn from_strange_part_name(name: &str) -> Option<StrangePart>
+        ensures { result ≡ specs.named specs.strange_part_item_name specs.strange_part_all name.now }
+    {
         match name {
             STR_SCOUTS_KILLED => Some(Self::ScoutsKilled),
             STR_SNIPERS_KILLED => Some(Self::SnipersKilled),
@@ -261,12 +274,17 @@ impl StrangePart {
     }
     
     /// Is this strange part for cosmetics?
-    pub fn is_cosmetic_part(&self) -> bool {
-        matches!(self, Self::Kills | Self::FullHealthKills | Self::Assists | Self::FreezecamTauntAppearances)
+    #[total]
+    pub fn is_cosmetic_part(&self) -> bool
+        ensures { result ≡ specs.is_cosmetic (specs.strange_part_item_name self.now) }
+    {
+        matches!(self, Self::Kills | Self::FiresSurvived | Self::Assists | Self::FreezecamTauntAppearances)
     }
     
     /// Converts this [`StrangePart`] into its related [`KillEaterScoreType`], if it exists.
-    pub fn kill_eater_score_type(&self) -> Option<KillEaterScoreType> {
+    pub fn kill_eater_score_type(&self) -> Option<KillEaterScoreType>
+        ensures { result ≡ specs.numbered specs.kill_eater_score_type specs.kill_eater_score_type_all (specs.strange_part self.now) }
+    {
         KillEaterScoreType::try_from(*self).ok()
     }
 }
@@ -448,7 +466,7 @@ impl TryFrom<KillEaterScoreType> for StrangePart {
     type Error = TryFromPrimitiveError<Self>;
     
     fn try_from(part: KillEaterScoreType) -> Result<Self, Self::Error> {
-        StrangePart::try_from(part as u32)
+        StrangePart::try_from(u32::from(part))
     }
 }
 
@@ -456,7 +474,7 @@ impl TryFrom<&KillEaterScoreType> for StrangePart {
     type Error = TryFromPrimitiveError<Self>;
     
     fn try_from(part: &KillEaterScoreType) -> Result<Self, Self::Error> {
-        StrangePart::try_from(*part as u32)
+        StrangePart::try_from(u32::from(*part))
     }
 }
 
@@ -494,5 +512,14 @@ mod tests {
     #[test]
     fn attribute_slices_are_equal_length() {
         assert_eq!(StrangePart::DEFINDEX.len(), StrangePart::ATTRIBUTES.len());
+    }
+    
+    // New in the port. Fails on tf2-enum 0.14.0, which takes Full Health Kills for a part for cosmetics, and Fires Survived
+    // for one that isn't.
+    #[test]
+    fn regression_the_name_says_which_parts_are_for_cosmetics() {
+        for part in <StrangePart as repr_enum::Enumerated>::iter() {
+            assert_eq!(part.is_cosmetic_part(), part.strange_part_name().starts_with("Strange Cosmetic Part: "), "{part}");
+        }
     }
 }

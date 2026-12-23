@@ -1,0 +1,76 @@
+-- `==` and the order of sets go by what the slots hold, and not by which slot holds it.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Traits.Cmp use is_eq, text_cmp
+from Rattle.tf2_enum.specs use has_clash, in_order, part_key, same_part, same_spell, sorted_parts, sorted_spells, sorted_three, sorted_two, spell_key
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from native.Bool use eqb
+from std.Bool use Bool, false, true, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- The order of the slots makes no difference.
+
+pub two_swapped : (a b : Option Spell) → sorted_spells (a ∷ (b ∷ [])) ≡ sorted_spells (b ∷ (a ∷ []))
+two_swapped a b = grind
+
+-- Every order of three comes from these two swaps.
+first_swapped : (a b c : ℕ) → sorted_three a b c ≡ sorted_three b a c
+first_swapped a b c = grind
+
+last_swapped : (a b c : ℕ) → sorted_three a b c ≡ sorted_three a c b
+last_swapped a b c = grind
+
+pub parts_first_swapped : (a b c : Option StrangePart) → sorted_parts (a ∷ (b ∷ (c ∷ []))) ≡ sorted_parts (b ∷ (a ∷ (c ∷ [])))
+parts_first_swapped a b c = first_swapped (part_key a) (part_key b) (part_key c)
+
+pub parts_last_swapped : (a b c : Option StrangePart) → sorted_parts (a ∷ (b ∷ (c ∷ []))) ≡ sorted_parts (a ∷ (c ∷ (b ∷ [])))
+parts_last_swapped a b c = last_swapped (part_key a) (part_key b) (part_key c)
+
+-- ---- Equal sets hold the same.
+
+-- Whether a list of keys has one.
+abbrev pub has_key : List ℕ → ℕ → Bool
+has_key [] _ = false
+has_key (key ∷ rest) sought = eqb key sought || has_key rest sought
+
+two_keys : (a b x : ℕ) → has_key (sorted_two a b) x ≡ has_key (a ∷ (b ∷ [])) x
+two_keys a b x = grind
+
+three_keys : (a b c x : ℕ) → has_key (sorted_three a b c) x ≡ has_key (a ∷ (b ∷ (c ∷ []))) x
+three_keys a b c x = grind
+
+spell_holds : (a b : Option Spell) (it : Spell)
+    → has_clash same_spell (a ∷ (b ∷ [])) it ≡ has_key (spell_key a ∷ (spell_key b ∷ [])) (spell_key (some it))
+spell_holds none none it = grind
+spell_holds none (some b) it = grind
+spell_holds (some a) none it = grind
+spell_holds (some a) (some b) it = grind
+
+pub equal_spells : (a b c d : Option Spell) → sorted_spells (a ∷ (b ∷ [])) ≡ sorted_spells (c ∷ (d ∷ [])) → (it : Spell)
+    → has_clash same_spell (a ∷ (b ∷ [])) it ≡ has_clash same_spell (c ∷ (d ∷ [])) it
+equal_spells a b c d same it =
+    let key = spell_key (some it) in
+    spell_holds a b it ∙ sym (two_keys _ _ key) ∙ ap (λ keys. has_key keys key) same ∙ two_keys _ _ key ∙ sym (spell_holds c d it)
+
+part_holds : (a b c : Option StrangePart) (it : StrangePart)
+    → has_clash same_part (a ∷ (b ∷ (c ∷ []))) it
+      ≡ has_key (part_key a ∷ (part_key b ∷ (part_key c ∷ []))) (part_key (some it))
+part_holds none none none it = grind
+part_holds none none (some c) it = grind
+part_holds none (some b) none it = grind
+part_holds none (some b) (some c) it = grind
+part_holds (some a) none none it = grind
+part_holds (some a) none (some c) it = grind
+part_holds (some a) (some b) none it = grind
+part_holds (some a) (some b) (some c) it = grind
+
+pub equal_parts : (a b c d e f : Option StrangePart)
+    → sorted_parts (a ∷ (b ∷ (c ∷ []))) ≡ sorted_parts (d ∷ (e ∷ (f ∷ []))) → (it : StrangePart)
+    → has_clash same_part (a ∷ (b ∷ (c ∷ []))) it ≡ has_clash same_part (d ∷ (e ∷ (f ∷ []))) it
+equal_parts a b c d e f same it =
+    let key = part_key (some it) in
+    part_holds a b c it ∙ sym (three_keys _ _ _ key) ∙ ap (λ keys. has_key keys key) same ∙ three_keys _ _ _ key
+      ∙ sym (part_holds d e f it)

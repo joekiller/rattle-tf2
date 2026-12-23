@@ -1,3 +1,6 @@
+#![dialect(Rust)]
+
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use repr_enum::repr_enum;
 use crate::KillEaterScoreType;
 use std::fmt;
@@ -26,24 +29,27 @@ repr_enum! {
 }
 
 impl ItemLevel {
-    /// Gets the level for a given `score`.
-    pub fn score_level(&self, score: i32) -> &'static Level {
+    /// Gets the level for a given `score`. This is the first level that needs a higher score, or else the last one.
+    #[total]
+    pub fn score_level(&self, score: i32) -> &'static Level
+        ensures { result.now.level ≡ specs.level_of (specs.level_scores self.now) score }
+    {
         let levels = self.levels();
-        let mut prev_level = &levels[levels.len() - 1];
+        let mut i = 0;
         
-        for i in (0..levels.len()).rev() {
-            if score >= levels[i].required_score {
-                return prev_level;
-            } else {
-                prev_level = &levels[i];
-            }
+        while i + 1 < levels.len() && score >= levels[i].required_score {
+            i += 1;
         }
         
-        &levels[0]
+        &levels[i]
     }
     
     /// Gets the levels for this [`ItemLevel`].
-    pub fn levels(&self) -> &'static [Level] {
+    #[total]
+    pub fn levels(&self) -> &'static [Level]
+        ensures { specs.each_score result.now ≡ specs.level_scores self.now }
+        ensures numbers { specs.AreNumbered 0 result.now }
+    {
         match self {
             Self::KillEaterRank => &[
                 Level { level: 0, required_score: 10, name: "Strange" },
@@ -263,22 +269,16 @@ impl ItemLevel {
                 Level { level: 8, required_score: 9, name: "Perfectly Preened " },
                 Level { level: 9, required_score: 10, name: "Duckalicious " },
                 Level { level: 10, required_score: 11, name: "Quacktastic " },
+                Level { level: 11, required_score: 12, name: "Duckrageous " },
                 Level { level: 12, required_score: 13, name: "Feather-Ruffling " },
-                Level { level: 6, required_score: 10000, name: "Cheerful" },
-                Level { level: 7, required_score: 12000, name: "Joyous" },
-                Level { level: 8, required_score: 14000, name: "Dignified" },
-                Level { level: 9, required_score: 16000, name: "Proud" },
-                Level { level: 10, required_score: 18000, name: "Noble" },
-                Level { level: 11, required_score: 20000, name: "Honored" },
-                Level { level: 12, required_score: 22000, name: "Exalted" },
-                Level { level: 13, required_score: 24000, name: "Breathtaking" },
-                Level { level: 14, required_score: 26000, name: "Outrageous" },
-                Level { level: 15, required_score: 28000, name: "Spectacular" },
-                Level { level: 16, required_score: 30000, name: "Majestic" },
-                Level { level: 17, required_score: 32000, name: "Epic" },
-                Level { level: 18, required_score: 34000, name: "Legendary" },
-                Level { level: 19, required_score: 36000, name: "Australian" },
-                Level { level: 20, required_score: 38000, name: "Merasmus's Own" },
+                Level { level: 13, required_score: 14, name: "Down-Melting " },
+                Level { level: 14, required_score: 15, name: "Plumage-Clearing " },
+                Level { level: 15, required_score: 16, name: "Reduckulous " },
+                Level { level: 16, required_score: 17, name: "Quackphoric " },
+                Level { level: 17, required_score: 18, name: "Positively Duckulent " },
+                Level { level: 18, required_score: 19, name: "Legenducky " },
+                Level { level: 19, required_score: 20, name: "Specquackular " },
+                Level { level: 20, required_score: 21, name: "Quackston's Own " },
             ],
             Self::KillEaterOperationContractRank => &[
                 Level { level: 0, required_score: 2500, name: "Gravel" },
@@ -474,6 +474,20 @@ mod tests {
     fn hales_own() {
         assert_eq!(ItemLevel::KillEaterRank.score_level(9000).name, "Hale's Own");
         assert_eq!(ItemLevel::KillEaterRank.score_level(11000).name, "Hale's Own");
+    }
+    
+    // New in the port. Fails on tf2-enum 0.14.0, whose Duck Badge goes from level 10 to 12, and on to level 6 of the
+    // Halloween ranks.
+    #[test]
+    fn regression_levels_count_up_from_zero() {
+        for rank in <ItemLevel as repr_enum::Enumerated>::iter() {
+            for (i, level) in rank.levels().iter().enumerate() {
+                assert_eq!(level.level as usize, i, "{rank}");
+            }
+        }
+        
+        assert_eq!(ItemLevel::JournalDuckBadge.score_level(12).to_string(), "Feather-Ruffling");
+        assert_eq!(ItemLevel::JournalDuckBadge.score_level(100).to_string(), "Quackston's Own");
     }
     
     #[test]

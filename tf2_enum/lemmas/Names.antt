@@ -1,0 +1,841 @@
+-- Each name and each number stands for the variant that has it.
+
+from Rattle.tf2_enum.specs.Names use
+    capability_name, capability_named, class_name, class_named, craft_class_name, craft_class_named, craft_material_type_name, craft_material_type_named, description_format_name, description_format_named, drop_type_name, drop_type_named, effect_type_name, effect_type_named, flags_name, flags_named, gc_item_sort_name, gc_item_sort_named, grade_name, grade_named, holiday_restriction_name, holiday_restriction_named, item_level_name, item_level_named, item_slot_name, item_slot_named, kill_eater_score_type_name, kill_eater_score_type_named, killstreak_tier_name, killstreak_tier_named, killstreaker_name, killstreaker_named, origin_name, origin_named, paint_name, paint_named, quality_name, quality_named, rarity_name, rarity_named, sheen_name, sheen_named, spell_name, spell_named, paint_spell_name, paint_spell_named, footprints_spell_name, footprints_spell_named, stock_weapon_name, stock_weapon_named, strange_part_name, strange_part_named, wear_name, wear_named, class, class_all, flags, flags_all, gc_item_sort, gc_item_sort_all, grade, grade_all, kill_eater_score_type, kill_eater_score_type_all, origin, origin_all, rarity, rarity_all
+from Rattle.tf2_enum.specs.Numbers use numbered, killstreak_tier, killstreak_tier_all, killstreaker, killstreaker_all, paint, paint_all, quality, quality_all, sheen, sheen_all, paint_spell, paint_spell_all, footprints_spell, footprints_spell_all, strange_part, strange_part_all, wear, wear_all
+from Rattle.tf2_enum.types use capability-Capability as Capability
+from Rattle.tf2_enum.types use class-Class as Class
+from Rattle.tf2_enum.types use craft_class-CraftClass as CraftClass
+from Rattle.tf2_enum.types use craft_material_type-CraftMaterialType as CraftMaterialType
+from Rattle.tf2_enum.types use description_format-DescriptionFormat as DescriptionFormat
+from Rattle.tf2_enum.types use drop_type-DropType as DropType
+from Rattle.tf2_enum.types use effect_type-EffectType as EffectType
+from Rattle.tf2_enum.types use flags-Flags as Flags
+from Rattle.tf2_enum.types use gc_item_sort-GCItemSort as GCItemSort
+from Rattle.tf2_enum.types use grade-Grade as Grade
+from Rattle.tf2_enum.types use holiday_restriction-HolidayRestriction as HolidayRestriction
+from Rattle.tf2_enum.types use item_level-ItemLevel as ItemLevel
+from Rattle.tf2_enum.types use item_slot-ItemSlot as ItemSlot
+from Rattle.tf2_enum.types use kill_eater_score_type-KillEaterScoreType as KillEaterScoreType
+from Rattle.tf2_enum.types use killstreak_tier-KillstreakTier as KillstreakTier
+from Rattle.tf2_enum.types use killstreaker-Killstreaker as Killstreaker
+from Rattle.tf2_enum.types use origin-Origin as Origin
+from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_enum.types use rarity-Rarity as Rarity
+from Rattle.tf2_enum.types use sheen-Sheen as Sheen
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use spell-PaintSpell as PaintSpell
+from Rattle.tf2_enum.types use spell-FootprintsSpell as FootprintsSpell
+from Rattle.tf2_enum.types use stock_weapon-StockWeapon as StockWeapon
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_enum.types use wear-Wear as Wear
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+pub capability_name_read : (it : Capability) → capability_named (capability_name it) ≡ some it
+capability_name_read Capability.Paintable = refl
+capability_name_read Capability.Nameable = refl
+capability_name_read Capability.CanCraftIfPurchased = refl
+capability_name_read Capability.CanGiftWrap = refl
+capability_name_read Capability.CanCraftCount = refl
+capability_name_read Capability.CanCraftMark = refl
+capability_name_read Capability.CanBeRestored = refl
+capability_name_read Capability.StrangeParts = refl
+capability_name_read Capability.CanCardUpgrade = refl
+capability_name_read Capability.CanStrangify = refl
+capability_name_read Capability.CanKillstreakify = refl
+capability_name_read Capability.CanConsume = refl
+capability_name_read Capability.CanUnusualify = refl
+capability_name_read Capability.CanCollect = refl
+capability_name_read Capability.CanCustomizeTexture = refl
+capability_name_read Capability.CanSpellPage = refl
+capability_name_read Capability.Decodable = refl
+capability_name_read Capability.DuckUpgradable = refl
+capability_name_read Capability.Usable = refl
+capability_name_read Capability.UsableGc = refl
+capability_name_read Capability.UsableOutOfGame = refl
+
+pub class_name_read : (it : Class) → class_named (class_name it) ≡ some it
+class_name_read Class.Scout = refl
+class_name_read Class.Sniper = refl
+class_name_read Class.Soldier = refl
+class_name_read Class.Demoman = refl
+class_name_read Class.Medic = refl
+class_name_read Class.Heavy = refl
+class_name_read Class.Pyro = refl
+class_name_read Class.Spy = refl
+class_name_read Class.Engineer = refl
+
+pub class_number_read : (it : Class) → numbered class class_all (class it) ≡ some it
+class_number_read Class.Scout = refl
+class_number_read Class.Sniper = refl
+class_number_read Class.Soldier = refl
+class_number_read Class.Demoman = refl
+class_number_read Class.Medic = refl
+class_number_read Class.Heavy = refl
+class_number_read Class.Pyro = refl
+class_number_read Class.Spy = refl
+class_number_read Class.Engineer = refl
+
+pub craft_class_name_read : (it : CraftClass) → craft_class_named (craft_class_name it) ≡ some it
+craft_class_name_read CraftClass.Weapon = refl
+craft_class_name_read CraftClass.Hat = refl
+craft_class_name_read CraftClass.CraftBar = refl
+craft_class_name_read CraftClass.HauntedHat = refl
+craft_class_name_read CraftClass.Tool = refl
+craft_class_name_read CraftClass.CraftToken = refl
+craft_class_name_read CraftClass.SupplyCrate = refl
+
+pub craft_material_type_name_read : (it : CraftMaterialType) → craft_material_type_named (craft_material_type_name it) ≡ some it
+craft_material_type_name_read CraftMaterialType.Weapon = refl
+craft_material_type_name_read CraftMaterialType.Hat = refl
+craft_material_type_name_read CraftMaterialType.CraftBar = refl
+craft_material_type_name_read CraftMaterialType.HauntedHat = refl
+craft_material_type_name_read CraftMaterialType.Tool = refl
+craft_material_type_name_read CraftMaterialType.CraftToken = refl
+craft_material_type_name_read CraftMaterialType.SupplyCrate = refl
+craft_material_type_name_read CraftMaterialType.CraftMaterialBurned = refl
+craft_material_type_name_read CraftMaterialType.CraftMaterialVoodooCursed = refl
+craft_material_type_name_read CraftMaterialType.StrangePart = refl
+
+pub description_format_name_read : (it : DescriptionFormat) → description_format_named (description_format_name it) ≡ some it
+description_format_name_read DescriptionFormat.ValueIsAdditive = refl
+description_format_name_read DescriptionFormat.ValueIsPercentage = refl
+description_format_name_read DescriptionFormat.ValueIsInvertedPercentage = refl
+description_format_name_read DescriptionFormat.ValueIsAdditivePercentage = refl
+description_format_name_read DescriptionFormat.ValueIsOr = refl
+description_format_name_read DescriptionFormat.ValueIsDate = refl
+description_format_name_read DescriptionFormat.ValueIsParticleIndex = refl
+description_format_name_read DescriptionFormat.ValueIsAccountId = refl
+description_format_name_read DescriptionFormat.ValueIsItemDef = refl
+description_format_name_read DescriptionFormat.ValueIsFromLookupTable = refl
+description_format_name_read DescriptionFormat.VisualsMvmBoss = refl
+description_format_name_read DescriptionFormat.ValueIsKillstreakEffectIndex = refl
+description_format_name_read DescriptionFormat.ValueIsKillstreakIdleEffectIndex = refl
+
+pub drop_type_name_read : (it : DropType) → drop_type_named (drop_type_name it) ≡ some it
+drop_type_name_read DropType.Drop = refl
+drop_type_name_read DropType.None = refl
+
+pub effect_type_name_read : (it : EffectType) → effect_type_named (effect_type_name it) ≡ some it
+effect_type_name_read EffectType.Neutral = refl
+effect_type_name_read EffectType.Positive = refl
+effect_type_name_read EffectType.Negative = refl
+effect_type_name_read EffectType.Unusual = refl
+effect_type_name_read EffectType.ValueIsFromLookupTable = refl
+effect_type_name_read EffectType.Strange = refl
+
+pub flags_name_read : (it : Flags) → flags_named (flags_name it) ≡ some it
+flags_name_read Flags.CannotTrade = refl
+flags_name_read Flags.CannotBeUsedInCrafting = refl
+flags_name_read Flags.CanBeTradedByFreeAccounts = refl
+flags_name_read Flags.NonEconomy = refl
+flags_name_read Flags.PurchasedAfterStoreCraftabilityChanges2012 = refl
+flags_name_read Flags.ClientForceBlueTeam = refl
+flags_name_read Flags.ClientStoreItem = refl
+flags_name_read Flags.ClientPreview = refl
+flags_name_read Flags.CheckFlagsAllGCFlags = refl
+
+pub flags_number_read : (it : Flags) → numbered flags flags_all (flags it) ≡ some it
+flags_number_read Flags.CannotTrade = refl
+flags_number_read Flags.CannotBeUsedInCrafting = refl
+flags_number_read Flags.CanBeTradedByFreeAccounts = refl
+flags_number_read Flags.NonEconomy = refl
+flags_number_read Flags.PurchasedAfterStoreCraftabilityChanges2012 = refl
+flags_number_read Flags.ClientForceBlueTeam = refl
+flags_number_read Flags.ClientStoreItem = refl
+flags_number_read Flags.ClientPreview = refl
+flags_number_read Flags.CheckFlagsAllGCFlags = refl
+
+pub gc_item_sort_name_read : (it : GCItemSort) → gc_item_sort_named (gc_item_sort_name it) ≡ some it
+gc_item_sort_name_read GCItemSort.NoSort = refl
+gc_item_sort_name_read GCItemSort.SortByName = refl
+gc_item_sort_name_read GCItemSort.SortByDefIndex = refl
+gc_item_sort_name_read GCItemSort.SortByRarity = refl
+gc_item_sort_name_read GCItemSort.SortByType = refl
+gc_item_sort_name_read GCItemSort.SortByDate = refl
+gc_item_sort_name_read GCItemSort.GameSpecificBase = refl
+
+pub gc_item_sort_number_read : (it : GCItemSort) → numbered gc_item_sort gc_item_sort_all (gc_item_sort it) ≡ some it
+gc_item_sort_number_read GCItemSort.NoSort = refl
+gc_item_sort_number_read GCItemSort.SortByName = refl
+gc_item_sort_number_read GCItemSort.SortByDefIndex = refl
+gc_item_sort_number_read GCItemSort.SortByRarity = refl
+gc_item_sort_number_read GCItemSort.SortByType = refl
+gc_item_sort_number_read GCItemSort.SortByDate = refl
+gc_item_sort_number_read GCItemSort.GameSpecificBase = refl
+
+pub grade_name_read : (it : Grade) → grade_named (grade_name it) ≡ some it
+grade_name_read Grade.Civilian = refl
+grade_name_read Grade.Freelance = refl
+grade_name_read Grade.Mercenary = refl
+grade_name_read Grade.Commando = refl
+grade_name_read Grade.Assassin = refl
+grade_name_read Grade.Elite = refl
+
+pub grade_number_read : (it : Grade) → numbered grade grade_all (grade it) ≡ some it
+grade_number_read Grade.Civilian = refl
+grade_number_read Grade.Freelance = refl
+grade_number_read Grade.Mercenary = refl
+grade_number_read Grade.Commando = refl
+grade_number_read Grade.Assassin = refl
+grade_number_read Grade.Elite = refl
+
+pub holiday_restriction_name_read : (it : HolidayRestriction) → holiday_restriction_named (holiday_restriction_name it) ≡ some it
+holiday_restriction_name_read HolidayRestriction.Birthday = refl
+holiday_restriction_name_read HolidayRestriction.Christmas = refl
+holiday_restriction_name_read HolidayRestriction.Halloween = refl
+holiday_restriction_name_read HolidayRestriction.HalloweenOrFullmoon = refl
+
+pub item_level_name_read : (it : ItemLevel) → item_level_named (item_level_name it) ≡ some it
+item_level_name_read ItemLevel.KillEaterRank = refl
+item_level_name_read ItemLevel.SpiritOfGivingRank = refl
+item_level_name_read ItemLevel.KillEaterHolidayPunchRank = refl
+item_level_name_read ItemLevel.KillEaterManTreadsRank = refl
+item_level_name_read ItemLevel.KillEaterSapperRank = refl
+item_level_name_read ItemLevel.KillEaterRobotsKilledRank = refl
+item_level_name_read ItemLevel.KillEaterTimeCloakedRank = refl
+item_level_name_read ItemLevel.KillEaterHealthGivenRank = refl
+item_level_name_read ItemLevel.KillEaterPointsScored = refl
+item_level_name_read ItemLevel.JournalDuckBadge = refl
+item_level_name_read ItemLevel.KillEaterOperationContractRank = refl
+item_level_name_read ItemLevel.KillEaterHalloweenSoulsRank = refl
+item_level_name_read ItemLevel.KillEaterContractPointsEarnedRank = refl
+item_level_name_read ItemLevel.KillEaterBackstabsAbsorbed = refl
+
+pub item_slot_name_read : (it : ItemSlot) → item_slot_named (item_slot_name it) ≡ some it
+item_slot_name_read ItemSlot.Melee = refl
+item_slot_name_read ItemSlot.Primary = refl
+item_slot_name_read ItemSlot.Secondary = refl
+item_slot_name_read ItemSlot.PDA = refl
+item_slot_name_read ItemSlot.PDA2 = refl
+item_slot_name_read ItemSlot.Building = refl
+item_slot_name_read ItemSlot.Misc = refl
+item_slot_name_read ItemSlot.Taunt = refl
+item_slot_name_read ItemSlot.Action = refl
+item_slot_name_read ItemSlot.Utility = refl
+item_slot_name_read ItemSlot.Quest = refl
+
+-- Where variants share a name, it stands for the first of them.
+abbrev pub kill_eater_score_type_read : KillEaterScoreType → KillEaterScoreType
+kill_eater_score_type_read KillEaterScoreType.CosmeticKills = KillEaterScoreType.Kills
+kill_eater_score_type_read KillEaterScoreType.ContractKills = KillEaterScoreType.Kills
+kill_eater_score_type_read it = it
+
+pub kill_eater_score_type_name_read : (it : KillEaterScoreType) → kill_eater_score_type_named (kill_eater_score_type_name it) ≡ some (kill_eater_score_type_read it)
+kill_eater_score_type_name_read KillEaterScoreType.Kills = refl
+kill_eater_score_type_name_read KillEaterScoreType.Ubers = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillAssists = refl
+kill_eater_score_type_name_read KillEaterScoreType.SentryKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.SoddenVictims = refl
+kill_eater_score_type_name_read KillEaterScoreType.SpiesShocked = refl
+kill_eater_score_type_name_read KillEaterScoreType.HeadsTaken = refl
+kill_eater_score_type_name_read KillEaterScoreType.Humiliations = refl
+kill_eater_score_type_name_read KillEaterScoreType.GiftsGiven = refl
+kill_eater_score_type_name_read KillEaterScoreType.DeathsFeigned = refl
+kill_eater_score_type_name_read KillEaterScoreType.ScoutsKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.SnipersKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.SoldiersKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.DemomenKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.HeaviesKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.PyrosKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.SpiesKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.EngineersKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.MedicsKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.BuildingsDestroyed = refl
+kill_eater_score_type_name_read KillEaterScoreType.ProjectilesReflected = refl
+kill_eater_score_type_name_read KillEaterScoreType.HeadshotKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.AirborneEnemyKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.GibKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.BuildingsSapped = refl
+kill_eater_score_type_name_read KillEaterScoreType.TickleFightsWon = refl
+kill_eater_score_type_name_read KillEaterScoreType.OpponentsFlattened = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsUnderAFullMoon = refl
+kill_eater_score_type_name_read KillEaterScoreType.Dominations = refl
+kill_eater_score_type_name_read KillEaterScoreType.Revenges = refl
+kill_eater_score_type_name_read KillEaterScoreType.PosthumousKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.TeammatesExtinguished = refl
+kill_eater_score_type_name_read KillEaterScoreType.CriticalKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsWhileExplosiveJumping = refl
+kill_eater_score_type_name_read KillEaterScoreType.SappersRemoved = refl
+kill_eater_score_type_name_read KillEaterScoreType.CloakedSpiesKilled = refl
+kill_eater_score_type_name_read KillEaterScoreType.MedicsKilledThatHaveFullUberCharge = refl
+kill_eater_score_type_name_read KillEaterScoreType.RobotsDestroyed = refl
+kill_eater_score_type_name_read KillEaterScoreType.GiantRobotsDestroyed = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsWhileLowHealth = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsDuringHalloween = refl
+kill_eater_score_type_name_read KillEaterScoreType.RobotsKilledDuringHalloween = refl
+kill_eater_score_type_name_read KillEaterScoreType.DefenderKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.SubmergedEnemyKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsWhileInvulnUberCharged = refl
+kill_eater_score_type_name_read KillEaterScoreType.FoodItemsEaten = refl
+kill_eater_score_type_name_read KillEaterScoreType.BannersDeployed = refl
+kill_eater_score_type_name_read KillEaterScoreType.SecondsCloaked = refl
+kill_eater_score_type_name_read KillEaterScoreType.HealthDispensedToTeammates = refl
+kill_eater_score_type_name_read KillEaterScoreType.TeammatesTeleported = refl
+kill_eater_score_type_name_read KillEaterScoreType.TanksDestroyed = refl
+kill_eater_score_type_name_read KillEaterScoreType.LongDistanceKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillEaterEventUniquePlayerKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.PointsScored = refl
+kill_eater_score_type_name_read KillEaterScoreType.DoubleDonks = refl
+kill_eater_score_type_name_read KillEaterScoreType.TeammatesWhipped = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsDuringVictoryTime = refl
+kill_eater_score_type_name_read KillEaterScoreType.RobotScoutsDestroyed = refl
+kill_eater_score_type_name_read KillEaterScoreType.RobotSpiesDestroyed = refl
+kill_eater_score_type_name_read KillEaterScoreType.TauntKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.UnusualWearingPlayerKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.BurningPlayerKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillstreaksEnded = refl
+kill_eater_score_type_name_read KillEaterScoreType.FreezecamTauntAppearances = refl
+kill_eater_score_type_name_read KillEaterScoreType.DamageDealt = refl
+kill_eater_score_type_name_read KillEaterScoreType.FiresSurvived = refl
+kill_eater_score_type_name_read KillEaterScoreType.AlliedHealingDone = refl
+kill_eater_score_type_name_read KillEaterScoreType.PointBlankKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.WrangledSentryKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.CosmeticKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.FullHealthKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.TauntingPlayerKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.CarnivalKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.CarnivalUnderworldKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.CarnivalGamesWon = refl
+kill_eater_score_type_name_read KillEaterScoreType.NotCritNorMiniCritKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.PlayerHits = refl
+kill_eater_score_type_name_read KillEaterScoreType.Assists = refl
+kill_eater_score_type_name_read KillEaterScoreType.ContractsCompleted = refl
+kill_eater_score_type_name_read KillEaterScoreType.ContractKills = refl
+kill_eater_score_type_name_read KillEaterScoreType.ContractPoints = refl
+kill_eater_score_type_name_read KillEaterScoreType.ContractBonusPoints = refl
+kill_eater_score_type_name_read KillEaterScoreType.TimesPerformed = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsAndAssistsDuringInvasionEvent = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsAndAssistsOn2FortInvasion = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsAndAssistsOnProbed = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsAndAssistsOnByre = refl
+kill_eater_score_type_name_read KillEaterScoreType.KillsAndAssistsOnWatergate = refl
+kill_eater_score_type_name_read KillEaterScoreType.SoulsCollected = refl
+kill_eater_score_type_name_read KillEaterScoreType.MerasmissionsCompleted = refl
+kill_eater_score_type_name_read KillEaterScoreType.HalloweenTransmutesPerformed = refl
+kill_eater_score_type_name_read KillEaterScoreType.PowerUpCanteensUsed = refl
+kill_eater_score_type_name_read KillEaterScoreType.ContractPointsEarned = refl
+kill_eater_score_type_name_read KillEaterScoreType.ContractPointsContributedToFriends = refl
+
+pub kill_eater_score_type_number_read : (it : KillEaterScoreType) → numbered kill_eater_score_type kill_eater_score_type_all (kill_eater_score_type it) ≡ some it
+kill_eater_score_type_number_read KillEaterScoreType.Kills = refl
+kill_eater_score_type_number_read KillEaterScoreType.Ubers = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillAssists = refl
+kill_eater_score_type_number_read KillEaterScoreType.SentryKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.SoddenVictims = refl
+kill_eater_score_type_number_read KillEaterScoreType.SpiesShocked = refl
+kill_eater_score_type_number_read KillEaterScoreType.HeadsTaken = refl
+kill_eater_score_type_number_read KillEaterScoreType.Humiliations = refl
+kill_eater_score_type_number_read KillEaterScoreType.GiftsGiven = refl
+kill_eater_score_type_number_read KillEaterScoreType.DeathsFeigned = refl
+kill_eater_score_type_number_read KillEaterScoreType.ScoutsKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.SnipersKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.SoldiersKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.DemomenKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.HeaviesKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.PyrosKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.SpiesKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.EngineersKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.MedicsKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.BuildingsDestroyed = refl
+kill_eater_score_type_number_read KillEaterScoreType.ProjectilesReflected = refl
+kill_eater_score_type_number_read KillEaterScoreType.HeadshotKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.AirborneEnemyKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.GibKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.BuildingsSapped = refl
+kill_eater_score_type_number_read KillEaterScoreType.TickleFightsWon = refl
+kill_eater_score_type_number_read KillEaterScoreType.OpponentsFlattened = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsUnderAFullMoon = refl
+kill_eater_score_type_number_read KillEaterScoreType.Dominations = refl
+kill_eater_score_type_number_read KillEaterScoreType.Revenges = refl
+kill_eater_score_type_number_read KillEaterScoreType.PosthumousKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.TeammatesExtinguished = refl
+kill_eater_score_type_number_read KillEaterScoreType.CriticalKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsWhileExplosiveJumping = refl
+kill_eater_score_type_number_read KillEaterScoreType.SappersRemoved = refl
+kill_eater_score_type_number_read KillEaterScoreType.CloakedSpiesKilled = refl
+kill_eater_score_type_number_read KillEaterScoreType.MedicsKilledThatHaveFullUberCharge = refl
+kill_eater_score_type_number_read KillEaterScoreType.RobotsDestroyed = refl
+kill_eater_score_type_number_read KillEaterScoreType.GiantRobotsDestroyed = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsWhileLowHealth = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsDuringHalloween = refl
+kill_eater_score_type_number_read KillEaterScoreType.RobotsKilledDuringHalloween = refl
+kill_eater_score_type_number_read KillEaterScoreType.DefenderKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.SubmergedEnemyKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsWhileInvulnUberCharged = refl
+kill_eater_score_type_number_read KillEaterScoreType.FoodItemsEaten = refl
+kill_eater_score_type_number_read KillEaterScoreType.BannersDeployed = refl
+kill_eater_score_type_number_read KillEaterScoreType.SecondsCloaked = refl
+kill_eater_score_type_number_read KillEaterScoreType.HealthDispensedToTeammates = refl
+kill_eater_score_type_number_read KillEaterScoreType.TeammatesTeleported = refl
+kill_eater_score_type_number_read KillEaterScoreType.TanksDestroyed = refl
+kill_eater_score_type_number_read KillEaterScoreType.LongDistanceKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillEaterEventUniquePlayerKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.PointsScored = refl
+kill_eater_score_type_number_read KillEaterScoreType.DoubleDonks = refl
+kill_eater_score_type_number_read KillEaterScoreType.TeammatesWhipped = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsDuringVictoryTime = refl
+kill_eater_score_type_number_read KillEaterScoreType.RobotScoutsDestroyed = refl
+kill_eater_score_type_number_read KillEaterScoreType.RobotSpiesDestroyed = refl
+kill_eater_score_type_number_read KillEaterScoreType.TauntKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.UnusualWearingPlayerKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.BurningPlayerKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillstreaksEnded = refl
+kill_eater_score_type_number_read KillEaterScoreType.FreezecamTauntAppearances = refl
+kill_eater_score_type_number_read KillEaterScoreType.DamageDealt = refl
+kill_eater_score_type_number_read KillEaterScoreType.FiresSurvived = refl
+kill_eater_score_type_number_read KillEaterScoreType.AlliedHealingDone = refl
+kill_eater_score_type_number_read KillEaterScoreType.PointBlankKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.WrangledSentryKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.CosmeticKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.FullHealthKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.TauntingPlayerKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.CarnivalKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.CarnivalUnderworldKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.CarnivalGamesWon = refl
+kill_eater_score_type_number_read KillEaterScoreType.NotCritNorMiniCritKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.PlayerHits = refl
+kill_eater_score_type_number_read KillEaterScoreType.Assists = refl
+kill_eater_score_type_number_read KillEaterScoreType.ContractsCompleted = refl
+kill_eater_score_type_number_read KillEaterScoreType.ContractKills = refl
+kill_eater_score_type_number_read KillEaterScoreType.ContractPoints = refl
+kill_eater_score_type_number_read KillEaterScoreType.ContractBonusPoints = refl
+kill_eater_score_type_number_read KillEaterScoreType.TimesPerformed = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsAndAssistsDuringInvasionEvent = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsAndAssistsOn2FortInvasion = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsAndAssistsOnProbed = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsAndAssistsOnByre = refl
+kill_eater_score_type_number_read KillEaterScoreType.KillsAndAssistsOnWatergate = refl
+kill_eater_score_type_number_read KillEaterScoreType.SoulsCollected = refl
+kill_eater_score_type_number_read KillEaterScoreType.MerasmissionsCompleted = refl
+kill_eater_score_type_number_read KillEaterScoreType.HalloweenTransmutesPerformed = refl
+kill_eater_score_type_number_read KillEaterScoreType.PowerUpCanteensUsed = refl
+kill_eater_score_type_number_read KillEaterScoreType.ContractPointsEarned = refl
+kill_eater_score_type_number_read KillEaterScoreType.ContractPointsContributedToFriends = refl
+
+pub killstreak_tier_name_read : (it : KillstreakTier) → killstreak_tier_named (killstreak_tier_name it) ≡ some it
+killstreak_tier_name_read KillstreakTier.Killstreak = refl
+killstreak_tier_name_read KillstreakTier.Specialized = refl
+killstreak_tier_name_read KillstreakTier.Professional = refl
+
+pub killstreak_tier_number_read : (it : KillstreakTier) → numbered killstreak_tier killstreak_tier_all (killstreak_tier it) ≡ some it
+killstreak_tier_number_read KillstreakTier.Killstreak = refl
+killstreak_tier_number_read KillstreakTier.Specialized = refl
+killstreak_tier_number_read KillstreakTier.Professional = refl
+
+pub killstreaker_name_read : (it : Killstreaker) → killstreaker_named (killstreaker_name it) ≡ some it
+killstreaker_name_read Killstreaker.FireHorns = refl
+killstreaker_name_read Killstreaker.CerebralDischarge = refl
+killstreaker_name_read Killstreaker.Tornado = refl
+killstreaker_name_read Killstreaker.Flames = refl
+killstreaker_name_read Killstreaker.Singularity = refl
+killstreaker_name_read Killstreaker.Incinerator = refl
+killstreaker_name_read Killstreaker.HypnoBeam = refl
+
+pub killstreaker_number_read : (it : Killstreaker) → numbered killstreaker killstreaker_all (killstreaker it) ≡ some it
+killstreaker_number_read Killstreaker.FireHorns = refl
+killstreaker_number_read Killstreaker.CerebralDischarge = refl
+killstreaker_number_read Killstreaker.Tornado = refl
+killstreaker_number_read Killstreaker.Flames = refl
+killstreaker_number_read Killstreaker.Singularity = refl
+killstreaker_number_read Killstreaker.Incinerator = refl
+killstreaker_number_read Killstreaker.HypnoBeam = refl
+
+pub origin_name_read : (it : Origin) → origin_named (origin_name it) ≡ some it
+origin_name_read Origin.TimedDrop = refl
+origin_name_read Origin.Achievement = refl
+origin_name_read Origin.Purchased = refl
+origin_name_read Origin.Traded = refl
+origin_name_read Origin.Crafted = refl
+origin_name_read Origin.StorePromotion = refl
+origin_name_read Origin.Gifted = refl
+origin_name_read Origin.SupportGranted = refl
+origin_name_read Origin.FoundInCrate = refl
+origin_name_read Origin.Earned = refl
+origin_name_read Origin.ThirdPartyPromotion = refl
+origin_name_read Origin.WrappedGift = refl
+origin_name_read Origin.HalloweenDrop = refl
+origin_name_read Origin.SteamPurchase = refl
+origin_name_read Origin.ForeignItem = refl
+origin_name_read Origin.CDKey = refl
+origin_name_read Origin.CollectionReward = refl
+origin_name_read Origin.PreviewItem = refl
+origin_name_read Origin.SteamWorkshopContribution = refl
+origin_name_read Origin.PeriodicScoreReward = refl
+origin_name_read Origin.MvMBadgeCompletionReward = refl
+origin_name_read Origin.MvMSquadSurplusReward = refl
+origin_name_read Origin.RecipeOutput = refl
+origin_name_read Origin.QuestDrop = refl
+origin_name_read Origin.QuestLoanerItem = refl
+origin_name_read Origin.TradeUp = refl
+origin_name_read Origin.ViralCompetitiveBetaPassSpread = refl
+origin_name_read Origin.CYOABloodMoneyPurchase = refl
+origin_name_read Origin.WarPaint = refl
+origin_name_read Origin.UntradableFreeContractReward = refl
+
+pub origin_number_read : (it : Origin) → numbered origin origin_all (origin it) ≡ some it
+origin_number_read Origin.TimedDrop = refl
+origin_number_read Origin.Achievement = refl
+origin_number_read Origin.Purchased = refl
+origin_number_read Origin.Traded = refl
+origin_number_read Origin.Crafted = refl
+origin_number_read Origin.StorePromotion = refl
+origin_number_read Origin.Gifted = refl
+origin_number_read Origin.SupportGranted = refl
+origin_number_read Origin.FoundInCrate = refl
+origin_number_read Origin.Earned = refl
+origin_number_read Origin.ThirdPartyPromotion = refl
+origin_number_read Origin.WrappedGift = refl
+origin_number_read Origin.HalloweenDrop = refl
+origin_number_read Origin.SteamPurchase = refl
+origin_number_read Origin.ForeignItem = refl
+origin_number_read Origin.CDKey = refl
+origin_number_read Origin.CollectionReward = refl
+origin_number_read Origin.PreviewItem = refl
+origin_number_read Origin.SteamWorkshopContribution = refl
+origin_number_read Origin.PeriodicScoreReward = refl
+origin_number_read Origin.MvMBadgeCompletionReward = refl
+origin_number_read Origin.MvMSquadSurplusReward = refl
+origin_number_read Origin.RecipeOutput = refl
+origin_number_read Origin.QuestDrop = refl
+origin_number_read Origin.QuestLoanerItem = refl
+origin_number_read Origin.TradeUp = refl
+origin_number_read Origin.ViralCompetitiveBetaPassSpread = refl
+origin_number_read Origin.CYOABloodMoneyPurchase = refl
+origin_number_read Origin.WarPaint = refl
+origin_number_read Origin.UntradableFreeContractReward = refl
+
+pub paint_name_read : (it : Paint) → paint_named (paint_name it) ≡ some it
+paint_name_read Paint.AColorSimilarToSlate = refl
+paint_name_read Paint.ADeepCommitmentToPurple = refl
+paint_name_read Paint.ADistinctiveLackOfHue = refl
+paint_name_read Paint.AMannsMint = refl
+paint_name_read Paint.AfterEight = refl
+paint_name_read Paint.AgedMoustacheGrey = refl
+paint_name_read Paint.AnExtraordinaryAbundanceOfTinge = refl
+paint_name_read Paint.AustraliumGold = refl
+paint_name_read Paint.ColorNo216190216 = refl
+paint_name_read Paint.DarkSalmonInjustice = refl
+paint_name_read Paint.DrablyOlive = refl
+paint_name_read Paint.IndubitablyGreen = refl
+paint_name_read Paint.MannCoOrange = refl
+paint_name_read Paint.Muskelmannbraun = refl
+paint_name_read Paint.NobleHattersViolet = refl
+paint_name_read Paint.PeculiarlyDrabTincture = refl
+paint_name_read Paint.PinkAsHell = refl
+paint_name_read Paint.RadiganConagherBrown = refl
+paint_name_read Paint.TheBitterTasteOfDefeatAndLime = refl
+paint_name_read Paint.TheColorOfAGentlemannsBusinessPants = refl
+paint_name_read Paint.YeOldeRusticColour = refl
+paint_name_read Paint.ZepheniahsGreed = refl
+paint_name_read Paint.AnAirOfDebonair = refl
+paint_name_read Paint.BalaclavasAreForever = refl
+paint_name_read Paint.CreamSpirit = refl
+paint_name_read Paint.OperatorsOveralls = refl
+paint_name_read Paint.TeamSpirit = refl
+paint_name_read Paint.TheValueOfTeamwork = refl
+paint_name_read Paint.WaterloggedLabCoat = refl
+
+pub paint_number_read : (it : Paint) → numbered paint paint_all (paint it) ≡ some it
+paint_number_read Paint.AColorSimilarToSlate = refl
+paint_number_read Paint.ADeepCommitmentToPurple = refl
+paint_number_read Paint.ADistinctiveLackOfHue = refl
+paint_number_read Paint.AMannsMint = refl
+paint_number_read Paint.AfterEight = refl
+paint_number_read Paint.AgedMoustacheGrey = refl
+paint_number_read Paint.AnExtraordinaryAbundanceOfTinge = refl
+paint_number_read Paint.AustraliumGold = refl
+paint_number_read Paint.ColorNo216190216 = refl
+paint_number_read Paint.DarkSalmonInjustice = refl
+paint_number_read Paint.DrablyOlive = refl
+paint_number_read Paint.IndubitablyGreen = refl
+paint_number_read Paint.MannCoOrange = refl
+paint_number_read Paint.Muskelmannbraun = refl
+paint_number_read Paint.NobleHattersViolet = refl
+paint_number_read Paint.PeculiarlyDrabTincture = refl
+paint_number_read Paint.PinkAsHell = refl
+paint_number_read Paint.RadiganConagherBrown = refl
+paint_number_read Paint.TheBitterTasteOfDefeatAndLime = refl
+paint_number_read Paint.TheColorOfAGentlemannsBusinessPants = refl
+paint_number_read Paint.YeOldeRusticColour = refl
+paint_number_read Paint.ZepheniahsGreed = refl
+paint_number_read Paint.AnAirOfDebonair = refl
+paint_number_read Paint.BalaclavasAreForever = refl
+paint_number_read Paint.CreamSpirit = refl
+paint_number_read Paint.OperatorsOveralls = refl
+paint_number_read Paint.TeamSpirit = refl
+paint_number_read Paint.TheValueOfTeamwork = refl
+paint_number_read Paint.WaterloggedLabCoat = refl
+
+pub quality_name_read : (it : Quality) → quality_named (quality_name it) ≡ some it
+quality_name_read Quality.Normal = refl
+quality_name_read Quality.Genuine = refl
+quality_name_read Quality.Rarity2 = refl
+quality_name_read Quality.Vintage = refl
+quality_name_read Quality.Rarity3 = refl
+quality_name_read Quality.Unusual = refl
+quality_name_read Quality.Unique = refl
+quality_name_read Quality.Community = refl
+quality_name_read Quality.Valve = refl
+quality_name_read Quality.SelfMade = refl
+quality_name_read Quality.Customized = refl
+quality_name_read Quality.Strange = refl
+quality_name_read Quality.Completed = refl
+quality_name_read Quality.Haunted = refl
+quality_name_read Quality.Collectors = refl
+quality_name_read Quality.DecoratedWeapon = refl
+
+pub quality_number_read : (it : Quality) → numbered quality quality_all (quality it) ≡ some it
+quality_number_read Quality.Normal = refl
+quality_number_read Quality.Genuine = refl
+quality_number_read Quality.Rarity2 = refl
+quality_number_read Quality.Vintage = refl
+quality_number_read Quality.Rarity3 = refl
+quality_number_read Quality.Unusual = refl
+quality_number_read Quality.Unique = refl
+quality_number_read Quality.Community = refl
+quality_number_read Quality.Valve = refl
+quality_number_read Quality.SelfMade = refl
+quality_number_read Quality.Customized = refl
+quality_number_read Quality.Strange = refl
+quality_number_read Quality.Completed = refl
+quality_number_read Quality.Haunted = refl
+quality_number_read Quality.Collectors = refl
+quality_number_read Quality.DecoratedWeapon = refl
+
+pub rarity_name_read : (it : Rarity) → rarity_named (rarity_name it) ≡ some it
+rarity_name_read Rarity.Common = refl
+rarity_name_read Rarity.Uncommon = refl
+rarity_name_read Rarity.Rare = refl
+rarity_name_read Rarity.Mythical = refl
+rarity_name_read Rarity.Legendary = refl
+rarity_name_read Rarity.Ancient = refl
+
+pub rarity_number_read : (it : Rarity) → numbered rarity rarity_all (rarity it) ≡ some it
+rarity_number_read Rarity.Common = refl
+rarity_number_read Rarity.Uncommon = refl
+rarity_number_read Rarity.Rare = refl
+rarity_number_read Rarity.Mythical = refl
+rarity_number_read Rarity.Legendary = refl
+rarity_number_read Rarity.Ancient = refl
+
+pub sheen_name_read : (it : Sheen) → sheen_named (sheen_name it) ≡ some it
+sheen_name_read Sheen.TeamShine = refl
+sheen_name_read Sheen.DeadlyDaffodil = refl
+sheen_name_read Sheen.Manndarin = refl
+sheen_name_read Sheen.MeanGreen = refl
+sheen_name_read Sheen.AgonizingEmerald = refl
+sheen_name_read Sheen.VillainousViolet = refl
+sheen_name_read Sheen.HotRod = refl
+
+pub sheen_number_read : (it : Sheen) → numbered sheen sheen_all (sheen it) ≡ some it
+sheen_number_read Sheen.TeamShine = refl
+sheen_number_read Sheen.DeadlyDaffodil = refl
+sheen_number_read Sheen.Manndarin = refl
+sheen_number_read Sheen.MeanGreen = refl
+sheen_number_read Sheen.AgonizingEmerald = refl
+sheen_number_read Sheen.VillainousViolet = refl
+sheen_number_read Sheen.HotRod = refl
+
+pub spell_name_read : (it : Spell) → spell_named (spell_name it) ≡ some it
+spell_name_read Spell.TeamSpiritFootprints = refl
+spell_name_read Spell.HeadlessHorseshoes = refl
+spell_name_read Spell.CorpseGrayFootprints = refl
+spell_name_read Spell.ViolentVioletFootprints = refl
+spell_name_read Spell.BruisedPurpleFootprints = refl
+spell_name_read Spell.GangreenFootprints = refl
+spell_name_read Spell.RottenOrangeFootprints = refl
+spell_name_read Spell.DieJob = refl
+spell_name_read Spell.ChromaticCorruption = refl
+spell_name_read Spell.PutrescentPigmentation = refl
+spell_name_read Spell.SpectralSpectrum = refl
+spell_name_read Spell.SinisterStaining = refl
+spell_name_read Spell.VoicesFromBelow = refl
+spell_name_read Spell.PumpkinBombs = refl
+spell_name_read Spell.HalloweenFire = refl
+spell_name_read Spell.Exorcism = refl
+
+pub paint_spell_name_read : (it : PaintSpell) → paint_spell_named (paint_spell_name it) ≡ some it
+paint_spell_name_read PaintSpell.DieJob = refl
+paint_spell_name_read PaintSpell.ChromaticCorruption = refl
+paint_spell_name_read PaintSpell.PutrescentPigmentation = refl
+paint_spell_name_read PaintSpell.SpectralSpectrum = refl
+paint_spell_name_read PaintSpell.SinisterStaining = refl
+
+pub paint_spell_number_read : (it : PaintSpell) → numbered paint_spell paint_spell_all (paint_spell it) ≡ some it
+paint_spell_number_read PaintSpell.DieJob = refl
+paint_spell_number_read PaintSpell.ChromaticCorruption = refl
+paint_spell_number_read PaintSpell.PutrescentPigmentation = refl
+paint_spell_number_read PaintSpell.SpectralSpectrum = refl
+paint_spell_number_read PaintSpell.SinisterStaining = refl
+
+pub footprints_spell_name_read : (it : FootprintsSpell) → footprints_spell_named (footprints_spell_name it) ≡ some it
+footprints_spell_name_read FootprintsSpell.TeamSpiritFootprints = refl
+footprints_spell_name_read FootprintsSpell.HeadlessHorseshoes = refl
+footprints_spell_name_read FootprintsSpell.CorpseGrayFootprints = refl
+footprints_spell_name_read FootprintsSpell.ViolentVioletFootprints = refl
+footprints_spell_name_read FootprintsSpell.BruisedPurpleFootprints = refl
+footprints_spell_name_read FootprintsSpell.GangreenFootprints = refl
+footprints_spell_name_read FootprintsSpell.RottenOrangeFootprints = refl
+
+pub footprints_spell_number_read : (it : FootprintsSpell) → numbered footprints_spell footprints_spell_all (footprints_spell it) ≡ some it
+footprints_spell_number_read FootprintsSpell.TeamSpiritFootprints = refl
+footprints_spell_number_read FootprintsSpell.HeadlessHorseshoes = refl
+footprints_spell_number_read FootprintsSpell.CorpseGrayFootprints = refl
+footprints_spell_number_read FootprintsSpell.ViolentVioletFootprints = refl
+footprints_spell_number_read FootprintsSpell.BruisedPurpleFootprints = refl
+footprints_spell_number_read FootprintsSpell.GangreenFootprints = refl
+footprints_spell_number_read FootprintsSpell.RottenOrangeFootprints = refl
+
+pub stock_weapon_name_read : (it : StockWeapon) → stock_weapon_named (stock_weapon_name it) ≡ some it
+stock_weapon_name_read StockWeapon.Bat = refl
+stock_weapon_name_read StockWeapon.Bottle = refl
+stock_weapon_name_read StockWeapon.FireAxe = refl
+stock_weapon_name_read StockWeapon.Kukri = refl
+stock_weapon_name_read StockWeapon.Knife = refl
+stock_weapon_name_read StockWeapon.Fists = refl
+stock_weapon_name_read StockWeapon.Shovel = refl
+stock_weapon_name_read StockWeapon.Wrench = refl
+stock_weapon_name_read StockWeapon.Bonesaw = refl
+stock_weapon_name_read StockWeapon.Shotgun = refl
+stock_weapon_name_read StockWeapon.Scattergun = refl
+stock_weapon_name_read StockWeapon.SniperRifle = refl
+stock_weapon_name_read StockWeapon.Minigun = refl
+stock_weapon_name_read StockWeapon.SMG = refl
+stock_weapon_name_read StockWeapon.SyringeGun = refl
+stock_weapon_name_read StockWeapon.RocketLauncher = refl
+stock_weapon_name_read StockWeapon.GrenadeLauncher = refl
+stock_weapon_name_read StockWeapon.StickybombLauncher = refl
+stock_weapon_name_read StockWeapon.FlameThrower = refl
+stock_weapon_name_read StockWeapon.Pistol = refl
+stock_weapon_name_read StockWeapon.Revolver = refl
+stock_weapon_name_read StockWeapon.ConstructionPDA = refl
+stock_weapon_name_read StockWeapon.DestructionPDA = refl
+stock_weapon_name_read StockWeapon.DisguiseKit = refl
+stock_weapon_name_read StockWeapon.PDA = refl
+stock_weapon_name_read StockWeapon.MediGun = refl
+stock_weapon_name_read StockWeapon.InvisWatch = refl
+
+pub strange_part_name_read : (it : StrangePart) → strange_part_named (strange_part_name it) ≡ some it
+strange_part_name_read StrangePart.ScoutsKilled = refl
+strange_part_name_read StrangePart.SnipersKilled = refl
+strange_part_name_read StrangePart.SoldiersKilled = refl
+strange_part_name_read StrangePart.DemomenKilled = refl
+strange_part_name_read StrangePart.HeaviesKilled = refl
+strange_part_name_read StrangePart.PyrosKilled = refl
+strange_part_name_read StrangePart.SpiesKilled = refl
+strange_part_name_read StrangePart.EngineersKilled = refl
+strange_part_name_read StrangePart.MedicsKilled = refl
+strange_part_name_read StrangePart.BuildingsDestroyed = refl
+strange_part_name_read StrangePart.ProjectilesReflected = refl
+strange_part_name_read StrangePart.HeadshotKills = refl
+strange_part_name_read StrangePart.AirborneEnemyKills = refl
+strange_part_name_read StrangePart.GibKills = refl
+strange_part_name_read StrangePart.KillsUnderAFullMoon = refl
+strange_part_name_read StrangePart.Dominations = refl
+strange_part_name_read StrangePart.Revenges = refl
+strange_part_name_read StrangePart.PosthumousKills = refl
+strange_part_name_read StrangePart.TeammatesExtinguished = refl
+strange_part_name_read StrangePart.CriticalKills = refl
+strange_part_name_read StrangePart.KillsWhileExplosiveJumping = refl
+strange_part_name_read StrangePart.SappersRemoved = refl
+strange_part_name_read StrangePart.CloakedSpiesKilled = refl
+strange_part_name_read StrangePart.MedicsKilledThatHaveFullUberCharge = refl
+strange_part_name_read StrangePart.RobotsDestroyed = refl
+strange_part_name_read StrangePart.GiantRobotsDestroyed = refl
+strange_part_name_read StrangePart.KillsWhileLowHealth = refl
+strange_part_name_read StrangePart.KillsDuringHalloween = refl
+strange_part_name_read StrangePart.RobotsKilledDuringHalloween = refl
+strange_part_name_read StrangePart.DefenderKills = refl
+strange_part_name_read StrangePart.SubmergedEnemyKills = refl
+strange_part_name_read StrangePart.KillsWhileInvulnUberCharged = refl
+strange_part_name_read StrangePart.TanksDestroyed = refl
+strange_part_name_read StrangePart.LongDistanceKills = refl
+strange_part_name_read StrangePart.KillsDuringVictoryTime = refl
+strange_part_name_read StrangePart.RobotScoutsDestroyed = refl
+strange_part_name_read StrangePart.RobotSpiesDestroyed = refl
+strange_part_name_read StrangePart.TauntKills = refl
+strange_part_name_read StrangePart.UnusualWearingPlayerKills = refl
+strange_part_name_read StrangePart.BurningPlayerKills = refl
+strange_part_name_read StrangePart.KillstreaksEnded = refl
+strange_part_name_read StrangePart.FreezecamTauntAppearances = refl
+strange_part_name_read StrangePart.DamageDealt = refl
+strange_part_name_read StrangePart.FiresSurvived = refl
+strange_part_name_read StrangePart.AlliedHealingDone = refl
+strange_part_name_read StrangePart.PointBlankKills = refl
+strange_part_name_read StrangePart.Kills = refl
+strange_part_name_read StrangePart.FullHealthKills = refl
+strange_part_name_read StrangePart.TauntingPlayerKills = refl
+strange_part_name_read StrangePart.NotCritNorMiniCritKills = refl
+strange_part_name_read StrangePart.PlayerHits = refl
+strange_part_name_read StrangePart.Assists = refl
+
+pub strange_part_number_read : (it : StrangePart) → numbered strange_part strange_part_all (strange_part it) ≡ some it
+strange_part_number_read StrangePart.ScoutsKilled = refl
+strange_part_number_read StrangePart.SnipersKilled = refl
+strange_part_number_read StrangePart.SoldiersKilled = refl
+strange_part_number_read StrangePart.DemomenKilled = refl
+strange_part_number_read StrangePart.HeaviesKilled = refl
+strange_part_number_read StrangePart.PyrosKilled = refl
+strange_part_number_read StrangePart.SpiesKilled = refl
+strange_part_number_read StrangePart.EngineersKilled = refl
+strange_part_number_read StrangePart.MedicsKilled = refl
+strange_part_number_read StrangePart.BuildingsDestroyed = refl
+strange_part_number_read StrangePart.ProjectilesReflected = refl
+strange_part_number_read StrangePart.HeadshotKills = refl
+strange_part_number_read StrangePart.AirborneEnemyKills = refl
+strange_part_number_read StrangePart.GibKills = refl
+strange_part_number_read StrangePart.KillsUnderAFullMoon = refl
+strange_part_number_read StrangePart.Dominations = refl
+strange_part_number_read StrangePart.Revenges = refl
+strange_part_number_read StrangePart.PosthumousKills = refl
+strange_part_number_read StrangePart.TeammatesExtinguished = refl
+strange_part_number_read StrangePart.CriticalKills = refl
+strange_part_number_read StrangePart.KillsWhileExplosiveJumping = refl
+strange_part_number_read StrangePart.SappersRemoved = refl
+strange_part_number_read StrangePart.CloakedSpiesKilled = refl
+strange_part_number_read StrangePart.MedicsKilledThatHaveFullUberCharge = refl
+strange_part_number_read StrangePart.RobotsDestroyed = refl
+strange_part_number_read StrangePart.GiantRobotsDestroyed = refl
+strange_part_number_read StrangePart.KillsWhileLowHealth = refl
+strange_part_number_read StrangePart.KillsDuringHalloween = refl
+strange_part_number_read StrangePart.RobotsKilledDuringHalloween = refl
+strange_part_number_read StrangePart.DefenderKills = refl
+strange_part_number_read StrangePart.SubmergedEnemyKills = refl
+strange_part_number_read StrangePart.KillsWhileInvulnUberCharged = refl
+strange_part_number_read StrangePart.TanksDestroyed = refl
+strange_part_number_read StrangePart.LongDistanceKills = refl
+strange_part_number_read StrangePart.KillsDuringVictoryTime = refl
+strange_part_number_read StrangePart.RobotScoutsDestroyed = refl
+strange_part_number_read StrangePart.RobotSpiesDestroyed = refl
+strange_part_number_read StrangePart.TauntKills = refl
+strange_part_number_read StrangePart.UnusualWearingPlayerKills = refl
+strange_part_number_read StrangePart.BurningPlayerKills = refl
+strange_part_number_read StrangePart.KillstreaksEnded = refl
+strange_part_number_read StrangePart.FreezecamTauntAppearances = refl
+strange_part_number_read StrangePart.DamageDealt = refl
+strange_part_number_read StrangePart.FiresSurvived = refl
+strange_part_number_read StrangePart.AlliedHealingDone = refl
+strange_part_number_read StrangePart.PointBlankKills = refl
+strange_part_number_read StrangePart.Kills = refl
+strange_part_number_read StrangePart.FullHealthKills = refl
+strange_part_number_read StrangePart.TauntingPlayerKills = refl
+strange_part_number_read StrangePart.NotCritNorMiniCritKills = refl
+strange_part_number_read StrangePart.PlayerHits = refl
+strange_part_number_read StrangePart.Assists = refl
+
+pub wear_name_read : (it : Wear) → wear_named (wear_name it) ≡ some it
+wear_name_read Wear.FactoryNew = refl
+wear_name_read Wear.MinimalWear = refl
+wear_name_read Wear.FieldTested = refl
+wear_name_read Wear.WellWorn = refl
+wear_name_read Wear.BattleScarred = refl
+
+pub wear_number_read : (it : Wear) → numbered wear wear_all (wear it) ≡ some it
+wear_number_read Wear.FactoryNew = refl
+wear_number_read Wear.MinimalWear = refl
+wear_number_read Wear.FieldTested = refl
+wear_number_read Wear.WellWorn = refl
+wear_number_read Wear.BattleScarred = refl

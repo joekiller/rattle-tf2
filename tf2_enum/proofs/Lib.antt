@@ -1,18 +1,75 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Levels
+pub mod Names
+pub mod Places
+pub from Rattle.tf2_enum.crate.proofs.Names use
+    capability-impl-std-str-FromStr-for-Capability-from_str-returns,
+    class-impl-std-str-FromStr-for-Class-from_str-returns,
+    class-impl-TryFrom-u32-for-Class-try_from-returns,
+    craft_class-impl-std-str-FromStr-for-CraftClass-from_str-returns,
+    craft_material_type-impl-std-str-FromStr-for-CraftMaterialType-from_str-returns,
+    description_format-impl-std-str-FromStr-for-DescriptionFormat-from_str-returns,
+    drop_type-impl-std-str-FromStr-for-DropType-from_str-returns,
+    effect_type-impl-std-str-FromStr-for-EffectType-from_str-returns,
+    flags-impl-std-str-FromStr-for-Flags-from_str-returns,
+    flags-impl-TryFrom-u32-for-Flags-try_from-returns,
+    gc_item_sort-impl-std-str-FromStr-for-GCItemSort-from_str-returns,
+    gc_item_sort-impl-TryFrom-u32-for-GCItemSort-try_from-returns,
+    grade-impl-std-str-FromStr-for-Grade-from_str-returns,
+    grade-impl-TryFrom-u32-for-Grade-try_from-returns,
+    holiday_restriction-impl-std-str-FromStr-for-HolidayRestriction-from_str-returns,
+    item_level-impl-std-str-FromStr-for-ItemLevel-from_str-returns,
+    item_slot-impl-std-str-FromStr-for-ItemSlot-from_str-returns,
+    kill_eater_score_type-impl-std-str-FromStr-for-KillEaterScoreType-from_str-returns,
+    kill_eater_score_type-impl-TryFrom-u32-for-KillEaterScoreType-try_from-returns,
+    killstreak_tier-impl-std-str-FromStr-for-KillstreakTier-from_str-returns,
+    killstreak_tier-impl-TryFrom-u32-for-KillstreakTier-try_from-returns,
+    killstreaker-impl-std-str-FromStr-for-Killstreaker-from_str-returns,
+    killstreaker-impl-TryFrom-u32-for-Killstreaker-try_from-returns,
+    origin-impl-std-str-FromStr-for-Origin-from_str-returns,
+    origin-impl-TryFrom-u32-for-Origin-try_from-returns,
+    paint-impl-std-str-FromStr-for-Paint-from_str-returns,
+    paint-impl-TryFrom-u32-for-Paint-try_from-returns,
+    quality-impl-std-str-FromStr-for-Quality-from_str-returns,
+    quality-impl-TryFrom-u32-for-Quality-try_from-returns,
+    rarity-impl-std-str-FromStr-for-Rarity-from_str-returns,
+    rarity-impl-TryFrom-u32-for-Rarity-try_from-returns,
+    sheen-impl-std-str-FromStr-for-Sheen-from_str-returns,
+    sheen-impl-TryFrom-u32-for-Sheen-try_from-returns,
+    spell-impl-std-str-FromStr-for-Spell-from_str-returns,
+    spell-impl-std-str-FromStr-for-PaintSpell-from_str-returns,
+    spell-impl-TryFrom-u32-for-PaintSpell-try_from-returns,
+    spell-impl-std-str-FromStr-for-FootprintsSpell-from_str-returns,
+    spell-impl-TryFrom-u32-for-FootprintsSpell-try_from-returns,
+    stock_weapon-impl-std-str-FromStr-for-StockWeapon-from_str-returns,
+    strange_part-impl-std-str-FromStr-for-StrangePart-from_str-returns,
+    strange_part-impl-TryFrom-u32-for-StrangePart-try_from-returns,
+    wear-impl-std-str-FromStr-for-Wear-from_str-returns,
+    wear-impl-TryFrom-u32-for-Wear-try_from-returns,
+    strange_part-impl-StrangePart-from_strange_part_name-returns
+
 from Rattle.core.specs.Lemmas.Auto use auto
 from RattleIntegers.Proofs.Integer use integers
 
 use Rattle.tf2_enum.crate.needs as needs
-from Rattle.tf2_enum.specs use Tidies, lasts, same_part
+from Rattle.float_facts.specs.Lemmas.Cast use cast_product, cast_tells
+from Rattle.tf2_enum.crate.proofs.Levels use at_last, counted, no_more, number_is, some_level
+from Rattle.tf2_enum.crate.proofs.Places use equal, same_places
+from Rattle.tf2_enum.specs use Tidies, forced, has_clash, in_one_place, lasts, put, removed, replaced, same_part
+from Rattle.tf2_enum.specs.Numbers use numbered, wear, wear_all
+from Rattle.tf2_enum.specs.Wears use five
 from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
-from native.List use get_elem?, length
-from std.List use List, [], ◌∷◌
+from Prim.Native.Nat use ℕ
+from native.List use get_elem?, length, set
+from std.Bool use Bool, cond, false, not, true, ◌||◌
+from std.Logic use inl, inr
+from std.List use List, [], append-nil, append_assoc, ◌∷◌
 from std.Option use Option, none, some
-from std.Path use ◌≡◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
-pub ruleset default_tactic = (auto, integers)
+pub ruleset default_tactic = (auto, integers, append-nil, append_assoc)
 
 -- ---- Strange parts
 
@@ -43,3 +100,301 @@ pub strange_part_set-impl-From-Option-StrangePart-STRANGE_PART_COUNT-for-Strange
 strange_part_set-impl-From-Option-StrangePart-STRANGE_PART_COUNT-for-StrangePartSet-from-returns known =
     let slots = three known.args.inner _ _ _ known.ranges.inner-length known.element-inner.is known.element-inner-2.is known.element-inner-3.is in
     grind (auto, slots, last_parts known.element-inner.value known.element-inner-2.value known.element-inner-3.value)
+
+-- ---- What the operations give for a set with three slots
+
+abbrev holds : (same : StrangePart → StrangePart → Bool) → Option StrangePart → StrangePart → Bool
+holds same slot it = has_clash same (slot ∷ []) it
+
+abbrev is_free : Option StrangePart → Bool
+is_free none = true
+is_free (some _) = false
+
+removed_three : (same : StrangePart → StrangePart → Bool) (a b c : Option StrangePart) (it : StrangePart)
+    → removed same (a ∷ (b ∷ (c ∷ []))) it
+      ≡ cond (holds same a it) (some (none ∷ (b ∷ (c ∷ []))))
+        (cond (holds same b it) (some (a ∷ (none ∷ (c ∷ [])))) (cond (holds same c it) (some (a ∷ (b ∷ (none ∷ [])))) none))
+removed_three same none none none it = grind
+removed_three same none none (some c) it = grind
+removed_three same none (some b) none it = grind
+removed_three same none (some b) (some c) it = grind
+removed_three same (some a) none none it = grind
+removed_three same (some a) none (some c) it = grind
+removed_three same (some a) (some b) none it = grind
+removed_three same (some a) (some b) (some c) it = grind
+
+forced_three : (same : StrangePart → StrangePart → Bool) (clash : StrangePart → StrangePart → Bool) (agree : (x y : StrangePart) → clash x y ≡ same x y) (a b c : Option StrangePart) (it : StrangePart)
+    → forced same clash (a ∷ (b ∷ (c ∷ []))) it
+      ≡ cond (holds same a it || (holds same b it || holds same c it)) none
+        (some (cond (is_free a) (some it ∷ (b ∷ (c ∷ []))) (cond (is_free b) (a ∷ (some it ∷ (c ∷ []))) (a ∷ (b ∷ (some it ∷ []))))))
+forced_three same clash agree none none none it = grind
+forced_three same clash agree none none (some c) it = grind (agree c it)
+forced_three same clash agree none (some b) none it = grind (agree b it)
+forced_three same clash agree none (some b) (some c) it = grind (agree b it, agree c it)
+forced_three same clash agree (some a) none none it = grind (agree a it)
+forced_three same clash agree (some a) none (some c) it = grind (agree a it, agree c it)
+forced_three same clash agree (some a) (some b) none it = grind (agree a it, agree b it)
+forced_three same clash agree (some a) (some b) (some c) it = grind (agree a it, agree b it, agree c it)
+
+replaced_three : (same : StrangePart → StrangePart → Bool) (clash : StrangePart → StrangePart → Bool) (agree : (x y : StrangePart) → clash x y ≡ same x y) (a b c : Option StrangePart) (old it : StrangePart)
+    → replaced same clash (a ∷ (b ∷ (c ∷ []))) old it
+      ≡ cond (holds same a old) (cond (holds same b it || holds same c it) none (some (some it ∷ (b ∷ (c ∷ [])))))
+        (cond (holds same b old) (cond (holds same a it || holds same c it) none (some (a ∷ (some it ∷ (c ∷ [])))))
+          (cond (holds same c old) (cond (holds same a it || holds same b it) none (some (a ∷ (b ∷ (some it ∷ []))))) none))
+replaced_three same clash agree none none none old it = grind
+replaced_three same clash agree none none (some c) old it = grind (agree c it)
+replaced_three same clash agree none (some b) none old it = grind (agree b it)
+replaced_three same clash agree none (some b) (some c) old it = grind (agree b it, agree c it)
+replaced_three same clash agree (some a) none none old it = grind (agree a it)
+replaced_three same clash agree (some a) none (some c) old it = grind (agree a it, agree c it)
+replaced_three same clash agree (some a) (some b) none old it = grind (agree a it, agree b it)
+replaced_three same clash agree (some a) (some b) (some c) old it = grind (agree a it, agree b it, agree c it)
+
+forced_first : (same : StrangePart → StrangePart → Bool) (clash : StrangePart → StrangePart → Bool) (agree : (x y : StrangePart) → clash x y ≡ same x y) (slots : List (Option StrangePart)) (a b c : Option StrangePart) (it : StrangePart)
+    → slots ≡ a ∷ (b ∷ (c ∷ []))
+    → holds same a it ≡ false
+    → holds same b it ≡ false
+    → holds same c it ≡ false
+    → is_free a ≡ true
+    → forced same clash slots it ≡ some (set slots 0 (some it))
+forced_first same clash agree slots a b c it is h0 h1 h2 h3 = grind only (is, forced_three same clash agree a b c it, h0, h1, h2, h3)
+
+forced_second : (same : StrangePart → StrangePart → Bool) (clash : StrangePart → StrangePart → Bool) (agree : (x y : StrangePart) → clash x y ≡ same x y) (slots : List (Option StrangePart)) (a b c : Option StrangePart) (it : StrangePart)
+    → slots ≡ a ∷ (b ∷ (c ∷ []))
+    → holds same a it ≡ false
+    → holds same b it ≡ false
+    → holds same c it ≡ false
+    → is_free a ≡ false
+    → is_free b ≡ true
+    → forced same clash slots it ≡ some (set slots 1 (some it))
+forced_second same clash agree slots a b c it is h0 h1 h2 h3 h4 = grind only (is, forced_three same clash agree a b c it, h0, h1, h2, h3, h4)
+
+forced_last : (same : StrangePart → StrangePart → Bool) (clash : StrangePart → StrangePart → Bool) (agree : (x y : StrangePart) → clash x y ≡ same x y) (slots : List (Option StrangePart)) (a b c : Option StrangePart) (it : StrangePart)
+    → slots ≡ a ∷ (b ∷ (c ∷ []))
+    → holds same a it ≡ false
+    → holds same b it ≡ false
+    → holds same c it ≡ false
+    → is_free a ≡ false
+    → is_free b ≡ false
+    → forced same clash slots it ≡ some (set slots 2 (some it))
+forced_last same clash agree slots a b c it is h0 h1 h2 h3 h4 = grind only (is, forced_three same clash agree a b c it, h0, h1, h2, h3, h4)
+
+removed_third : (same : StrangePart → StrangePart → Bool) (slots : List (Option StrangePart)) (a b c : Option StrangePart) (it : StrangePart)
+    → slots ≡ a ∷ (b ∷ (c ∷ []))
+    → holds same a it ≡ false
+    → holds same b it ≡ false
+    → holds same c it ≡ true
+    → removed same slots it ≡ some (set slots 2 none)
+removed_third same slots a b c it is h0 h1 h2 = grind only (is, removed_three same a b c it, h0, h1, h2)
+
+removed_none : (same : StrangePart → StrangePart → Bool) (slots : List (Option StrangePart)) (a b c : Option StrangePart) (it : StrangePart)
+    → slots ≡ a ∷ (b ∷ (c ∷ []))
+    → holds same a it ≡ false
+    → holds same b it ≡ false
+    → holds same c it ≡ false
+    → removed same slots it ≡ none
+removed_none same slots a b c it is h0 h1 h2 = grind only (is, removed_three same a b c it, h0, h1, h2)
+
+clash_either : (same : StrangePart → StrangePart → Bool) (a b : Option StrangePart) (it : StrangePart)
+    → has_clash same (a ∷ (b ∷ [])) it ≡ holds same a it || holds same b it
+clash_either same none none it = grind
+clash_either same none (some b) it = grind
+clash_either same (some a) none it = grind
+clash_either same (some a) (some b) it = grind
+
+replaced_first : (same : StrangePart → StrangePart → Bool) (clash : StrangePart → StrangePart → Bool) (agree : (x y : StrangePart) → clash x y ≡ same x y) (slots : List (Option StrangePart)) (a b c : Option StrangePart) (old it : StrangePart)
+    → slots ≡ a ∷ (b ∷ (c ∷ []))
+    → holds same a old ≡ true
+    → replaced same clash slots old it ≡ cond (has_clash same (b ∷ (c ∷ [])) it) none (some (set slots 0 (some it)))
+replaced_first same clash agree slots a b c old it is h0 = grind only (is, replaced_three same clash agree a b c old it, clash_either same b c it, h0)
+
+replaced_second : (same : StrangePart → StrangePart → Bool) (clash : StrangePart → StrangePart → Bool) (agree : (x y : StrangePart) → clash x y ≡ same x y) (slots : List (Option StrangePart)) (a b c : Option StrangePart) (old it : StrangePart)
+    → slots ≡ a ∷ (b ∷ (c ∷ []))
+    → holds same a old ≡ false
+    → holds same b old ≡ true
+    → replaced same clash slots old it ≡ cond (has_clash same (a ∷ (c ∷ [])) it) none (some (set slots 1 (some it)))
+replaced_second same clash agree slots a b c old it is h0 h1 = grind only (is, replaced_three same clash agree a b c old it, clash_either same a c it, h0, h1)
+
+replaced_third : (same : StrangePart → StrangePart → Bool) (clash : StrangePart → StrangePart → Bool) (agree : (x y : StrangePart) → clash x y ≡ same x y) (slots : List (Option StrangePart)) (a b c : Option StrangePart) (old it : StrangePart)
+    → slots ≡ a ∷ (b ∷ (c ∷ []))
+    → holds same a old ≡ false
+    → holds same b old ≡ false
+    → holds same c old ≡ true
+    → replaced same clash slots old it ≡ cond (has_clash same (a ∷ (b ∷ [])) it) none (some (set slots 2 (some it)))
+replaced_third same clash agree slots a b c old it is h0 h1 h2 = grind only (is, replaced_three same clash agree a b c old it, clash_either same a b it, h0, h1, h2)
+
+replaced_none : (same : StrangePart → StrangePart → Bool) (clash : StrangePart → StrangePart → Bool) (agree : (x y : StrangePart) → clash x y ≡ same x y) (slots : List (Option StrangePart)) (a b c : Option StrangePart) (old it : StrangePart)
+    → slots ≡ a ∷ (b ∷ (c ∷ []))
+    → holds same a old ≡ false
+    → holds same b old ≡ false
+    → holds same c old ≡ false
+    → replaced same clash slots old it ≡ none
+replaced_none same clash agree slots a b c old it is h0 h1 h2 = grind only (is, replaced_three same clash agree a b c old it, h0, h1, h2)
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-insert_or_replace_last-returns-then-is_none {𝓁} : needs.strange_part_set-impl-AttributeSet-for-StrangePartSet-insert_or_replace_last-returns-then-is_none-goal {𝓁}
+strange_part_set-impl-AttributeSet-for-StrangePartSet-insert_or_replace_last-returns-then-is_none known = record {
+  value = subst (λ same. some known.args.self.new.inner ≡ forced same same_part known.args.self.old.inner known.args.strange_part) (equal {𝓁})
+    (ap (λ it. some it.inner) known.end-self
+      ∙ sym (forced_first in_one_place same_part same_places _ _ _ _ _
+          (three known.args.self.old.inner _ _ _ known.ranges.self-inner-length known.element-self-inner.is known.element-self-inner-2.is
+            known.element-self-inner-3.is)
+          (sym known.holds.ensures.equal ∙ known.if-holds.is)
+          (sym known.holds-else-holds.ensures.equal ∙ known.if-holds-else-holds.is)
+          (sym known.holds-else-holds-2.ensures.equal ∙ known.if-holds-else-holds-2.is)
+          (sym known.is_none.ensures.value ∙ known.if-is_none.is)));
+  refused = λ never. absurd (grind only never);
+}
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-insert_or_replace_last-returns-then-is_none-2 {𝓁} : needs.strange_part_set-impl-AttributeSet-for-StrangePartSet-insert_or_replace_last-returns-then-is_none-2-goal {𝓁}
+strange_part_set-impl-AttributeSet-for-StrangePartSet-insert_or_replace_last-returns-then-is_none-2 known = record {
+  value = subst (λ same. some known.args.self.new.inner ≡ forced same same_part known.args.self.old.inner known.args.strange_part) (equal {𝓁})
+    (ap (λ it. some it.inner) known.end-self
+      ∙ sym (forced_second in_one_place same_part same_places _ _ _ _ _
+          (three known.args.self.old.inner _ _ _ known.ranges.self-inner-length known.element-self-inner.is known.element-self-inner-2.is
+            known.element-self-inner-3.is)
+          (sym known.holds.ensures.equal ∙ known.if-holds.is)
+          (sym known.holds-else-holds.ensures.equal ∙ known.if-holds-else-holds.is)
+          (sym known.holds-else-holds-2.ensures.equal ∙ known.if-holds-else-holds-2.is)
+          (sym known.is_none.ensures.value ∙ known.if-is_none.is)
+          (sym known.is_none-2.ensures.value ∙ known.if-is_none-2.is)));
+  refused = λ never. absurd (grind only never);
+}
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-insert_or_replace_last-returns {𝓁} : needs.strange_part_set-impl-AttributeSet-for-StrangePartSet-insert_or_replace_last-returns-goal {𝓁}
+strange_part_set-impl-AttributeSet-for-StrangePartSet-insert_or_replace_last-returns known = record {
+  value = subst (λ same. some known.args.self.new.inner ≡ forced same same_part known.args.self.old.inner known.args.strange_part) (equal {𝓁})
+    (ap (λ it. some it.inner) known.end-self
+      ∙ sym (forced_last in_one_place same_part same_places _ _ _ _ _
+          (three known.args.self.old.inner _ _ _ known.ranges.self-inner-length known.element-self-inner.is known.element-self-inner-2.is
+            known.element-self-inner-3.is)
+          (sym known.holds.ensures.equal ∙ known.if-holds.is)
+          (sym known.holds-else-holds.ensures.equal ∙ known.if-holds-else-holds.is)
+          (sym known.holds-else-holds-2.ensures.equal ∙ known.if-holds-else-holds-2.is)
+          (sym known.is_none.ensures.value ∙ known.if-is_none.is)
+          (sym known.is_none-2.ensures.value ∙ known.if-is_none-2.is)));
+  refused = λ never. absurd (grind only never);
+}
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-take-returns-then-holds-3 {𝓁} : needs.strange_part_set-impl-AttributeSet-for-StrangePartSet-take-returns-then-holds-3-goal {𝓁}
+strange_part_set-impl-AttributeSet-for-StrangePartSet-take-returns-then-holds-3 known = record {
+  value = subst (λ same. some known.args.self.new.inner ≡ removed same known.args.self.old.inner known.args.strange_part.now) (equal {𝓁})
+    (ap (λ it. some it.inner) known.end-self
+      ∙ sym (removed_third in_one_place _ _ _ _ _
+          (three known.args.self.old.inner _ _ _ known.ranges.self-inner-length known.element-self-inner.is known.element-self-inner-2.is
+            known.element-self-inner-3.is)
+          (sym known.holds.ensures.equal ∙ known.if-holds.is)
+          (sym known.holds-2.ensures.equal ∙ known.if-holds-2.is)
+          (sym known.holds-3.ensures.equal ∙ known.if-holds-3.is)));
+  taken = λ _ is. grind only is;
+  refused = λ never. absurd (grind only never);
+}
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-take-returns {𝓁} : needs.strange_part_set-impl-AttributeSet-for-StrangePartSet-take-returns-goal {𝓁}
+strange_part_set-impl-AttributeSet-for-StrangePartSet-take-returns known = record {
+  value = subst (λ same. none ≡ removed same known.args.self.old.inner known.args.strange_part.now) (equal {𝓁})
+    (sym (removed_none in_one_place _ _ _ _ _
+          (three known.args.self.old.inner _ _ _ known.ranges.self-inner-length known.element-self-inner.is known.element-self-inner-2.is
+            known.element-self-inner-3.is)
+          (sym known.holds.ensures.equal ∙ known.if-holds.is)
+          (sym known.holds-2.ensures.equal ∙ known.if-holds-2.is)
+          (sym known.holds-3.ensures.equal ∙ known.if-holds-3.is)));
+  taken = λ _ is. absurd (grind only is);
+  refused = λ _. known.end-self;
+}
+
+-- `put` gives the slots that the lemmas above have.
+put_gives : (result clash : Bool) (old new after : List (Option StrangePart)) (whole : Option (List (Option StrangePart)))
+    → result ≡ not clash → new ≡ cond result after old → whole ≡ cond clash none (some after)
+    → (cond result some (λ _. none) new ≡ whole) × (result ≡ false → new ≡ old)
+put_gives true true _ _ _ _ is _ _ = absurd (grind only is)
+put_gives false false _ _ _ _ is _ _ = absurd (grind only is)
+put_gives true false old new after whole _ is gives = (grind only (is, gives), λ never. absurd (grind only never))
+put_gives false true old new after whole _ is gives = (grind only gives, λ _. is)
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-then-holds {𝓁} : needs.strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-then-holds-goal {𝓁}
+strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-then-holds known =
+    let gives = put_gives _ _ _ _ _ _ known.put.ensures.value known.put.ensures.puts
+          (replaced_first in_one_place same_part same_places _ _ _ _ _ _
+          (three known.args.self.old.inner _ _ _ known.ranges.self-inner-length known.element-self-inner.is known.element-self-inner-2.is
+            known.element-self-inner-3.is)
+          (sym known.holds.ensures.equal ∙ known.if-holds.is)) in
+    record {
+      value = subst (λ same. cond known.put.result some (λ _. none) known.args.self.new.inner
+        ≡ replaced same same_part known.args.self.old.inner known.args.strange_part.now known.args.new_strange_part) (equal {𝓁}) gives.0;
+      refused = λ is. ap (λ slots. record { inner = slots }) (gives.1 is);
+    }
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-then-holds-2 {𝓁} : needs.strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-then-holds-2-goal {𝓁}
+strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-then-holds-2 known =
+    let gives = put_gives _ _ _ _ _ _ known.put-then-holds.ensures.value known.put-then-holds.ensures.puts
+          (replaced_second in_one_place same_part same_places _ _ _ _ _ _
+          (three known.args.self.old.inner _ _ _ known.ranges.self-inner-length known.element-self-inner.is known.element-self-inner-2.is
+            known.element-self-inner-3.is)
+          (sym known.holds.ensures.equal ∙ known.if-holds.is)
+          (sym known.holds-2.ensures.equal ∙ known.if-holds-2.is)) in
+    record {
+      value = subst (λ same. cond known.put-then-holds.result some (λ _. none) known.args.self.new.inner
+        ≡ replaced same same_part known.args.self.old.inner known.args.strange_part.now known.args.new_strange_part) (equal {𝓁}) gives.0;
+      refused = λ is. ap (λ slots. record { inner = slots }) (gives.1 is);
+    }
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-then-holds-3 {𝓁} : needs.strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-then-holds-3-goal {𝓁}
+strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-then-holds-3 known =
+    let gives = put_gives _ _ _ _ _ _ known.put-then-holds-2.ensures.value known.put-then-holds-2.ensures.puts
+          (replaced_third in_one_place same_part same_places _ _ _ _ _ _
+          (three known.args.self.old.inner _ _ _ known.ranges.self-inner-length known.element-self-inner.is known.element-self-inner-2.is
+            known.element-self-inner-3.is)
+          (sym known.holds.ensures.equal ∙ known.if-holds.is)
+          (sym known.holds-2.ensures.equal ∙ known.if-holds-2.is)
+          (sym known.holds-3.ensures.equal ∙ known.if-holds-3.is)) in
+    record {
+      value = subst (λ same. cond known.put-then-holds-2.result some (λ _. none) known.args.self.new.inner
+        ≡ replaced same same_part known.args.self.old.inner known.args.strange_part.now known.args.new_strange_part) (equal {𝓁}) gives.0;
+      refused = λ is. ap (λ slots. record { inner = slots }) (gives.1 is);
+    }
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns {𝓁} : needs.strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns-goal {𝓁}
+strange_part_set-impl-AttributeSet-for-StrangePartSet-replace-returns known = record {
+  value = subst (λ same. none ≡ replaced same same_part known.args.self.old.inner known.args.strange_part.now known.args.new_strange_part) (equal {𝓁})
+    (sym (replaced_none in_one_place same_part same_places _ _ _ _ _ _
+          (three known.args.self.old.inner _ _ _ known.ranges.self-inner-length known.element-self-inner.is known.element-self-inner-2.is
+            known.element-self-inner-3.is)
+          (sym known.holds.ensures.equal ∙ known.if-holds.is)
+          (sym known.holds-2.ensures.equal ∙ known.if-holds-2.is)
+          (sym known.holds-3.ensures.equal ∙ known.if-holds-3.is)));
+  refused = λ _. known.end-self;
+}
+
+-- ---- Levels
+
+pub item_level-impl-ItemLevel-score_level-loop-i-init {𝓁} : needs.item_level-impl-ItemLevel-score_level-loop-i-init-goal {𝓁}
+item_level-impl-ItemLevel-score_level-loop-i-init known = (some_level _ _ known.levels-levels.ensures.value, grind only (known.levels-levels.ensures.value))
+
+pub item_level-impl-ItemLevel-score_level-loop-i-preserved {𝓁} : needs.item_level-impl-ItemLevel-score_level-loop-i-preserved-goal {𝓁}
+item_level-impl-ItemLevel-score_level-loop-i-preserved known =
+    ( grind (known)
+    , counted known.levels-levels.result.now known.loop-i.i known.i.result known.element-levels.value known.args.score _
+        known.element-levels.is (grind only (known.len, known.if-add-len)) (grind only (known.if-score-required_score)) known.i.is known.loop-i.invariant.1)
+
+pub item_level-impl-ItemLevel-score_level-returns {𝓁} : needs.item_level-impl-ItemLevel-score_level-returns-goal {𝓁}
+item_level-impl-ItemLevel-score_level-returns known =
+    grind (known, no_more known.levels-levels.result.now known.loop-i.i, at_last known.levels-levels.result.now known.loop-i.i known.args.score,
+        number_is known.levels-levels.result.now 0 known.loop-i.i)
+
+-- ---- Floats
+
+pub traits-whole_number-returns {𝓁} : needs.traits-whole_number-returns-goal {𝓁}
+traits-whole_number-returns known =
+    let (whole, cut) = cast_tells known.args.v known.from-2.result known.from.result known.cast-number.result known.ranges.v.0
+      (sym known.is_sign_negative.ensures.value ∙ known.if-is_sign_negative.is) known.if-not-v-lt.is known.cast-number.ensures.value known.from.ensures.value known.from-2.ensures.value in
+    elim known.if-from-from.branch [
+    | inl way ↦ way.value-is ∙ sym (whole way.if-from-from.is)
+    | inr way ↦ way.value-is ∙ sym (cut way.if-from-from.is)
+    ]
+
+pub wear-impl-TryFrom-f32-for-Wear-try_from-returns {𝓁} : needs.wear-impl-TryFrom-f32-for-Wear-try_from-returns-goal {𝓁}
+wear-impl-TryFrom-f32-for-Wear-try_from-returns known =
+    known.try_from.ensures.value
+      ∙ ap (numbered wear wear_all) (known.cast.ensures.value
+          ∙ cast_product 32 known.args.float_value five known.mul.result known.round.result known.ranges.float_value.0 refl
+              known.mul.ensures.value known.round.ensures.value)

@@ -1,3 +1,6 @@
+#![dialect(Rust)]
+
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use repr_enum::repr_enum;
 use repr_enum::Numbered as TryFromPrimitive;
 use crate::error::TryFromPrimitiveError;
@@ -88,7 +91,10 @@ impl HasItemDefindex for StockWeapon {
 
 impl StockWeapon {
     /// Gets the set of related defindexes of the weapon. Excludes definitions for skinned items.
-    pub fn defindexes(&self) -> &'static [u32] {
+    #[total]
+    pub fn defindexes(&self) -> &'static [u32]
+        ensures { result.now ≡ specs.stock_weapon_defindexes self.now }
+    {
         match self {
             Self::Bat => &[0, 190],
             Self::Bottle => &[1, 191],
@@ -124,7 +130,10 @@ impl StockWeapon {
     /// 
     /// This is the defindex that can be mapped to inventory items. Not available for
     /// [`StockWeapon::DestructionPDA`], [`StockWeapon::PDA`], and [`StockWeapon::DisguiseKit`].
-    pub fn econ_defindex(&self) -> Option<u32> {
+    #[total]
+    pub fn econ_defindex(&self) -> Option<u32>
+        ensures { result ≡ specs.last_of_several (specs.stock_weapon_defindexes self.now) }
+    {
         match self {
             Self::Bat => Some(190),
             Self::Bottle => Some(191),
@@ -147,12 +156,20 @@ impl StockWeapon {
             Self::FlameThrower => Some(208),
             Self::Pistol => Some(209),
             Self::Revolver => Some(210),
-            _ => None,
+            Self::ConstructionPDA => Some(737),
+            Self::MediGun => Some(211),
+            Self::InvisWatch => Some(212),
+            Self::DestructionPDA |
+            Self::DisguiseKit |
+            Self::PDA => None,
         }
     }
 
     /// Gets the set of classes that can use this weapon.
-    pub fn used_by_classes(&self) -> &'static [Class] {
+    #[total]
+    pub fn used_by_classes(&self) -> &'static [Class]
+        ensures { (class : _) → specs.has_class class result.now ≡ specs.uses class self.now }
+    {
         match self {
             Self::Bat |
             Self::Scattergun => &[Class::Scout],
@@ -185,12 +202,25 @@ impl StockWeapon {
     }
     
     /// Checks if the weapon is used by a specific class.
-    pub fn used_by_class(&self, class: Class) -> bool {
-        self.used_by_classes().contains(&class)
+    #[total]
+    pub fn used_by_class(&self, class: Class) -> bool
+        ensures { result ≡ specs.uses class self.now }
+    {
+        for used_by in self.used_by_classes() {
+            // By number, since the contract of a derived `==` leaves open whether it returns.
+            if *used_by as u32 == class as u32 {
+                return true;
+            }
+        }
+        
+        false
     }
     
     /// Gets the stock weapons available to a specific class.
-    pub fn class_stock_weapons(class: Class) -> &'static [StockWeapon] {
+    #[total]
+    pub fn class_stock_weapons(class: Class) -> &'static [StockWeapon]
+        ensures { (weapon : _) → specs.has_weapon weapon result.now ≡ specs.uses class weapon }
+    {
         match class {
             Class::Scout => &[Self::Scattergun, Self::Pistol, Self::Bat],
             Class::Demoman => &[Self::GrenadeLauncher, Self::StickybombLauncher, Self::Bottle],
@@ -199,7 +229,7 @@ impl StockWeapon {
             Class::Spy => &[Self::Revolver, Self::Knife, Self::DisguiseKit, Self::InvisWatch],
             Class::Heavy => &[Self::Minigun, Self::Shotgun, Self::Fists],
             Class::Soldier => &[Self::RocketLauncher, Self::Shotgun, Self::Shovel],
-            Class::Engineer => &[Self::Shotgun, Self::Pistol, Self::Wrench, Self::ConstructionPDA, Self::DestructionPDA],
+            Class::Engineer => &[Self::Shotgun, Self::Pistol, Self::Wrench, Self::ConstructionPDA, Self::DestructionPDA, Self::PDA],
             Class::Medic => &[Self::SyringeGun, Self::MediGun, Self::Bonesaw],
         }
     }
@@ -208,11 +238,14 @@ impl StockWeapon {
     /// 
     /// **Note:** [`StockWeapon::Shotgun`] is a secondary weapon for the Soldier and Pyro classes
     /// but a primary weapon for the Engineer class. It's returned as [`ItemSlot::Secondary`] here.
-    pub fn item_slot(&self) -> ItemSlot {
+    #[total]
+    pub fn item_slot(&self) -> ItemSlot
+        ensures { result ≡ specs.weapon_slot self.now }
+    {
         match self {
             Self::Bat => ItemSlot::Melee,
             Self::Scattergun => ItemSlot::Primary,
-            Self::Bottle => ItemSlot::Secondary,
+            Self::Bottle => ItemSlot::Melee,
             Self::FireAxe => ItemSlot::Melee,
             Self::FlameThrower => ItemSlot::Primary,
             Self::Kukri => ItemSlot::Melee,
@@ -276,5 +309,36 @@ mod tests {
         let weapon = StockWeapon::try_from(0).unwrap();
         
         assert_eq!(weapon, StockWeapon::Bat);
+    }
+    
+    // The tests below are new in the port. Each fails on tf2-enum 0.14.0.
+    
+    #[test]
+    fn regression_each_weapon_with_an_inventory_item_has_an_economy_defindex() {
+        assert_eq!(StockWeapon::ConstructionPDA.econ_defindex(), Some(737));
+        assert_eq!(StockWeapon::MediGun.econ_defindex(), Some(211));
+        assert_eq!(StockWeapon::InvisWatch.econ_defindex(), Some(212));
+        // As documented.
+        assert_eq!(StockWeapon::DestructionPDA.econ_defindex(), None);
+        assert_eq!(StockWeapon::PDA.econ_defindex(), None);
+        assert_eq!(StockWeapon::DisguiseKit.econ_defindex(), None);
+    }
+    
+    #[test]
+    fn regression_slots_list_the_weapons_that_name_them() {
+        assert_eq!(StockWeapon::Bottle.item_slot(), ItemSlot::Melee);
+        
+        for weapon in <StockWeapon as repr_enum::Enumerated>::iter() {
+            assert!(weapon.item_slot().stock_weapons().contains(&weapon), "{weapon}");
+        }
+    }
+    
+    #[test]
+    fn regression_classes_list_the_weapons_that_they_use() {
+        for class in <Class as repr_enum::Enumerated>::iter() {
+            for weapon in <StockWeapon as repr_enum::Enumerated>::iter() {
+                assert_eq!(class.stock_weapons().contains(&weapon), weapon.used_by_class(class), "{class}, {weapon}");
+            }
+        }
     }
 }

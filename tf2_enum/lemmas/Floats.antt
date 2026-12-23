@@ -1,0 +1,278 @@
+-- The float that each value has as an attribute is read as that value again.
+
+from Prim.Native.Nat use ℕ, ◌≤◌
+from Rattle.float_facts.specs use whole_number
+from Rattle.float_facts.specs.Lemmas.Cast use whole_back
+from Rattle.tf2_enum.specs use then
+from Rattle.tf2_enum.specs.Lemmas.Names use paint_number_read, sheen_number_read, killstreaker_number_read, killstreak_tier_number_read, paint_spell_number_read, footprints_spell_number_read, strange_part_number_read, kill_eater_score_type_number_read
+from Rattle.tf2_enum.specs.Names use kill_eater_score_type, kill_eater_score_type_all
+from Rattle.tf2_enum.specs.Numbers use paint, paint_all, sheen, sheen_all, killstreaker, killstreaker_all, killstreak_tier, killstreak_tier_all, paint_spell, paint_spell_all, footprints_spell, footprints_spell_all, strange_part, strange_part_all, numbered
+from Rattle.tf2_enum.specs.Wears use nearest_wear, wear_float
+from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_enum.types use sheen-Sheen as Sheen
+from Rattle.tf2_enum.types use killstreaker-Killstreaker as Killstreaker
+from Rattle.tf2_enum.types use killstreak_tier-KillstreakTier as KillstreakTier
+from Rattle.tf2_enum.types use spell-PaintSpell as PaintSpell
+from Rattle.tf2_enum.types use spell-FootprintsSpell as FootprintsSpell
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_enum.types use kill_eater_score_type-KillEaterScoreType as KillEaterScoreType
+from Rattle.tf2_enum.types use wear-Wear as Wear
+from RattleFloats.Ieee use binary32, of_int
+from RattleIntegers.Integer use pos
+from std.Option use Option, some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+read_back : {A : Type 0} (n : ℕ) (by_number : ℕ → Option A) (it : A) → n ≤ 16777216 → by_number n ≡ some it
+    → then (whole_number (of_int binary32 (pos n))) by_number ≡ some it
+read_back n by_number _ small is = ap (λ read. then read by_number) (whole_back n small) ∙ is
+
+paint_small : (it : Paint) → paint it ≤ 16777216
+paint_small Paint.AColorSimilarToSlate = omega
+paint_small Paint.ADeepCommitmentToPurple = omega
+paint_small Paint.ADistinctiveLackOfHue = omega
+paint_small Paint.AMannsMint = omega
+paint_small Paint.AfterEight = omega
+paint_small Paint.AgedMoustacheGrey = omega
+paint_small Paint.AnExtraordinaryAbundanceOfTinge = omega
+paint_small Paint.AustraliumGold = omega
+paint_small Paint.ColorNo216190216 = omega
+paint_small Paint.DarkSalmonInjustice = omega
+paint_small Paint.DrablyOlive = omega
+paint_small Paint.IndubitablyGreen = omega
+paint_small Paint.MannCoOrange = omega
+paint_small Paint.Muskelmannbraun = omega
+paint_small Paint.NobleHattersViolet = omega
+paint_small Paint.PeculiarlyDrabTincture = omega
+paint_small Paint.PinkAsHell = omega
+paint_small Paint.RadiganConagherBrown = omega
+paint_small Paint.TheBitterTasteOfDefeatAndLime = omega
+paint_small Paint.TheColorOfAGentlemannsBusinessPants = omega
+paint_small Paint.YeOldeRusticColour = omega
+paint_small Paint.ZepheniahsGreed = omega
+paint_small Paint.AnAirOfDebonair = omega
+paint_small Paint.BalaclavasAreForever = omega
+paint_small Paint.CreamSpirit = omega
+paint_small Paint.OperatorsOveralls = omega
+paint_small Paint.TeamSpirit = omega
+paint_small Paint.TheValueOfTeamwork = omega
+paint_small Paint.WaterloggedLabCoat = omega
+
+pub paint_float_read : (it : Paint) → then (whole_number (of_int binary32 (pos (paint it)))) (numbered paint paint_all) ≡ some it
+paint_float_read it = read_back (paint it) (numbered paint paint_all) it (paint_small it) (paint_number_read it)
+
+sheen_small : (it : Sheen) → sheen it ≤ 16777216
+sheen_small Sheen.TeamShine = omega
+sheen_small Sheen.DeadlyDaffodil = omega
+sheen_small Sheen.Manndarin = omega
+sheen_small Sheen.MeanGreen = omega
+sheen_small Sheen.AgonizingEmerald = omega
+sheen_small Sheen.VillainousViolet = omega
+sheen_small Sheen.HotRod = omega
+
+pub sheen_float_read : (it : Sheen) → then (whole_number (of_int binary32 (pos (sheen it)))) (numbered sheen sheen_all) ≡ some it
+sheen_float_read it = read_back (sheen it) (numbered sheen sheen_all) it (sheen_small it) (sheen_number_read it)
+
+killstreaker_small : (it : Killstreaker) → killstreaker it ≤ 16777216
+killstreaker_small Killstreaker.FireHorns = omega
+killstreaker_small Killstreaker.CerebralDischarge = omega
+killstreaker_small Killstreaker.Tornado = omega
+killstreaker_small Killstreaker.Flames = omega
+killstreaker_small Killstreaker.Singularity = omega
+killstreaker_small Killstreaker.Incinerator = omega
+killstreaker_small Killstreaker.HypnoBeam = omega
+
+pub killstreaker_float_read : (it : Killstreaker) → then (whole_number (of_int binary32 (pos (killstreaker it)))) (numbered killstreaker killstreaker_all) ≡ some it
+killstreaker_float_read it = read_back (killstreaker it) (numbered killstreaker killstreaker_all) it (killstreaker_small it) (killstreaker_number_read it)
+
+killstreak_tier_small : (it : KillstreakTier) → killstreak_tier it ≤ 16777216
+killstreak_tier_small KillstreakTier.Killstreak = omega
+killstreak_tier_small KillstreakTier.Specialized = omega
+killstreak_tier_small KillstreakTier.Professional = omega
+
+pub killstreak_tier_float_read : (it : KillstreakTier) → then (whole_number (of_int binary32 (pos (killstreak_tier it)))) (numbered killstreak_tier killstreak_tier_all) ≡ some it
+killstreak_tier_float_read it = read_back (killstreak_tier it) (numbered killstreak_tier killstreak_tier_all) it (killstreak_tier_small it) (killstreak_tier_number_read it)
+
+paint_spell_small : (it : PaintSpell) → paint_spell it ≤ 16777216
+paint_spell_small PaintSpell.DieJob = omega
+paint_spell_small PaintSpell.ChromaticCorruption = omega
+paint_spell_small PaintSpell.PutrescentPigmentation = omega
+paint_spell_small PaintSpell.SpectralSpectrum = omega
+paint_spell_small PaintSpell.SinisterStaining = omega
+
+pub paint_spell_float_read : (it : PaintSpell) → then (whole_number (of_int binary32 (pos (paint_spell it)))) (numbered paint_spell paint_spell_all) ≡ some it
+paint_spell_float_read it = read_back (paint_spell it) (numbered paint_spell paint_spell_all) it (paint_spell_small it) (paint_spell_number_read it)
+
+footprints_spell_small : (it : FootprintsSpell) → footprints_spell it ≤ 16777216
+footprints_spell_small FootprintsSpell.TeamSpiritFootprints = omega
+footprints_spell_small FootprintsSpell.HeadlessHorseshoes = omega
+footprints_spell_small FootprintsSpell.CorpseGrayFootprints = omega
+footprints_spell_small FootprintsSpell.ViolentVioletFootprints = omega
+footprints_spell_small FootprintsSpell.BruisedPurpleFootprints = omega
+footprints_spell_small FootprintsSpell.GangreenFootprints = omega
+footprints_spell_small FootprintsSpell.RottenOrangeFootprints = omega
+
+pub footprints_spell_float_read : (it : FootprintsSpell) → then (whole_number (of_int binary32 (pos (footprints_spell it)))) (numbered footprints_spell footprints_spell_all) ≡ some it
+footprints_spell_float_read it = read_back (footprints_spell it) (numbered footprints_spell footprints_spell_all) it (footprints_spell_small it) (footprints_spell_number_read it)
+
+strange_part_small : (it : StrangePart) → strange_part it ≤ 16777216
+strange_part_small StrangePart.ScoutsKilled = omega
+strange_part_small StrangePart.SnipersKilled = omega
+strange_part_small StrangePart.SoldiersKilled = omega
+strange_part_small StrangePart.DemomenKilled = omega
+strange_part_small StrangePart.HeaviesKilled = omega
+strange_part_small StrangePart.PyrosKilled = omega
+strange_part_small StrangePart.SpiesKilled = omega
+strange_part_small StrangePart.EngineersKilled = omega
+strange_part_small StrangePart.MedicsKilled = omega
+strange_part_small StrangePart.BuildingsDestroyed = omega
+strange_part_small StrangePart.ProjectilesReflected = omega
+strange_part_small StrangePart.HeadshotKills = omega
+strange_part_small StrangePart.AirborneEnemyKills = omega
+strange_part_small StrangePart.GibKills = omega
+strange_part_small StrangePart.KillsUnderAFullMoon = omega
+strange_part_small StrangePart.Dominations = omega
+strange_part_small StrangePart.Revenges = omega
+strange_part_small StrangePart.PosthumousKills = omega
+strange_part_small StrangePart.TeammatesExtinguished = omega
+strange_part_small StrangePart.CriticalKills = omega
+strange_part_small StrangePart.KillsWhileExplosiveJumping = omega
+strange_part_small StrangePart.SappersRemoved = omega
+strange_part_small StrangePart.CloakedSpiesKilled = omega
+strange_part_small StrangePart.MedicsKilledThatHaveFullUberCharge = omega
+strange_part_small StrangePart.RobotsDestroyed = omega
+strange_part_small StrangePart.GiantRobotsDestroyed = omega
+strange_part_small StrangePart.KillsWhileLowHealth = omega
+strange_part_small StrangePart.KillsDuringHalloween = omega
+strange_part_small StrangePart.RobotsKilledDuringHalloween = omega
+strange_part_small StrangePart.DefenderKills = omega
+strange_part_small StrangePart.SubmergedEnemyKills = omega
+strange_part_small StrangePart.KillsWhileInvulnUberCharged = omega
+strange_part_small StrangePart.TanksDestroyed = omega
+strange_part_small StrangePart.LongDistanceKills = omega
+strange_part_small StrangePart.KillsDuringVictoryTime = omega
+strange_part_small StrangePart.RobotScoutsDestroyed = omega
+strange_part_small StrangePart.RobotSpiesDestroyed = omega
+strange_part_small StrangePart.TauntKills = omega
+strange_part_small StrangePart.UnusualWearingPlayerKills = omega
+strange_part_small StrangePart.BurningPlayerKills = omega
+strange_part_small StrangePart.KillstreaksEnded = omega
+strange_part_small StrangePart.FreezecamTauntAppearances = omega
+strange_part_small StrangePart.DamageDealt = omega
+strange_part_small StrangePart.FiresSurvived = omega
+strange_part_small StrangePart.AlliedHealingDone = omega
+strange_part_small StrangePart.PointBlankKills = omega
+strange_part_small StrangePart.Kills = omega
+strange_part_small StrangePart.FullHealthKills = omega
+strange_part_small StrangePart.TauntingPlayerKills = omega
+strange_part_small StrangePart.NotCritNorMiniCritKills = omega
+strange_part_small StrangePart.PlayerHits = omega
+strange_part_small StrangePart.Assists = omega
+
+pub strange_part_float_read : (it : StrangePart) → then (whole_number (of_int binary32 (pos (strange_part it)))) (numbered strange_part strange_part_all) ≡ some it
+strange_part_float_read it = read_back (strange_part it) (numbered strange_part strange_part_all) it (strange_part_small it) (strange_part_number_read it)
+
+kill_eater_score_type_small : (it : KillEaterScoreType) → kill_eater_score_type it ≤ 16777216
+kill_eater_score_type_small KillEaterScoreType.Kills = omega
+kill_eater_score_type_small KillEaterScoreType.Ubers = omega
+kill_eater_score_type_small KillEaterScoreType.KillAssists = omega
+kill_eater_score_type_small KillEaterScoreType.SentryKills = omega
+kill_eater_score_type_small KillEaterScoreType.SoddenVictims = omega
+kill_eater_score_type_small KillEaterScoreType.SpiesShocked = omega
+kill_eater_score_type_small KillEaterScoreType.HeadsTaken = omega
+kill_eater_score_type_small KillEaterScoreType.Humiliations = omega
+kill_eater_score_type_small KillEaterScoreType.GiftsGiven = omega
+kill_eater_score_type_small KillEaterScoreType.DeathsFeigned = omega
+kill_eater_score_type_small KillEaterScoreType.ScoutsKilled = omega
+kill_eater_score_type_small KillEaterScoreType.SnipersKilled = omega
+kill_eater_score_type_small KillEaterScoreType.SoldiersKilled = omega
+kill_eater_score_type_small KillEaterScoreType.DemomenKilled = omega
+kill_eater_score_type_small KillEaterScoreType.HeaviesKilled = omega
+kill_eater_score_type_small KillEaterScoreType.PyrosKilled = omega
+kill_eater_score_type_small KillEaterScoreType.SpiesKilled = omega
+kill_eater_score_type_small KillEaterScoreType.EngineersKilled = omega
+kill_eater_score_type_small KillEaterScoreType.MedicsKilled = omega
+kill_eater_score_type_small KillEaterScoreType.BuildingsDestroyed = omega
+kill_eater_score_type_small KillEaterScoreType.ProjectilesReflected = omega
+kill_eater_score_type_small KillEaterScoreType.HeadshotKills = omega
+kill_eater_score_type_small KillEaterScoreType.AirborneEnemyKills = omega
+kill_eater_score_type_small KillEaterScoreType.GibKills = omega
+kill_eater_score_type_small KillEaterScoreType.BuildingsSapped = omega
+kill_eater_score_type_small KillEaterScoreType.TickleFightsWon = omega
+kill_eater_score_type_small KillEaterScoreType.OpponentsFlattened = omega
+kill_eater_score_type_small KillEaterScoreType.KillsUnderAFullMoon = omega
+kill_eater_score_type_small KillEaterScoreType.Dominations = omega
+kill_eater_score_type_small KillEaterScoreType.Revenges = omega
+kill_eater_score_type_small KillEaterScoreType.PosthumousKills = omega
+kill_eater_score_type_small KillEaterScoreType.TeammatesExtinguished = omega
+kill_eater_score_type_small KillEaterScoreType.CriticalKills = omega
+kill_eater_score_type_small KillEaterScoreType.KillsWhileExplosiveJumping = omega
+kill_eater_score_type_small KillEaterScoreType.SappersRemoved = omega
+kill_eater_score_type_small KillEaterScoreType.CloakedSpiesKilled = omega
+kill_eater_score_type_small KillEaterScoreType.MedicsKilledThatHaveFullUberCharge = omega
+kill_eater_score_type_small KillEaterScoreType.RobotsDestroyed = omega
+kill_eater_score_type_small KillEaterScoreType.GiantRobotsDestroyed = omega
+kill_eater_score_type_small KillEaterScoreType.KillsWhileLowHealth = omega
+kill_eater_score_type_small KillEaterScoreType.KillsDuringHalloween = omega
+kill_eater_score_type_small KillEaterScoreType.RobotsKilledDuringHalloween = omega
+kill_eater_score_type_small KillEaterScoreType.DefenderKills = omega
+kill_eater_score_type_small KillEaterScoreType.SubmergedEnemyKills = omega
+kill_eater_score_type_small KillEaterScoreType.KillsWhileInvulnUberCharged = omega
+kill_eater_score_type_small KillEaterScoreType.FoodItemsEaten = omega
+kill_eater_score_type_small KillEaterScoreType.BannersDeployed = omega
+kill_eater_score_type_small KillEaterScoreType.SecondsCloaked = omega
+kill_eater_score_type_small KillEaterScoreType.HealthDispensedToTeammates = omega
+kill_eater_score_type_small KillEaterScoreType.TeammatesTeleported = omega
+kill_eater_score_type_small KillEaterScoreType.TanksDestroyed = omega
+kill_eater_score_type_small KillEaterScoreType.LongDistanceKills = omega
+kill_eater_score_type_small KillEaterScoreType.KillEaterEventUniquePlayerKills = omega
+kill_eater_score_type_small KillEaterScoreType.PointsScored = omega
+kill_eater_score_type_small KillEaterScoreType.DoubleDonks = omega
+kill_eater_score_type_small KillEaterScoreType.TeammatesWhipped = omega
+kill_eater_score_type_small KillEaterScoreType.KillsDuringVictoryTime = omega
+kill_eater_score_type_small KillEaterScoreType.RobotScoutsDestroyed = omega
+kill_eater_score_type_small KillEaterScoreType.RobotSpiesDestroyed = omega
+kill_eater_score_type_small KillEaterScoreType.TauntKills = omega
+kill_eater_score_type_small KillEaterScoreType.UnusualWearingPlayerKills = omega
+kill_eater_score_type_small KillEaterScoreType.BurningPlayerKills = omega
+kill_eater_score_type_small KillEaterScoreType.KillstreaksEnded = omega
+kill_eater_score_type_small KillEaterScoreType.FreezecamTauntAppearances = omega
+kill_eater_score_type_small KillEaterScoreType.DamageDealt = omega
+kill_eater_score_type_small KillEaterScoreType.FiresSurvived = omega
+kill_eater_score_type_small KillEaterScoreType.AlliedHealingDone = omega
+kill_eater_score_type_small KillEaterScoreType.PointBlankKills = omega
+kill_eater_score_type_small KillEaterScoreType.WrangledSentryKills = omega
+kill_eater_score_type_small KillEaterScoreType.CosmeticKills = omega
+kill_eater_score_type_small KillEaterScoreType.FullHealthKills = omega
+kill_eater_score_type_small KillEaterScoreType.TauntingPlayerKills = omega
+kill_eater_score_type_small KillEaterScoreType.CarnivalKills = omega
+kill_eater_score_type_small KillEaterScoreType.CarnivalUnderworldKills = omega
+kill_eater_score_type_small KillEaterScoreType.CarnivalGamesWon = omega
+kill_eater_score_type_small KillEaterScoreType.NotCritNorMiniCritKills = omega
+kill_eater_score_type_small KillEaterScoreType.PlayerHits = omega
+kill_eater_score_type_small KillEaterScoreType.Assists = omega
+kill_eater_score_type_small KillEaterScoreType.ContractsCompleted = omega
+kill_eater_score_type_small KillEaterScoreType.ContractKills = omega
+kill_eater_score_type_small KillEaterScoreType.ContractPoints = omega
+kill_eater_score_type_small KillEaterScoreType.ContractBonusPoints = omega
+kill_eater_score_type_small KillEaterScoreType.TimesPerformed = omega
+kill_eater_score_type_small KillEaterScoreType.KillsAndAssistsDuringInvasionEvent = omega
+kill_eater_score_type_small KillEaterScoreType.KillsAndAssistsOn2FortInvasion = omega
+kill_eater_score_type_small KillEaterScoreType.KillsAndAssistsOnProbed = omega
+kill_eater_score_type_small KillEaterScoreType.KillsAndAssistsOnByre = omega
+kill_eater_score_type_small KillEaterScoreType.KillsAndAssistsOnWatergate = omega
+kill_eater_score_type_small KillEaterScoreType.SoulsCollected = omega
+kill_eater_score_type_small KillEaterScoreType.MerasmissionsCompleted = omega
+kill_eater_score_type_small KillEaterScoreType.HalloweenTransmutesPerformed = omega
+kill_eater_score_type_small KillEaterScoreType.PowerUpCanteensUsed = omega
+kill_eater_score_type_small KillEaterScoreType.ContractPointsEarned = omega
+kill_eater_score_type_small KillEaterScoreType.ContractPointsContributedToFriends = omega
+
+pub kill_eater_score_type_float_read : (it : KillEaterScoreType) → then (whole_number (of_int binary32 (pos (kill_eater_score_type it)))) (numbered kill_eater_score_type kill_eater_score_type_all) ≡ some it
+kill_eater_score_type_float_read it = read_back (kill_eater_score_type it) (numbered kill_eater_score_type kill_eater_score_type_all) it (kill_eater_score_type_small it) (kill_eater_score_type_number_read it)
+
+pub wear_float_read : (it : Wear) → nearest_wear (wear_float it) ≡ some it
+wear_float_read Wear.FactoryNew = refl
+wear_float_read Wear.MinimalWear = refl
+wear_float_read Wear.FieldTested = refl
+wear_float_read Wear.WellWorn = refl
+wear_float_read Wear.BattleScarred = refl

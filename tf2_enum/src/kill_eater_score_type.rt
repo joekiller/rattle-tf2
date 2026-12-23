@@ -1,3 +1,6 @@
+#![dialect(Rust)]
+
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use repr_enum::repr_enum;
 use crate::{
     Attributes,
@@ -144,13 +147,17 @@ impl KillEaterScoreType {
     ];
     
     /// Converts this [`KillEaterScoreType`] into its related [`StrangePart`], if it exists.
-    pub fn strange_part(&self) -> Option<StrangePart> {
-        StrangePart::try_from(self).ok()
+    pub fn strange_part(&self) -> Option<StrangePart>
+        ensures { result ≡ specs.numbered specs.strange_part specs.strange_part_all (specs.kill_eater_score_type self.now) }
+    {
+        StrangePart::try_from(*self).ok()
     }
     
     /// Converts this [`KillEaterScoreType`] into its related [`ItemLevel`].
-    pub fn item_level(&self) -> ItemLevel {
-        self.into()
+    pub fn item_level(&self) -> ItemLevel
+        ensures { result ≡ specs.score_type_level self.now }
+    {
+        ItemLevel::from(*self)
     }
 }
 
@@ -246,7 +253,7 @@ impl TryFrom<StrangePart> for KillEaterScoreType {
     type Error = TryFromPrimitiveError<Self>;
     
     fn try_from(part: StrangePart) -> Result<Self, Self::Error> {
-        KillEaterScoreType::try_from(part as u32)
+        KillEaterScoreType::try_from(u32::from(part))
     }
 }
 
@@ -254,7 +261,7 @@ impl TryFrom<&StrangePart> for KillEaterScoreType {
     type Error = TryFromPrimitiveError<Self>;
     
     fn try_from(part: &StrangePart) -> Result<Self, Self::Error> {
-        KillEaterScoreType::try_from(*part as u32)
+        KillEaterScoreType::try_from(u32::from(*part))
     }
 }
 

@@ -1,0 +1,82 @@
+-- The laws that impls leave out.
+
+use Rattle.core.specs.hash as hashes
+use Rattle.core.specs.Traits.Cmp as cmp
+use Rattle.core.specs.Lemmas.Traits.Cmp as laws
+use Rattle.core.specs.Lemmas.Traits.CmpLists as lists
+use Rattle.core.specs.Lemmas.Traits.PartialCmp as partial_laws
+use Rattle.tf2_enum.crate.impls as impls
+from Rattle.tf2_enum.specs use sorted_parts, sorted_spells
+from Rattle.tf2_enum.types use spell_set-SpellSet as SpellSet
+from Rattle.tf2_enum.types use strange_part_set-StrangePartSet as StrangePartSet
+from std.Bool use false, true
+from Prim.Native.Nat use ℕ
+from std.List use List, []
+from std.Option use none, some
+from std.List use ◌∷◌
+from std.Path use ap, refl, ◌≡◌
+
+same_keys : (xs ys : List ℕ) → cmp.is_eq (cmp.text_cmp xs ys) ≡ true → xs ≡ ys
+same_keys xs ys same = lists.same_if_list_cmp cmp.nat_cmp xs ys (laws.tied _ same) λ x y is. grind only is
+
+pub spell_set-impl-AttributeSet-for-SpellSet-starts_blank :
+    (it : SpellSet) → it.inner ≡ none ∷ (none ∷ []) → it.inner ≡ none ∷ (none ∷ [])
+spell_set-impl-AttributeSet-for-SpellSet-starts_blank _ is = is
+
+pub strange_part_set-impl-AttributeSet-for-StrangePartSet-starts_blank :
+    (it : StrangePartSet) → it.inner ≡ none ∷ (none ∷ (none ∷ [])) → it.inner ≡ none ∷ (none ∷ (none ∷ []))
+strange_part_set-impl-AttributeSet-for-StrangePartSet-starts_blank _ is = is
+
+pub spell_set-impl-Ord-for-SpellSet-total : cmp.IsTotalOrder impls.spell_set-impl-Ord-for-SpellSet-cmp
+spell_set-impl-Ord-for-SpellSet-total = laws.total_on (λ (it : SpellSet). sorted_spells it.inner) (laws.list_total laws.nat_total)
+
+pub spell_set-impl-Ord-for-SpellSet-matches_partial_cmp :
+    (x y : SpellSet) → impls.spell_set-impl-PartialOrd-for-SpellSet-partial_cmp x y ≡ some (impls.spell_set-impl-Ord-for-SpellSet-cmp x y)
+spell_set-impl-Ord-for-SpellSet-matches_partial_cmp _ _ = refl
+
+pub spell_set-impl-Ord-for-SpellSet-matches_eq :
+    (x y : SpellSet) → impls.spell_set-impl-PartialEq-for-SpellSet-eq x y ≡ cmp.is_eq (impls.spell_set-impl-Ord-for-SpellSet-cmp x y)
+spell_set-impl-Ord-for-SpellSet-matches_eq _ _ = refl
+
+pub spell_set-impl-PartialEq-for-SpellSet-laws : cmp.IsPartialEquivalence impls.spell_set-impl-PartialEq-for-SpellSet-eq
+spell_set-impl-PartialEq-for-SpellSet-laws = partial_laws.of_ties spell_set-impl-Ord-for-SpellSet-total
+
+pub spell_set-impl-Eq-for-SpellSet-laws : cmp.IsEquivalence impls.spell_set-impl-PartialEq-for-SpellSet-eq
+spell_set-impl-Eq-for-SpellSet-laws = laws.ties spell_set-impl-Ord-for-SpellSet-total
+
+pub spell_set-impl-PartialOrd-for-SpellSet-laws :
+    cmp.IsPartialOrder impls.spell_set-impl-PartialEq-for-SpellSet-eq impls.spell_set-impl-PartialOrd-for-SpellSet-partial_cmp
+spell_set-impl-PartialOrd-for-SpellSet-laws = partial_laws.of_total spell_set-impl-Ord-for-SpellSet-total
+
+pub spell_set-impl-Hash-for-SpellSet-respects_eq :
+    (x y : SpellSet) → impls.spell_set-impl-PartialEq-for-SpellSet-eq x y ≡ true → (state : hashes.State)
+    → impls.spell_set-impl-Hash-for-SpellSet-hash x state ≡ impls.spell_set-impl-Hash-for-SpellSet-hash y state
+spell_set-impl-Hash-for-SpellSet-respects_eq x y same state =
+    ap (λ keys. hashes.slice false (hashes.unsigned 4) keys state) (same_keys (sorted_spells x.inner) (sorted_spells y.inner) same)
+
+pub strange_part_set-impl-Ord-for-StrangePartSet-total : cmp.IsTotalOrder impls.strange_part_set-impl-Ord-for-StrangePartSet-cmp
+strange_part_set-impl-Ord-for-StrangePartSet-total = laws.total_on (λ (it : StrangePartSet). sorted_parts it.inner) (laws.list_total laws.nat_total)
+
+pub strange_part_set-impl-Ord-for-StrangePartSet-matches_partial_cmp :
+    (x y : StrangePartSet) → impls.strange_part_set-impl-PartialOrd-for-StrangePartSet-partial_cmp x y ≡ some (impls.strange_part_set-impl-Ord-for-StrangePartSet-cmp x y)
+strange_part_set-impl-Ord-for-StrangePartSet-matches_partial_cmp _ _ = refl
+
+pub strange_part_set-impl-Ord-for-StrangePartSet-matches_eq :
+    (x y : StrangePartSet) → impls.strange_part_set-impl-PartialEq-for-StrangePartSet-eq x y ≡ cmp.is_eq (impls.strange_part_set-impl-Ord-for-StrangePartSet-cmp x y)
+strange_part_set-impl-Ord-for-StrangePartSet-matches_eq _ _ = refl
+
+pub strange_part_set-impl-PartialEq-for-StrangePartSet-laws : cmp.IsPartialEquivalence impls.strange_part_set-impl-PartialEq-for-StrangePartSet-eq
+strange_part_set-impl-PartialEq-for-StrangePartSet-laws = partial_laws.of_ties strange_part_set-impl-Ord-for-StrangePartSet-total
+
+pub strange_part_set-impl-Eq-for-StrangePartSet-laws : cmp.IsEquivalence impls.strange_part_set-impl-PartialEq-for-StrangePartSet-eq
+strange_part_set-impl-Eq-for-StrangePartSet-laws = laws.ties strange_part_set-impl-Ord-for-StrangePartSet-total
+
+pub strange_part_set-impl-PartialOrd-for-StrangePartSet-laws :
+    cmp.IsPartialOrder impls.strange_part_set-impl-PartialEq-for-StrangePartSet-eq impls.strange_part_set-impl-PartialOrd-for-StrangePartSet-partial_cmp
+strange_part_set-impl-PartialOrd-for-StrangePartSet-laws = partial_laws.of_total strange_part_set-impl-Ord-for-StrangePartSet-total
+
+pub strange_part_set-impl-Hash-for-StrangePartSet-respects_eq :
+    (x y : StrangePartSet) → impls.strange_part_set-impl-PartialEq-for-StrangePartSet-eq x y ≡ true → (state : hashes.State)
+    → impls.strange_part_set-impl-Hash-for-StrangePartSet-hash x state ≡ impls.strange_part_set-impl-Hash-for-StrangePartSet-hash y state
+strange_part_set-impl-Hash-for-StrangePartSet-respects_eq x y same state =
+    ap (λ keys. hashes.slice false (hashes.unsigned 4) keys state) (same_keys (sorted_parts x.inner) (sorted_parts y.inner) same)

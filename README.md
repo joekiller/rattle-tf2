@@ -7,7 +7,7 @@ The ports are written in Rattle's Rust dialect, so stable Rust builds them too, 
 | Crate | Port of | At commit | Unit tests from the original | New tests |
 |---|---|---|---|---|
 | `tf2_price` | [tf2-price](https://github.com/juliarose/tf2-price) 0.14.0 | 7693be4 | 90 of 102 | 12 |
-| `tf2_enum` | [tf2-enum](https://github.com/juliarose/tf2-enum) 0.14.0 | cb02a71 | 58 of 76 | 8 |
+| `tf2_enum` | [tf2-enum](https://github.com/juliarose/tf2-enum) 0.14.0 | cb02a71 | 58 of 76 | 13 |
 | `tf2_sku` | [tf2-sku](https://github.com/juliarose/tf2-sku) 0.7.0 | fdf3c22 | 14 of 17 | 2 |
 | `nice_colors` | [nice-colors](https://github.com/juliarose/nice-colors) 0.1.0 | 5b104d4 | 23 of 26 | 13 |
 | `steam_totp` | [another-steam-totp](https://github.com/juliarose/another-steam-totp) 0.4.2 | a50b3ef | 6 of 6 | 2 |
@@ -25,7 +25,7 @@ code of its own.
 | `tf2_price` | Proved | Proved for the arithmetic, as listed below. The rest is tested. |
 | `tf2_metal` | Proved | Proved |
 | `tf2_sku` | Proved | Proved for reading and writing item codes, as listed below. The rest is tested. |
-| `tf2_enum` | Proved | Proved for what `tf2_sku` needs of it, as listed below. The rest is tested. |
+| `tf2_enum` | Proved | Proved for the tables, the sets, colors and most attribute values, as listed below. The rest is tested. |
 | `steam_totp` | Proved | Proved, apart from the call that asks the system for the time, as listed below |
 | `steam_machine_id` | Proved | Proved, apart from `random`, as listed below |
 | `nice_colors` | Proved | Proved, with a bound on the rounding error where there is one, as listed below |
@@ -78,20 +78,46 @@ of an item is, `specs/Reading.antt` says what any text means as a code, and `spe
   there twice. That holds of a set that `new` or `from` made and `insert` added to. `as_mut_slice` and `iter_mut` can break it.
 - **Reading what can be read:** `parse_attributes` gives what `read_leniently` defines, for every text. If `parse` gives an item, it
   gives the same one.
-- **Numbers:** each quality, wear, killstreak tier, paint, sheen, killstreaker, strange part, footprints spell and paint spell is written
-  as its number in `tf2_enum/specs/Numbers.antt`. No two in a table share one, and any other number is refused.
-- **Sets in `tf2_enum`:** `insert` and `try_insert` add to the first empty slot, unless the set is full or holds a spell of the same type
-  or the same strange part. Then they change nothing. Of items that clash, `from` keeps the first spell but the last strange part, as
-  the original does.
 - **No panics:** none of these panics or runs forever, for any text or item.
 
 What no contract covers, so that only tests back it:
 
 - Which error a bad code gives, and what the errors say.
-- `==`, the order and the hash of items and of sets, and a `{}` with a width.
-- The rest of `tf2_enum`: names, colors, attributes, the enums' own `try_from`, and the sets' other methods.
+- `==`, the order and the hash of items, and a `{}` with a width.
 
-The tables and names are the original's. A proof can't show that they are what the game uses.
+### What is proved of `tf2_enum`
+
+The tables are data: a proof can't show that a number or a name is the one that the game uses. What it can show is that the tables fit
+together, and five of the bugs in [BUGS.md](BUGS.md) turned up that way.
+
+- **Names:** `from_str` reads just the names of the 27 enums, each as the variant that has it, and nothing else.
+- **Numbers:** `try_from` and `u32::from`, for the 16 enums that have numbers. No two in a table share one, so each is read back as it
+  was, and any other number is refused.
+- **Colors:** `color`, `from_color` and `color_string` of qualities, grades and paints. A color's text is read as that color, and
+  every color stands for the one that has it. Where qualities share one, it is the one that the original gives. Both colors of a
+  paint are read back, and `is_team_paint` is whether they differ.
+- **Items:** `defindex` and `from_defindex` of paints, strange parts and stock weapons, each read back as it was.
+- **Stock weapons:** `Class::stock_weapons` lists a weapon just if `used_by_class` says so, and `ItemSlot::stock_weapons` just if
+  `item_slot` is that slot. The Shotgun is in two. `econ_defindex` is the last of a weapon's items, if it has more than one.
+- **Levels:** each rank's levels count up from 0, and `score_level` gives the first one whose required score is above the score, or the last.
+- **Strange parts and kinds of scores:** each strange part has a kind of score, and back. `is_cosmetic_part` agrees with the part's own
+  name, which `from_strange_part_name` reads back.
+- **Spells:** which attribute and number each has, and the conversions between the kinds of spells.
+- **Attribute values:** the float of each paint, sheen, killstreaker, killstreak tier, wear, paint spell and footprints spell, and of
+  the numbers and flags in `econ_attributes`. `try_from_attribute_float_value` takes just the whole numbers from 0 up to 2^32 that stand for something, and
+  reads each of the enums' own floats as the value that has it. A wear is read from the nearest fifth.
+- **Sets of spells and strange parts:** `insert`, `try_insert`, `insert_or_replace_last`, `remove`, `take`, `replace`, `clear`,
+  `contains`, `len`, `first`, `last`, `is_empty`, `difference`, `intersection`, `is_disjoint`, `is_subset` and `is_superset`, for every set.
+  `==` holds just if both hold the same, in any order of slots, and the order and the hash agree with it. Of items that clash, `from`
+  keeps the first spell but the last strange part, as the original does.
+
+What no contract covers, so that only tests back it:
+
+- Writing a name: that takes a contract in `repr_enum`, in the public rattle-extras. For the same reason, no contract says that
+  the error of `try_from` holds the number.
+- The sets' iterators, `get`, `retain`, `extend` and conversions from and to `Vec`, and how a set is written.
+- The attribute definitions, and `ItemAttribute` and `AttributeValue`.
+- Wears from an `f64`.
 
 ### What is proved of `steam_totp`
 
@@ -173,11 +199,12 @@ from 2 to 255 is out of 255.
 - **Bugs:** [BUGS.md](BUGS.md) lists the ones fixed. Some of the fixes change results.
 - **No JSON:** Rattle has no `serde`.
 - **`tf2_enum`:** `TryFromIntAttributeValue` has a method `try_from_integer`, and no longer asks for `TryFrom<u32>`. Rust derives
-  that from `From<u32>`, and Rattle doesn't.
+  that from `From<u32>`, and Rattle doesn't. The traits have a few members that only contracts use. The sets change their slots
+  directly, not through an iterator.
 - **`nice_colors`:** Reading text and the HSL conversions are split into more functions, so that each has its contract. RGB to HSL
   compares bytes, not floats, which gives the same results for all 16,777,216 colors.
 - **`tf2_sku`:** Reading a code is split into more functions, so that each has its contract. The enums' numbers are read in
-  `src/numbers.rt`, since `try_from` has no contract.
+  `src/numbers.rt`.
 - **`steam_totp`:** The code is in `src/generate.rt`, and what depends on the clock is split from what asks for the time, so that it has
   a contract.
 - **`steam_machine_id`:** `random` returns a `Result`, since the system can fail to give random bytes. The type is in

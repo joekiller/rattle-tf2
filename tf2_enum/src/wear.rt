@@ -1,3 +1,6 @@
+#![dialect(Rust)]
+
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use repr_enum::repr_enum;
 use crate::{
     Attribute,
@@ -37,7 +40,10 @@ repr_enum! {
 impl Wear {
     /// Converts the wear to a float value.
     #[inline]
-    pub fn as_float(&self) -> f32 {
+    #[total]
+    pub fn as_float(&self) -> f32
+        ensures { result ≡ specs.wear_float self.now }
+    {
         match self {
             Self::FactoryNew => 0.2,
             Self::MinimalWear => 0.4,

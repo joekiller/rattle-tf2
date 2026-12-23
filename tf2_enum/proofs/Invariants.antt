@@ -1,0 +1,78 @@
+-- What each loop keeps true: the slots that are left say what all of them say.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌
+from Rattle.std.contracts use string-String-read-Hidden
+from Rattle.tf2_enum.crate.given use
+    item_level-impl-ItemLevel-score_level-given,
+    stock_weapon-impl-StockWeapon-used_by_class-given, traits-AttributeSet-contains-given, traits-AttributeSet-difference-given, traits-AttributeSet-first-given,
+    traits-AttributeSet-intersection-given, traits-AttributeSet-is_disjoint-given, traits-AttributeSet-is_subset-given,
+    traits-AttributeSet-last-given, traits-AttributeSet-len-given
+from Rattle.tf2_enum.specs use all_in, count, either, first_of, has_clash, last_of, none_in, picked, seen
+from Rattle.tf2_enum.specs use each_score, has_class, level_of, level_scores, uses
+from native.List use drop, length
+from std.Bool use not
+from std.Path use ◌≡◌
+
+-- The levels from this one on say how many more were reached.
+abbrev pub item_level-impl-ItemLevel-score_level {𝓁} : item_level-impl-ItemLevel-score_level-given {𝓁, _}
+item_level-impl-ItemLevel-score_level = record {
+  loop-i = λ now.
+      (now.i < length now.levels.now)
+      × (now.i + level_of (each_score (drop now.i now.levels.now)) now.score ≡ level_of (level_scores now.self.now) now.score);
+  loop-i-measure = λ now. length now.levels - now.i;
+}
+
+abbrev pub stock_weapon-impl-StockWeapon-used_by_class {𝓁} : stock_weapon-impl-StockWeapon-used_by_class-given {𝓁, _}
+stock_weapon-impl-StockWeapon-used_by_class = record {
+  loop-used_by = λ now. has_class now.class now.used_by-iterator ≡ uses now.class now.self.now;
+}
+
+abbrev pub traits-AttributeSet-len {𝓁} : ⦃read : string-String-read-Hidden {𝓁}⦄ → (generics : _) → traits-AttributeSet-len-given {𝓁, _} generics
+traits-AttributeSet-len generics = record {
+  loop-slot = λ now.
+      now.count + count now.slot-iterator ≡ count (generics.Self-AttributeSet.slots now.self.now);
+}
+
+abbrev pub traits-AttributeSet-contains {𝓁} : ⦃read : string-String-read-Hidden {𝓁}⦄ → (generics : _) → traits-AttributeSet-contains-given {𝓁, _} generics
+traits-AttributeSet-contains generics = record {
+  loop-slot = λ now.
+      has_clash generics.Self-Item-PartialEq.eq now.slot-iterator now.item.now ≡ has_clash generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.self.now) now.item.now;
+}
+
+abbrev pub traits-AttributeSet-first {𝓁} : ⦃read : string-String-read-Hidden {𝓁}⦄ → (generics : _) → traits-AttributeSet-first-given {𝓁, _} generics
+traits-AttributeSet-first generics = record {
+  loop-slot = λ now.
+      first_of now.slot-iterator ≡ first_of (generics.Self-AttributeSet.slots now.self.now);
+}
+
+abbrev pub traits-AttributeSet-last {𝓁} : ⦃read : string-String-read-Hidden {𝓁}⦄ → (generics : _) → traits-AttributeSet-last-given {𝓁, _} generics
+traits-AttributeSet-last generics = record {
+  loop-slot = λ now.
+      either (last_of now.slot-iterator) (seen now.last) ≡ last_of (generics.Self-AttributeSet.slots now.self.now);
+}
+
+abbrev pub traits-AttributeSet-difference {𝓁} : ⦃read : string-String-read-Hidden {𝓁}⦄ → (generics : _) → traits-AttributeSet-difference-given {𝓁, _} generics
+traits-AttributeSet-difference generics = record {
+  loop-slot = λ now.
+      picked generics.Self-AttributeSet.clash (λ it. not (has_clash generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now) it)) now.slot-iterator (generics.Self-AttributeSet.slots now.result) ≡ picked generics.Self-AttributeSet.clash (λ it. not (has_clash generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now) it)) (generics.Self-AttributeSet.slots now.self.now) generics.Self-AttributeSet.blank;
+}
+
+abbrev pub traits-AttributeSet-intersection {𝓁} : ⦃read : string-String-read-Hidden {𝓁}⦄ → (generics : _) → traits-AttributeSet-intersection-given {𝓁, _} generics
+traits-AttributeSet-intersection generics = record {
+  loop-slot = λ now.
+      picked generics.Self-AttributeSet.clash (has_clash generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now)) now.slot-iterator (generics.Self-AttributeSet.slots now.result) ≡ picked generics.Self-AttributeSet.clash (has_clash generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now)) (generics.Self-AttributeSet.slots now.self.now) generics.Self-AttributeSet.blank;
+}
+
+abbrev pub traits-AttributeSet-is_disjoint {𝓁} : ⦃read : string-String-read-Hidden {𝓁}⦄ → (generics : _) → traits-AttributeSet-is_disjoint-given {𝓁, _} generics
+traits-AttributeSet-is_disjoint generics = record {
+  loop-slot = λ now.
+      none_in generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now) now.slot-iterator ≡ none_in generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now) (generics.Self-AttributeSet.slots now.self.now);
+}
+
+abbrev pub traits-AttributeSet-is_subset {𝓁} : ⦃read : string-String-read-Hidden {𝓁}⦄ → (generics : _) → traits-AttributeSet-is_subset-given {𝓁, _} generics
+traits-AttributeSet-is_subset generics = record {
+  loop-slot = λ now.
+      all_in generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now) now.slot-iterator ≡ all_in generics.Self-Item-PartialEq.eq (generics.Self-AttributeSet.slots now.other.now) (generics.Self-AttributeSet.slots now.self.now);
+}

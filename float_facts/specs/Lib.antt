@@ -2,14 +2,16 @@
 
 pub mod Lemmas
 
-from Prim.Native.Nat use suc, ℕ
-from RattleFloats.Ieee use Float, fin, inf, nan
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌/◌, ◌^◌
+from RattleFloats.Ieee use Float, down, fin, inf, nan, up
 from RattleFloats.Ordered use Within
 from RattleFloats.Value use IsFinite, val
 from RattleIntegers.Integer use negsuc, pos, ℤ
 from reals.Rational.Rat use max, min, nat, neg, ℚ, 𝟘, ◌≤◌
 from reals.Rational.RatLaws use ℚ_algebra
-from std.Bool use false, true
+from native.Bool use eqb, ltb
+from std.Bool use cond, false, true, ◌&&◌
+from std.Option use Option, none, some
 
 -- The float is a number, and it is at most this far from the exact one.
 abbrev pub About : (error : ℚ) → Float → (exact : ℚ) → Type 0
@@ -32,3 +34,9 @@ clamped_float high (nan _ _ _) = 𝟘
 abbrev pub whole : ℤ → ℚ
 whole (pos n) = nat n
 whole (negsuc n) = neg (nat (suc n))
+
+-- The whole number that a float is, if it is one from 0 up to 2^32. Below zero counts by the sign, so -0 is out too.
+abbrev pub whole_number : Float → Option ℕ
+whole_number (fin false m e) =
+    cond (eqb (m * up e % down e) 0 && ltb (m * up e / down e) (2 ^ 32)) (some (m * up e / down e)) none
+whole_number _ = none

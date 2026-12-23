@@ -1,3 +1,6 @@
+#![dialect(Rust)]
+
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use repr_enum::repr_enum;
 use crate::StockWeapon;
 
@@ -20,7 +23,10 @@ repr_enum! {
 
 impl Class {
     /// Gets the set of stock weapons available to the class.
-    pub fn stock_weapons(&self) -> &'static [StockWeapon] {
+    #[total]
+    pub fn stock_weapons(&self) -> &'static [StockWeapon]
+        ensures { (weapon : _) → specs.has_weapon weapon result.now ≡ specs.uses self.now weapon }
+    {
         StockWeapon::class_stock_weapons(*self)
     }
 }

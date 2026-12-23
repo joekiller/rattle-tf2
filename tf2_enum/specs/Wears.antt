@@ -1,0 +1,23 @@
+-- Wears as floats: fifths.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Numbers.Int.Conversions use float_as_unsigned
+from Rattle.tf2_enum.specs.Numbers use numbered, wear, wear_all
+from Rattle.tf2_enum.types use wear-Wear as Wear
+from RattleFloats.Ieee use Float, binary32, mul, of_bits, ties_away, to_whole
+from std.Option use Option
+
+abbrev pub five : Float
+five = of_bits binary32 1084227584
+
+-- The nearest floats to 0.2, 0.4, 0.6, 0.8 and 1.
+abbrev pub wear_float : Wear → Float
+wear_float Wear.FactoryNew = of_bits binary32 1045220557
+wear_float Wear.MinimalWear = of_bits binary32 1053609165
+wear_float Wear.FieldTested = of_bits binary32 1058642330
+wear_float Wear.WellWorn = of_bits binary32 1061997773
+wear_float Wear.BattleScarred = of_bits binary32 1065353216
+
+-- Five times the float, rounded to a whole number, is the wear's number.
+abbrev pub nearest_wear : Float → Option Wear
+nearest_wear x = numbered wear wear_all (float_as_unsigned 32 (to_whole ties_away binary32 (mul binary32 x five)))

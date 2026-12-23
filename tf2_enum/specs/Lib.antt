@@ -1,6 +1,22 @@
 -- What the contracts of the sets, the spells and the numbers mean.
 
+pub mod Colors
+pub mod Data
+pub mod Lemmas
+pub mod Names
 pub mod Numbers
+pub mod Tables
+pub mod Weapons
+pub mod Wears
+pub from Rattle.float_facts.specs use whole_number
+pub from RattleFloats.Ieee use Float
+pub from Rattle.tf2_enum.specs.Wears use nearest_wear, wear_float
+pub from Rattle.tf2_enum.specs.Data use
+    AreNumbered, each_score, is_cosmetic, level_of, level_scores, paint_second, score_type_level, strange_part_item_name
+pub from Rattle.tf2_enum.specs.Names use kill_eater_score_type, kill_eater_score_type_all, named
+pub from Rattle.tf2_enum.specs.Tables use stock_weapon_defindexes
+pub from Rattle.tf2_enum.specs.Weapons use fits_slot, has_class, has_weapon, last_of_several, uses, weapon_slot
+pub from Rattle.tf2_enum.specs.Colors use color_text, hex_digit, hex_pair, read_color, read_digit, read_pair
 pub from Rattle.tf2_enum.specs.Numbers use
     numbered,
     quality, quality_all, quality_found,
@@ -13,16 +29,25 @@ pub from Rattle.tf2_enum.specs.Numbers use
     paint_spell, paint_spell_all, paint_spell_found,
     footprints_spell, footprints_spell_all, footprints_spell_found
 
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use ℕ, ◌+◌
+from RattleOwnership.References use RefValue
+from Rattle.tf2_enum.types use error-TryFromSpellError as TryFromSpellError
 from Rattle.tf2_enum.types use spell-Spell as Spell
+from RattleGenerated.Prelude use Err, Ok, Result
 from Rattle.tf2_enum.types use spell-FootprintsSpell as FootprintsSpell
 from Rattle.tf2_enum.types use spell-PaintSpell as PaintSpell
 from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
-from native.Bool use eqb
-from std.Bool use Bool, cond, false, ◌||◌
+from native.Bool use eqb, ltb
+pub from native.List use set
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
 from std.Path use ◌≡◌
+
+-- Reads the one and then the other, if neither fails.
+abbrev pub then : {A B : Type 0} → Option A → (next : A → Option B) → Option B
+then none next = none
+then (some it) next = next it
 
 -- ---- Sets. One is a list of slots, some of them empty.
 
@@ -39,9 +64,89 @@ mod _ {A : Type 0} where
   filled (none ∷ rest) item = some (some item ∷ rest)
   filled (some it ∷ rest) item = elim (filled rest item) [ some after ↦ some (some it ∷ after) | none ↦ none ]
 
+  abbrev pub behind : Option A → Option (List (Option A)) → Option (List (Option A))
+  behind slot (some rest) = some (slot ∷ rest)
+  behind slot none = none
+
   -- What inserting `item` leaves, or `none` if it can't be inserted.
   abbrev pub inserted : (clash : A → A → Bool) → List (Option A) → (item : A) → Option (List (Option A))
   inserted clash slots item = cond (has_clash clash slots item) none (filled slots item)
+
+  -- The first slot that holds the item, emptied, or `none` if there is no such slot.
+  abbrev pub removed : (same : A → A → Bool) → List (Option A) → (item : A) → Option (List (Option A))
+  removed same [] item = none
+  removed same (none ∷ rest) item = behind none (removed same rest item)
+  removed same (some it ∷ rest) item = cond (same it item) (some (none ∷ rest)) (behind (some it) (removed same rest item))
+
+  -- The first slot with an item that clashes, now with `item` in it.
+  abbrev pub put : (clash : A → A → Bool) → List (Option A) → (old item : A) → Option (List (Option A))
+  put clash [] old item = none
+  put clash (none ∷ rest) old item = behind none (put clash rest old item)
+  put clash (some it ∷ rest) old item = cond (clash it old) (some (some item ∷ rest)) (behind (some it) (put clash rest old item))
+
+  -- The new item in place of the old one, or `none` if there is no old one or if the new one clashes with what else is there.
+  abbrev pub replaced : (same clash : A → A → Bool) → List (Option A) → (old item : A) → Option (List (Option A))
+  replaced same clash slots old item = elim (removed same slots old) [
+    | some rest ↦ cond (has_clash clash rest item) none (put same slots old item)
+    | none ↦ none
+  ]
+
+  abbrev pub in_last : List (Option A) → (item : A) → List (Option A)
+  in_last [] item = []
+  in_last (_ ∷ []) item = some item ∷ []
+  in_last (slot ∷ (next ∷ rest)) item = slot ∷ in_last (next ∷ rest) item
+
+  abbrev pub or_else : {B : Type 0} → Option B → B → B
+  or_else (some it) _ = it
+  or_else none it = it
+
+  -- The item in the place of one that it clashes with, or else in the first empty slot, or else in the last one. It is `none` if the
+  -- item is there already.
+  abbrev pub forced : (same clash : A → A → Bool) → List (Option A) → (item : A) → Option (List (Option A))
+  forced same clash slots item =
+      cond (has_clash same slots item) none
+        (some (or_else (put clash slots item item) (or_else (filled slots item) (in_last slots item))))
+
+  abbrev pub count : List (Option A) → ℕ
+  count [] = 0
+  count (none ∷ rest) = count rest
+  count (some _ ∷ rest) = 1 + count rest
+
+  abbrev pub first_of : List (Option A) → Option A
+  first_of [] = none
+  first_of (none ∷ rest) = first_of rest
+  first_of (some it ∷ _) = some it
+
+  abbrev pub last_of : List (Option A) → Option A
+  last_of [] = none
+  last_of (none ∷ rest) = last_of rest
+  last_of (some it ∷ rest) = some (or_else (last_of rest) it)
+
+  abbrev pub either : Option A → Option A → Option A
+  either (some it) _ = some it
+  either none other = other
+
+  abbrev pub seen : Option (RefValue A) → Option A
+  seen (some it) = some it.now
+  seen none = none
+
+  -- Each item that passes is inserted into `into`, in their order.
+  abbrev pub picked : (clash : A → A → Bool) (passes : A → Bool) → List (Option A) → (into : List (Option A)) → List (Option A)
+  picked clash passes [] into = into
+  picked clash passes (none ∷ rest) into = picked clash passes rest into
+  picked clash passes (some it ∷ rest) into =
+      picked clash passes rest (cond (passes it) (or_else (inserted clash into it) into) into)
+
+  -- Whether the other slots hold every item in these, or none of them.
+  abbrev pub all_in : (same : A → A → Bool) (others : List (Option A)) → List (Option A) → Bool
+  all_in same others [] = true
+  all_in same others (none ∷ rest) = all_in same others rest
+  all_in same others (some it ∷ rest) = has_clash same others it && all_in same others rest
+
+  abbrev pub none_in : (same : A → A → Bool) (others : List (Option A)) → List (Option A) → Bool
+  none_in same others [] = true
+  none_in same others (none ∷ rest) = none_in same others rest
+  none_in same others (some it ∷ rest) = not (has_clash same others it) && none_in same others rest
 
   -- No slot holds an item that clashes with one in a slot before it.
   abbrev pub NoClash : (clash : A → A → Bool) (held : A) → List (Option A) → Type 0
@@ -78,10 +183,91 @@ mod _ {A : Type 0} where
   abbrev pub Tidies : (clash : A → A → Bool) → (slots kept left : List (Option A)) → Type 0
   Tidies clash slots kept left = (left ≡ kept) × AreApart clash left × (AreApart clash slots → left ≡ slots)
 
+-- The place of a strange part in the list of them.
+abbrev pub part_place : StrangePart → ℕ
+part_place StrangePart.ScoutsKilled = 0
+part_place StrangePart.SnipersKilled = 1
+part_place StrangePart.SoldiersKilled = 2
+part_place StrangePart.DemomenKilled = 3
+part_place StrangePart.HeaviesKilled = 4
+part_place StrangePart.PyrosKilled = 5
+part_place StrangePart.SpiesKilled = 6
+part_place StrangePart.EngineersKilled = 7
+part_place StrangePart.MedicsKilled = 8
+part_place StrangePart.BuildingsDestroyed = 9
+part_place StrangePart.ProjectilesReflected = 10
+part_place StrangePart.HeadshotKills = 11
+part_place StrangePart.AirborneEnemyKills = 12
+part_place StrangePart.GibKills = 13
+part_place StrangePart.KillsUnderAFullMoon = 14
+part_place StrangePart.Dominations = 15
+part_place StrangePart.Revenges = 16
+part_place StrangePart.PosthumousKills = 17
+part_place StrangePart.TeammatesExtinguished = 18
+part_place StrangePart.CriticalKills = 19
+part_place StrangePart.KillsWhileExplosiveJumping = 20
+part_place StrangePart.SappersRemoved = 21
+part_place StrangePart.CloakedSpiesKilled = 22
+part_place StrangePart.MedicsKilledThatHaveFullUberCharge = 23
+part_place StrangePart.RobotsDestroyed = 24
+part_place StrangePart.GiantRobotsDestroyed = 25
+part_place StrangePart.KillsWhileLowHealth = 26
+part_place StrangePart.KillsDuringHalloween = 27
+part_place StrangePart.RobotsKilledDuringHalloween = 28
+part_place StrangePart.DefenderKills = 29
+part_place StrangePart.SubmergedEnemyKills = 30
+part_place StrangePart.KillsWhileInvulnUberCharged = 31
+part_place StrangePart.TanksDestroyed = 32
+part_place StrangePart.LongDistanceKills = 33
+part_place StrangePart.KillsDuringVictoryTime = 34
+part_place StrangePart.RobotScoutsDestroyed = 35
+part_place StrangePart.RobotSpiesDestroyed = 36
+part_place StrangePart.TauntKills = 37
+part_place StrangePart.UnusualWearingPlayerKills = 38
+part_place StrangePart.BurningPlayerKills = 39
+part_place StrangePart.KillstreaksEnded = 40
+part_place StrangePart.FreezecamTauntAppearances = 41
+part_place StrangePart.DamageDealt = 42
+part_place StrangePart.FiresSurvived = 43
+part_place StrangePart.AlliedHealingDone = 44
+part_place StrangePart.PointBlankKills = 45
+part_place StrangePart.Kills = 46
+part_place StrangePart.FullHealthKills = 47
+part_place StrangePart.TauntingPlayerKills = 48
+part_place StrangePart.NotCritNorMiniCritKills = 49
+part_place StrangePart.PlayerHits = 50
+part_place StrangePart.Assists = 51
+
+-- What `==` gives. It is the same as `same_part`, since no two parts share a number.
+abbrev pub in_one_place : StrangePart → StrangePart → Bool
+in_one_place a b = eqb (part_place a) (part_place b)
+
 abbrev pub same_part : StrangePart → StrangePart → Bool
 same_part a b = eqb (strange_part a) (strange_part b)
 
 -- ---- Spells
+
+-- The place of a spell in the list of them.
+abbrev pub spell_place : Spell → ℕ
+spell_place Spell.TeamSpiritFootprints = 0
+spell_place Spell.HeadlessHorseshoes = 1
+spell_place Spell.CorpseGrayFootprints = 2
+spell_place Spell.ViolentVioletFootprints = 3
+spell_place Spell.BruisedPurpleFootprints = 4
+spell_place Spell.GangreenFootprints = 5
+spell_place Spell.RottenOrangeFootprints = 6
+spell_place Spell.DieJob = 7
+spell_place Spell.ChromaticCorruption = 8
+spell_place Spell.PutrescentPigmentation = 9
+spell_place Spell.SpectralSpectrum = 10
+spell_place Spell.SinisterStaining = 11
+spell_place Spell.VoicesFromBelow = 12
+spell_place Spell.PumpkinBombs = 13
+spell_place Spell.HalloweenFire = 14
+spell_place Spell.Exorcism = 15
+
+abbrev pub same_spell : Spell → Spell → Bool
+same_spell a b = eqb (spell_place a) (spell_place b)
 
 -- The attribute that a spell is a value of. An item has one spell of each at most.
 abbrev pub spell_defindex : Spell → ℕ
@@ -124,6 +310,11 @@ spell_id Spell.PumpkinBombs = none
 spell_id Spell.HalloweenFire = none
 spell_id Spell.Exorcism = none
 
+-- What reads a spell as one of a kind. The error tells which kind and which spell.
+abbrev pub ReadsSpell : {A : Type 0} (spell_of : A → Spell) (kind : ℕ) → Spell → Result A TryFromSpellError → Type 0
+ReadsSpell spell_of kind spell (Ok it) = spell_of it ≡ spell
+ReadsSpell spell_of kind spell (Err error) = (spell_defindex spell ≡ kind → ⊥) × (error.defindex ≡ kind) × (error.value ≡ spell)
+
 abbrev pub painted : PaintSpell → Spell
 painted PaintSpell.DieJob = Spell.DieJob
 painted PaintSpell.ChromaticCorruption = Spell.ChromaticCorruption
@@ -139,3 +330,37 @@ stepped FootprintsSpell.ViolentVioletFootprints = Spell.ViolentVioletFootprints
 stepped FootprintsSpell.BruisedPurpleFootprints = Spell.BruisedPurpleFootprints
 stepped FootprintsSpell.GangreenFootprints = Spell.GangreenFootprints
 stepped FootprintsSpell.RottenOrangeFootprints = Spell.RottenOrangeFootprints
+
+abbrev pub is_zero : ℕ → Bool
+is_zero = eqb 0
+
+-- ---- Comparing sets, whatever the order of their slots
+
+abbrev pub spell_key : Option Spell → ℕ
+spell_key none = 0
+spell_key (some it) = 1 + spell_place it
+
+abbrev pub part_key : Option StrangePart → ℕ
+part_key none = 0
+part_key (some it) = 1 + strange_part it
+
+abbrev pub in_order : (a b : ℕ) → ℕ × ℕ
+in_order a b = cond (ltb b a) (b, a) (a, b)
+
+abbrev pub sorted_two : (a b : ℕ) → List ℕ
+sorted_two a b = let (low, high) = in_order a b in [ low, high ]
+
+abbrev pub sorted_three : (a b c : ℕ) → List ℕ
+sorted_three a b c =
+    let (a, b) = in_order a b in
+    let (b, high) = in_order b c in
+    let (low, middle) = in_order a b in
+    [ low, middle, high ]
+
+abbrev pub sorted_spells : List (Option Spell) → List ℕ
+sorted_spells (a ∷ (b ∷ [])) = sorted_two (spell_key a) (spell_key b)
+sorted_spells _ = []
+
+abbrev pub sorted_parts : List (Option StrangePart) → List ℕ
+sorted_parts (a ∷ (b ∷ (c ∷ []))) = sorted_three (part_key a) (part_key b) (part_key c)
+sorted_parts _ = []

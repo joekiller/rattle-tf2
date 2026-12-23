@@ -1,0 +1,1446 @@
+-- The names of the enums. `specs/Impls.antt` says that `from_str` reads just these.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.tf2_enum.specs.Numbers use killstreak_tier_all, killstreaker_all, paint_all, quality_all, sheen_all, paint_spell_all, footprints_spell_all, strange_part_all, wear_all
+from Rattle.tf2_enum.types use capability-Capability as Capability
+from Rattle.tf2_enum.types use class-Class as Class
+from Rattle.tf2_enum.types use craft_class-CraftClass as CraftClass
+from Rattle.tf2_enum.types use craft_material_type-CraftMaterialType as CraftMaterialType
+from Rattle.tf2_enum.types use description_format-DescriptionFormat as DescriptionFormat
+from Rattle.tf2_enum.types use drop_type-DropType as DropType
+from Rattle.tf2_enum.types use effect_type-EffectType as EffectType
+from Rattle.tf2_enum.types use flags-Flags as Flags
+from Rattle.tf2_enum.types use gc_item_sort-GCItemSort as GCItemSort
+from Rattle.tf2_enum.types use grade-Grade as Grade
+from Rattle.tf2_enum.types use holiday_restriction-HolidayRestriction as HolidayRestriction
+from Rattle.tf2_enum.types use item_level-ItemLevel as ItemLevel
+from Rattle.tf2_enum.types use item_slot-ItemSlot as ItemSlot
+from Rattle.tf2_enum.types use kill_eater_score_type-KillEaterScoreType as KillEaterScoreType
+from Rattle.tf2_enum.types use killstreak_tier-KillstreakTier as KillstreakTier
+from Rattle.tf2_enum.types use killstreaker-Killstreaker as Killstreaker
+from Rattle.tf2_enum.types use origin-Origin as Origin
+from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_enum.types use rarity-Rarity as Rarity
+from Rattle.tf2_enum.types use sheen-Sheen as Sheen
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use spell-PaintSpell as PaintSpell
+from Rattle.tf2_enum.types use spell-FootprintsSpell as FootprintsSpell
+from Rattle.tf2_enum.types use stock_weapon-StockWeapon as StockWeapon
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_enum.types use wear-Wear as Wear
+from std.Bool use Bool, cond, false, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+
+-- The first of these with this name.
+abbrev pub named : {A : Type 0} (name_of : A → List ℕ) → List A → (text : List ℕ) → Option A
+named name_of [] text = none
+named name_of (it ∷ rest) text = cond (text_eq text (name_of it)) (some it) (named name_of rest text)
+
+abbrev pub is_one_of : List (List ℕ) → (text : List ℕ) → Bool
+is_one_of [] text = false
+is_one_of (name ∷ names) text = text_eq text name || is_one_of names text
+
+-- The same where a variant may have more than one name.
+abbrev pub named_any : {A : Type 0} (names_of : A → List (List ℕ)) → List A → (text : List ℕ) → Option A
+named_any names_of [] text = none
+named_any names_of (it ∷ rest) text = cond (is_one_of (names_of it) text) (some it) (named_any names_of rest text)
+
+-- ---- Capability
+
+abbrev pub capability_name : Capability → List ℕ
+-- paintable
+capability_name Capability.Paintable = [ 112, 97, 105, 110, 116, 97, 98, 108, 101 ]
+-- nameable
+capability_name Capability.Nameable = [ 110, 97, 109, 101, 97, 98, 108, 101 ]
+-- can_craft_if_purchased
+capability_name Capability.CanCraftIfPurchased = [ 99, 97, 110, 95, 99, 114, 97, 102, 116, 95, 105, 102, 95, 112, 117, 114, 99, 104, 97, 115, 101, 100 ]
+-- can_gift_wrap
+capability_name Capability.CanGiftWrap = [ 99, 97, 110, 95, 103, 105, 102, 116, 95, 119, 114, 97, 112 ]
+-- can_craft_count
+capability_name Capability.CanCraftCount = [ 99, 97, 110, 95, 99, 114, 97, 102, 116, 95, 99, 111, 117, 110, 116 ]
+-- can_craft_mark
+capability_name Capability.CanCraftMark = [ 99, 97, 110, 95, 99, 114, 97, 102, 116, 95, 109, 97, 114, 107 ]
+-- can_be_restored
+capability_name Capability.CanBeRestored = [ 99, 97, 110, 95, 98, 101, 95, 114, 101, 115, 116, 111, 114, 101, 100 ]
+-- strange_parts
+capability_name Capability.StrangeParts = [ 115, 116, 114, 97, 110, 103, 101, 95, 112, 97, 114, 116, 115 ]
+-- can_card_upgrade
+capability_name Capability.CanCardUpgrade = [ 99, 97, 110, 95, 99, 97, 114, 100, 95, 117, 112, 103, 114, 97, 100, 101 ]
+-- can_strangify
+capability_name Capability.CanStrangify = [ 99, 97, 110, 95, 115, 116, 114, 97, 110, 103, 105, 102, 121 ]
+-- can_killstreakify
+capability_name Capability.CanKillstreakify = [ 99, 97, 110, 95, 107, 105, 108, 108, 115, 116, 114, 101, 97, 107, 105, 102, 121 ]
+-- can_consume
+capability_name Capability.CanConsume = [ 99, 97, 110, 95, 99, 111, 110, 115, 117, 109, 101 ]
+-- can_unusualify
+capability_name Capability.CanUnusualify = [ 99, 97, 110, 95, 117, 110, 117, 115, 117, 97, 108, 105, 102, 121 ]
+-- can_collect
+capability_name Capability.CanCollect = [ 99, 97, 110, 95, 99, 111, 108, 108, 101, 99, 116 ]
+-- can_customize_texture
+capability_name Capability.CanCustomizeTexture = [ 99, 97, 110, 95, 99, 117, 115, 116, 111, 109, 105, 122, 101, 95, 116, 101, 120, 116, 117, 114, 101 ]
+-- can_spell_page
+capability_name Capability.CanSpellPage = [ 99, 97, 110, 95, 115, 112, 101, 108, 108, 95, 112, 97, 103, 101 ]
+-- decodable
+capability_name Capability.Decodable = [ 100, 101, 99, 111, 100, 97, 98, 108, 101 ]
+-- duck_upgradable
+capability_name Capability.DuckUpgradable = [ 100, 117, 99, 107, 95, 117, 112, 103, 114, 97, 100, 97, 98, 108, 101 ]
+-- usable
+capability_name Capability.Usable = [ 117, 115, 97, 98, 108, 101 ]
+-- usable_gc
+capability_name Capability.UsableGc = [ 117, 115, 97, 98, 108, 101, 95, 103, 99 ]
+-- usable_out_of_game
+capability_name Capability.UsableOutOfGame = [ 117, 115, 97, 98, 108, 101, 95, 111, 117, 116, 95, 111, 102, 95, 103, 97, 109, 101 ]
+
+abbrev pub capability_all : List Capability
+capability_all = [
+    Capability.Paintable, Capability.Nameable, Capability.CanCraftIfPurchased, Capability.CanGiftWrap,
+    Capability.CanCraftCount, Capability.CanCraftMark, Capability.CanBeRestored, Capability.StrangeParts,
+    Capability.CanCardUpgrade, Capability.CanStrangify, Capability.CanKillstreakify, Capability.CanConsume,
+    Capability.CanUnusualify, Capability.CanCollect, Capability.CanCustomizeTexture, Capability.CanSpellPage,
+    Capability.Decodable, Capability.DuckUpgradable, Capability.Usable, Capability.UsableGc,
+    Capability.UsableOutOfGame
+  ]
+
+abbrev pub capability_named : List ℕ → Option Capability
+capability_named = named capability_name capability_all
+
+-- ---- Class
+
+abbrev pub class_name : Class → List ℕ
+-- Scout
+class_name Class.Scout = [ 83, 99, 111, 117, 116 ]
+-- Sniper
+class_name Class.Sniper = [ 83, 110, 105, 112, 101, 114 ]
+-- Soldier
+class_name Class.Soldier = [ 83, 111, 108, 100, 105, 101, 114 ]
+-- Demoman
+class_name Class.Demoman = [ 68, 101, 109, 111, 109, 97, 110 ]
+-- Medic
+class_name Class.Medic = [ 77, 101, 100, 105, 99 ]
+-- Heavy
+class_name Class.Heavy = [ 72, 101, 97, 118, 121 ]
+-- Pyro
+class_name Class.Pyro = [ 80, 121, 114, 111 ]
+-- Spy
+class_name Class.Spy = [ 83, 112, 121 ]
+-- Engineer
+class_name Class.Engineer = [ 69, 110, 103, 105, 110, 101, 101, 114 ]
+
+abbrev pub class_all : List Class
+class_all = [
+    Class.Scout, Class.Sniper, Class.Soldier, Class.Demoman, Class.Medic, Class.Heavy, Class.Pyro, Class.Spy,
+    Class.Engineer
+  ]
+
+abbrev pub class : Class → ℕ
+class Class.Scout = 1
+class Class.Sniper = 2
+class Class.Soldier = 3
+class Class.Demoman = 4
+class Class.Medic = 5
+class Class.Heavy = 6
+class Class.Pyro = 7
+class Class.Spy = 8
+class Class.Engineer = 9
+
+abbrev pub class_named : List ℕ → Option Class
+class_named = named class_name class_all
+
+-- ---- CraftClass
+
+abbrev pub craft_class_name : CraftClass → List ℕ
+-- weapon
+craft_class_name CraftClass.Weapon = [ 119, 101, 97, 112, 111, 110 ]
+-- hat
+craft_class_name CraftClass.Hat = [ 104, 97, 116 ]
+-- craft_bar
+craft_class_name CraftClass.CraftBar = [ 99, 114, 97, 102, 116, 95, 98, 97, 114 ]
+-- haunted_hat
+craft_class_name CraftClass.HauntedHat = [ 104, 97, 117, 110, 116, 101, 100, 95, 104, 97, 116 ]
+-- tool
+craft_class_name CraftClass.Tool = [ 116, 111, 111, 108 ]
+-- craft_token
+craft_class_name CraftClass.CraftToken = [ 99, 114, 97, 102, 116, 95, 116, 111, 107, 101, 110 ]
+-- supply_crate
+craft_class_name CraftClass.SupplyCrate = [ 115, 117, 112, 112, 108, 121, 95, 99, 114, 97, 116, 101 ]
+
+abbrev pub craft_class_all : List CraftClass
+craft_class_all = [
+    CraftClass.Weapon, CraftClass.Hat, CraftClass.CraftBar, CraftClass.HauntedHat, CraftClass.Tool,
+    CraftClass.CraftToken, CraftClass.SupplyCrate
+  ]
+
+abbrev pub craft_class_named : List ℕ → Option CraftClass
+craft_class_named = named craft_class_name craft_class_all
+
+-- ---- CraftMaterialType
+
+abbrev pub craft_material_type_name : CraftMaterialType → List ℕ
+-- weapon
+craft_material_type_name CraftMaterialType.Weapon = [ 119, 101, 97, 112, 111, 110 ]
+-- hat
+craft_material_type_name CraftMaterialType.Hat = [ 104, 97, 116 ]
+-- craft_bar
+craft_material_type_name CraftMaterialType.CraftBar = [ 99, 114, 97, 102, 116, 95, 98, 97, 114 ]
+-- haunted_hat
+craft_material_type_name CraftMaterialType.HauntedHat = [ 104, 97, 117, 110, 116, 101, 100, 95, 104, 97, 116 ]
+-- tool
+craft_material_type_name CraftMaterialType.Tool = [ 116, 111, 111, 108 ]
+-- craft_token
+craft_material_type_name CraftMaterialType.CraftToken = [ 99, 114, 97, 102, 116, 95, 116, 111, 107, 101, 110 ]
+-- supply_crate
+craft_material_type_name CraftMaterialType.SupplyCrate = [ 115, 117, 112, 112, 108, 121, 95, 99, 114, 97, 116, 101 ]
+-- craft_material_burned
+craft_material_type_name CraftMaterialType.CraftMaterialBurned = [ 99, 114, 97, 102, 116, 95, 109, 97, 116, 101, 114, 105, 97, 108, 95, 98, 117, 114, 110, 101, 100 ]
+-- craft_material_voodoocursed
+craft_material_type_name CraftMaterialType.CraftMaterialVoodooCursed = [ 99, 114, 97, 102, 116, 95, 109, 97, 116, 101, 114, 105, 97, 108, 95, 118, 111, 111, 100, 111, 111, 99, 117, 114, 115, 101, 100 ]
+-- strangepart
+craft_material_type_name CraftMaterialType.StrangePart = [ 115, 116, 114, 97, 110, 103, 101, 112, 97, 114, 116 ]
+
+abbrev pub craft_material_type_all : List CraftMaterialType
+craft_material_type_all = [
+    CraftMaterialType.Weapon, CraftMaterialType.Hat, CraftMaterialType.CraftBar, CraftMaterialType.HauntedHat,
+    CraftMaterialType.Tool, CraftMaterialType.CraftToken, CraftMaterialType.SupplyCrate,
+    CraftMaterialType.CraftMaterialBurned, CraftMaterialType.CraftMaterialVoodooCursed,
+    CraftMaterialType.StrangePart
+  ]
+
+abbrev pub craft_material_type_named : List ℕ → Option CraftMaterialType
+craft_material_type_named = named craft_material_type_name craft_material_type_all
+
+-- ---- DescriptionFormat
+
+abbrev pub description_format_name : DescriptionFormat → List ℕ
+-- value_is_additive
+description_format_name DescriptionFormat.ValueIsAdditive = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 97, 100, 100, 105, 116, 105, 118, 101 ]
+-- value_is_percentage
+description_format_name DescriptionFormat.ValueIsPercentage = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 112, 101, 114, 99, 101, 110, 116, 97, 103, 101 ]
+-- value_is_inverted_percentage
+description_format_name DescriptionFormat.ValueIsInvertedPercentage = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 105, 110, 118, 101, 114, 116, 101, 100, 95, 112, 101, 114, 99, 101, 110, 116, 97, 103, 101 ]
+-- value_is_additive_percentage
+description_format_name DescriptionFormat.ValueIsAdditivePercentage = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 97, 100, 100, 105, 116, 105, 118, 101, 95, 112, 101, 114, 99, 101, 110, 116, 97, 103, 101 ]
+-- value_is_or
+description_format_name DescriptionFormat.ValueIsOr = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 111, 114 ]
+-- value_is_date
+description_format_name DescriptionFormat.ValueIsDate = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 100, 97, 116, 101 ]
+-- value_is_particle_index
+description_format_name DescriptionFormat.ValueIsParticleIndex = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 112, 97, 114, 116, 105, 99, 108, 101, 95, 105, 110, 100, 101, 120 ]
+-- value_is_account_id
+description_format_name DescriptionFormat.ValueIsAccountId = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 97, 99, 99, 111, 117, 110, 116, 95, 105, 100 ]
+-- value_is_item_def
+description_format_name DescriptionFormat.ValueIsItemDef = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 105, 116, 101, 109, 95, 100, 101, 102 ]
+-- value_is_from_lookup_table
+description_format_name DescriptionFormat.ValueIsFromLookupTable = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 102, 114, 111, 109, 95, 108, 111, 111, 107, 117, 112, 95, 116, 97, 98, 108, 101 ]
+-- visuals_mvm_boss
+description_format_name DescriptionFormat.VisualsMvmBoss = [ 118, 105, 115, 117, 97, 108, 115, 95, 109, 118, 109, 95, 98, 111, 115, 115 ]
+-- value_is_killstreakeffect_index
+description_format_name DescriptionFormat.ValueIsKillstreakEffectIndex = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 107, 105, 108, 108, 115, 116, 114, 101, 97, 107, 101, 102, 102, 101, 99, 116, 95, 105, 110, 100, 101, 120 ]
+-- value_is_killstreak_idleeffect_index
+description_format_name DescriptionFormat.ValueIsKillstreakIdleEffectIndex = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 107, 105, 108, 108, 115, 116, 114, 101, 97, 107, 95, 105, 100, 108, 101, 101, 102, 102, 101, 99, 116, 95, 105, 110, 100, 101, 120 ]
+
+abbrev pub description_format_all : List DescriptionFormat
+description_format_all = [
+    DescriptionFormat.ValueIsAdditive, DescriptionFormat.ValueIsPercentage,
+    DescriptionFormat.ValueIsInvertedPercentage, DescriptionFormat.ValueIsAdditivePercentage,
+    DescriptionFormat.ValueIsOr, DescriptionFormat.ValueIsDate, DescriptionFormat.ValueIsParticleIndex,
+    DescriptionFormat.ValueIsAccountId, DescriptionFormat.ValueIsItemDef,
+    DescriptionFormat.ValueIsFromLookupTable, DescriptionFormat.VisualsMvmBoss,
+    DescriptionFormat.ValueIsKillstreakEffectIndex, DescriptionFormat.ValueIsKillstreakIdleEffectIndex
+  ]
+
+abbrev pub description_format_named : List ℕ → Option DescriptionFormat
+description_format_named = named description_format_name description_format_all
+
+-- ---- DropType
+
+abbrev pub drop_type_name : DropType → List ℕ
+-- drop
+drop_type_name DropType.Drop = [ 100, 114, 111, 112 ]
+-- none
+drop_type_name DropType.None = [ 110, 111, 110, 101 ]
+
+abbrev pub drop_type_all : List DropType
+drop_type_all = [
+    DropType.Drop, DropType.None
+  ]
+
+abbrev pub drop_type_named : List ℕ → Option DropType
+drop_type_named = named drop_type_name drop_type_all
+
+-- ---- EffectType
+
+abbrev pub effect_type_name : EffectType → List ℕ
+-- neutral
+effect_type_name EffectType.Neutral = [ 110, 101, 117, 116, 114, 97, 108 ]
+-- positive
+effect_type_name EffectType.Positive = [ 112, 111, 115, 105, 116, 105, 118, 101 ]
+-- negative
+effect_type_name EffectType.Negative = [ 110, 101, 103, 97, 116, 105, 118, 101 ]
+-- unusual
+effect_type_name EffectType.Unusual = [ 117, 110, 117, 115, 117, 97, 108 ]
+-- value_is_from_lookup_table
+effect_type_name EffectType.ValueIsFromLookupTable = [ 118, 97, 108, 117, 101, 95, 105, 115, 95, 102, 114, 111, 109, 95, 108, 111, 111, 107, 117, 112, 95, 116, 97, 98, 108, 101 ]
+-- strange
+effect_type_name EffectType.Strange = [ 115, 116, 114, 97, 110, 103, 101 ]
+
+abbrev pub effect_type_all : List EffectType
+effect_type_all = [
+    EffectType.Neutral, EffectType.Positive, EffectType.Negative, EffectType.Unusual,
+    EffectType.ValueIsFromLookupTable, EffectType.Strange
+  ]
+
+abbrev pub effect_type_named : List ℕ → Option EffectType
+effect_type_named = named effect_type_name effect_type_all
+
+-- ---- Flags
+
+abbrev pub flags_name : Flags → List ℕ
+-- CannotTrade
+flags_name Flags.CannotTrade = [ 67, 97, 110, 110, 111, 116, 84, 114, 97, 100, 101 ]
+-- CannotBeUsedInCrafting
+flags_name Flags.CannotBeUsedInCrafting = [ 67, 97, 110, 110, 111, 116, 66, 101, 85, 115, 101, 100, 73, 110, 67, 114, 97, 102, 116, 105, 110, 103 ]
+-- CanBeTradedByFreeAccounts
+flags_name Flags.CanBeTradedByFreeAccounts = [ 67, 97, 110, 66, 101, 84, 114, 97, 100, 101, 100, 66, 121, 70, 114, 101, 101, 65, 99, 99, 111, 117, 110, 116, 115 ]
+-- NonEconomy
+flags_name Flags.NonEconomy = [ 78, 111, 110, 69, 99, 111, 110, 111, 109, 121 ]
+-- PurchasedAfterStoreCraftabilityChanges2012
+flags_name Flags.PurchasedAfterStoreCraftabilityChanges2012 = [ 80, 117, 114, 99, 104, 97, 115, 101, 100, 65, 102, 116, 101, 114, 83, 116, 111, 114, 101, 67, 114, 97, 102, 116, 97, 98, 105, 108, 105, 116, 121, 67, 104, 97, 110, 103, 101, 115, 50, 48, 49, 50 ]
+-- ClientForceBlueTeam
+flags_name Flags.ClientForceBlueTeam = [ 67, 108, 105, 101, 110, 116, 70, 111, 114, 99, 101, 66, 108, 117, 101, 84, 101, 97, 109 ]
+-- ClientStoreItem
+flags_name Flags.ClientStoreItem = [ 67, 108, 105, 101, 110, 116, 83, 116, 111, 114, 101, 73, 116, 101, 109 ]
+-- ClientPreview
+flags_name Flags.ClientPreview = [ 67, 108, 105, 101, 110, 116, 80, 114, 101, 118, 105, 101, 119 ]
+-- CheckFlagsAllGCFlags
+flags_name Flags.CheckFlagsAllGCFlags = [ 67, 104, 101, 99, 107, 70, 108, 97, 103, 115, 65, 108, 108, 71, 67, 70, 108, 97, 103, 115 ]
+
+abbrev pub flags_all : List Flags
+flags_all = [
+    Flags.CannotTrade, Flags.CannotBeUsedInCrafting, Flags.CanBeTradedByFreeAccounts, Flags.NonEconomy,
+    Flags.PurchasedAfterStoreCraftabilityChanges2012, Flags.ClientForceBlueTeam, Flags.ClientStoreItem,
+    Flags.ClientPreview, Flags.CheckFlagsAllGCFlags
+  ]
+
+abbrev pub flags : Flags → ℕ
+flags Flags.CannotTrade = 1
+flags Flags.CannotBeUsedInCrafting = 2
+flags Flags.CanBeTradedByFreeAccounts = 4
+flags Flags.NonEconomy = 8
+flags Flags.PurchasedAfterStoreCraftabilityChanges2012 = 16
+flags Flags.ClientForceBlueTeam = 32
+flags Flags.ClientStoreItem = 64
+flags Flags.ClientPreview = 128
+flags Flags.CheckFlagsAllGCFlags = 31
+
+abbrev pub flags_named : List ℕ → Option Flags
+flags_named = named flags_name flags_all
+
+-- ---- GCItemSort
+
+abbrev pub gc_item_sort_name : GCItemSort → List ℕ
+-- NoSort
+gc_item_sort_name GCItemSort.NoSort = [ 78, 111, 83, 111, 114, 116 ]
+-- SortByName
+gc_item_sort_name GCItemSort.SortByName = [ 83, 111, 114, 116, 66, 121, 78, 97, 109, 101 ]
+-- SortByDefIndex
+gc_item_sort_name GCItemSort.SortByDefIndex = [ 83, 111, 114, 116, 66, 121, 68, 101, 102, 73, 110, 100, 101, 120 ]
+-- SortByRarity
+gc_item_sort_name GCItemSort.SortByRarity = [ 83, 111, 114, 116, 66, 121, 82, 97, 114, 105, 116, 121 ]
+-- SortByType
+gc_item_sort_name GCItemSort.SortByType = [ 83, 111, 114, 116, 66, 121, 84, 121, 112, 101 ]
+-- SortByDate
+gc_item_sort_name GCItemSort.SortByDate = [ 83, 111, 114, 116, 66, 121, 68, 97, 116, 101 ]
+-- GameSpecificBase
+gc_item_sort_name GCItemSort.GameSpecificBase = [ 71, 97, 109, 101, 83, 112, 101, 99, 105, 102, 105, 99, 66, 97, 115, 101 ]
+
+abbrev pub gc_item_sort_all : List GCItemSort
+gc_item_sort_all = [
+    GCItemSort.NoSort, GCItemSort.SortByName, GCItemSort.SortByDefIndex, GCItemSort.SortByRarity,
+    GCItemSort.SortByType, GCItemSort.SortByDate, GCItemSort.GameSpecificBase
+  ]
+
+abbrev pub gc_item_sort : GCItemSort → ℕ
+gc_item_sort GCItemSort.NoSort = 0
+gc_item_sort GCItemSort.SortByName = 1
+gc_item_sort GCItemSort.SortByDefIndex = 2
+gc_item_sort GCItemSort.SortByRarity = 3
+gc_item_sort GCItemSort.SortByType = 4
+gc_item_sort GCItemSort.SortByDate = 5
+gc_item_sort GCItemSort.GameSpecificBase = 100
+
+abbrev pub gc_item_sort_named : List ℕ → Option GCItemSort
+gc_item_sort_named = named gc_item_sort_name gc_item_sort_all
+
+-- ---- Grade
+
+abbrev pub grade_name : Grade → List ℕ
+-- Civilian
+grade_name Grade.Civilian = [ 67, 105, 118, 105, 108, 105, 97, 110 ]
+-- Freelance
+grade_name Grade.Freelance = [ 70, 114, 101, 101, 108, 97, 110, 99, 101 ]
+-- Mercenary
+grade_name Grade.Mercenary = [ 77, 101, 114, 99, 101, 110, 97, 114, 121 ]
+-- Commando
+grade_name Grade.Commando = [ 67, 111, 109, 109, 97, 110, 100, 111 ]
+-- Assassin
+grade_name Grade.Assassin = [ 65, 115, 115, 97, 115, 115, 105, 110 ]
+-- Elite
+grade_name Grade.Elite = [ 69, 108, 105, 116, 101 ]
+
+abbrev pub grade_all : List Grade
+grade_all = [
+    Grade.Civilian, Grade.Freelance, Grade.Mercenary, Grade.Commando, Grade.Assassin, Grade.Elite
+  ]
+
+abbrev pub grade : Grade → ℕ
+grade Grade.Civilian = 1
+grade Grade.Freelance = 2
+grade Grade.Mercenary = 3
+grade Grade.Commando = 4
+grade Grade.Assassin = 5
+grade Grade.Elite = 6
+
+abbrev pub grade_named : List ℕ → Option Grade
+grade_named = named grade_name grade_all
+
+-- ---- HolidayRestriction
+
+abbrev pub holiday_restriction_name : HolidayRestriction → List ℕ
+-- birthday
+holiday_restriction_name HolidayRestriction.Birthday = [ 98, 105, 114, 116, 104, 100, 97, 121 ]
+-- christmas
+holiday_restriction_name HolidayRestriction.Christmas = [ 99, 104, 114, 105, 115, 116, 109, 97, 115 ]
+-- halloween
+holiday_restriction_name HolidayRestriction.Halloween = [ 104, 97, 108, 108, 111, 119, 101, 101, 110 ]
+-- halloween_or_fullmoon
+holiday_restriction_name HolidayRestriction.HalloweenOrFullmoon = [ 104, 97, 108, 108, 111, 119, 101, 101, 110, 95, 111, 114, 95, 102, 117, 108, 108, 109, 111, 111, 110 ]
+
+abbrev pub holiday_restriction_all : List HolidayRestriction
+holiday_restriction_all = [
+    HolidayRestriction.Birthday, HolidayRestriction.Christmas, HolidayRestriction.Halloween,
+    HolidayRestriction.HalloweenOrFullmoon
+  ]
+
+abbrev pub holiday_restriction_named : List ℕ → Option HolidayRestriction
+holiday_restriction_named = named holiday_restriction_name holiday_restriction_all
+
+-- ---- ItemLevel
+
+abbrev pub item_level_name : ItemLevel → List ℕ
+-- KillEaterRank
+item_level_name ItemLevel.KillEaterRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 82, 97, 110, 107 ]
+-- SpiritOfGivingRank
+item_level_name ItemLevel.SpiritOfGivingRank = [ 83, 112, 105, 114, 105, 116, 79, 102, 71, 105, 118, 105, 110, 103, 82, 97, 110, 107 ]
+-- KillEater_HolidayPunchRank
+item_level_name ItemLevel.KillEaterHolidayPunchRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 72, 111, 108, 105, 100, 97, 121, 80, 117, 110, 99, 104, 82, 97, 110, 107 ]
+-- KillEater_ManTreadsRank
+item_level_name ItemLevel.KillEaterManTreadsRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 77, 97, 110, 84, 114, 101, 97, 100, 115, 82, 97, 110, 107 ]
+-- KillEater_SapperRank
+item_level_name ItemLevel.KillEaterSapperRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 83, 97, 112, 112, 101, 114, 82, 97, 110, 107 ]
+-- KillEater_RobotsKilledRank
+item_level_name ItemLevel.KillEaterRobotsKilledRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 82, 111, 98, 111, 116, 115, 75, 105, 108, 108, 101, 100, 82, 97, 110, 107 ]
+-- KillEater_TimeCloakedRank
+item_level_name ItemLevel.KillEaterTimeCloakedRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 84, 105, 109, 101, 67, 108, 111, 97, 107, 101, 100, 82, 97, 110, 107 ]
+-- KillEater_HealthGivenRank
+item_level_name ItemLevel.KillEaterHealthGivenRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 72, 101, 97, 108, 116, 104, 71, 105, 118, 101, 110, 82, 97, 110, 107 ]
+-- KillEater_PointsScored
+item_level_name ItemLevel.KillEaterPointsScored = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 80, 111, 105, 110, 116, 115, 83, 99, 111, 114, 101, 100 ]
+-- Journal_DuckBadge
+item_level_name ItemLevel.JournalDuckBadge = [ 74, 111, 117, 114, 110, 97, 108, 95, 68, 117, 99, 107, 66, 97, 100, 103, 101 ]
+-- KillEater_OperationContractRank
+item_level_name ItemLevel.KillEaterOperationContractRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 79, 112, 101, 114, 97, 116, 105, 111, 110, 67, 111, 110, 116, 114, 97, 99, 116, 82, 97, 110, 107 ]
+-- KillEater_HalloweenSoulsRank
+item_level_name ItemLevel.KillEaterHalloweenSoulsRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 72, 97, 108, 108, 111, 119, 101, 101, 110, 83, 111, 117, 108, 115, 82, 97, 110, 107 ]
+-- KillEater_ContractPointsEarnedRank
+item_level_name ItemLevel.KillEaterContractPointsEarnedRank = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 67, 111, 110, 116, 114, 97, 99, 116, 80, 111, 105, 110, 116, 115, 69, 97, 114, 110, 101, 100, 82, 97, 110, 107 ]
+-- KillEater_BackstabsAbsorbed
+item_level_name ItemLevel.KillEaterBackstabsAbsorbed = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 95, 66, 97, 99, 107, 115, 116, 97, 98, 115, 65, 98, 115, 111, 114, 98, 101, 100 ]
+
+abbrev pub item_level_all : List ItemLevel
+item_level_all = [
+    ItemLevel.KillEaterRank, ItemLevel.SpiritOfGivingRank, ItemLevel.KillEaterHolidayPunchRank,
+    ItemLevel.KillEaterManTreadsRank, ItemLevel.KillEaterSapperRank, ItemLevel.KillEaterRobotsKilledRank,
+    ItemLevel.KillEaterTimeCloakedRank, ItemLevel.KillEaterHealthGivenRank, ItemLevel.KillEaterPointsScored,
+    ItemLevel.JournalDuckBadge, ItemLevel.KillEaterOperationContractRank,
+    ItemLevel.KillEaterHalloweenSoulsRank, ItemLevel.KillEaterContractPointsEarnedRank,
+    ItemLevel.KillEaterBackstabsAbsorbed
+  ]
+
+abbrev pub item_level_named : List ℕ → Option ItemLevel
+item_level_named = named item_level_name item_level_all
+
+-- ---- ItemSlot
+
+abbrev pub item_slot_name : ItemSlot → List ℕ
+-- melee
+item_slot_name ItemSlot.Melee = [ 109, 101, 108, 101, 101 ]
+-- primary
+item_slot_name ItemSlot.Primary = [ 112, 114, 105, 109, 97, 114, 121 ]
+-- secondary
+item_slot_name ItemSlot.Secondary = [ 115, 101, 99, 111, 110, 100, 97, 114, 121 ]
+-- pda
+item_slot_name ItemSlot.PDA = [ 112, 100, 97 ]
+-- pda2
+item_slot_name ItemSlot.PDA2 = [ 112, 100, 97, 50 ]
+-- building
+item_slot_name ItemSlot.Building = [ 98, 117, 105, 108, 100, 105, 110, 103 ]
+-- misc
+item_slot_name ItemSlot.Misc = [ 109, 105, 115, 99 ]
+-- taunt
+item_slot_name ItemSlot.Taunt = [ 116, 97, 117, 110, 116 ]
+-- action
+item_slot_name ItemSlot.Action = [ 97, 99, 116, 105, 111, 110 ]
+-- utility
+item_slot_name ItemSlot.Utility = [ 117, 116, 105, 108, 105, 116, 121 ]
+-- quest
+item_slot_name ItemSlot.Quest = [ 113, 117, 101, 115, 116 ]
+
+abbrev pub item_slot_all : List ItemSlot
+item_slot_all = [
+    ItemSlot.Melee, ItemSlot.Primary, ItemSlot.Secondary, ItemSlot.PDA, ItemSlot.PDA2, ItemSlot.Building,
+    ItemSlot.Misc, ItemSlot.Taunt, ItemSlot.Action, ItemSlot.Utility, ItemSlot.Quest
+  ]
+
+abbrev pub item_slot_named : List ℕ → Option ItemSlot
+item_slot_named = named item_slot_name item_slot_all
+
+-- ---- KillEaterScoreType
+
+abbrev pub kill_eater_score_type_name : KillEaterScoreType → List ℕ
+-- Kills
+kill_eater_score_type_name KillEaterScoreType.Kills = [ 75, 105, 108, 108, 115 ]
+-- Übers
+kill_eater_score_type_name KillEaterScoreType.Ubers = [ 195, 156, 98, 101, 114, 115 ]
+-- Kill Assists
+kill_eater_score_type_name KillEaterScoreType.KillAssists = [ 75, 105, 108, 108, 32, 65, 115, 115, 105, 115, 116, 115 ]
+-- Sentry Kills
+kill_eater_score_type_name KillEaterScoreType.SentryKills = [ 83, 101, 110, 116, 114, 121, 32, 75, 105, 108, 108, 115 ]
+-- Sodden Victims
+kill_eater_score_type_name KillEaterScoreType.SoddenVictims = [ 83, 111, 100, 100, 101, 110, 32, 86, 105, 99, 116, 105, 109, 115 ]
+-- Spies Shocked
+kill_eater_score_type_name KillEaterScoreType.SpiesShocked = [ 83, 112, 105, 101, 115, 32, 83, 104, 111, 99, 107, 101, 100 ]
+-- Heads Taken
+kill_eater_score_type_name KillEaterScoreType.HeadsTaken = [ 72, 101, 97, 100, 115, 32, 84, 97, 107, 101, 110 ]
+-- Humiliations
+kill_eater_score_type_name KillEaterScoreType.Humiliations = [ 72, 117, 109, 105, 108, 105, 97, 116, 105, 111, 110, 115 ]
+-- Gifts Given
+kill_eater_score_type_name KillEaterScoreType.GiftsGiven = [ 71, 105, 102, 116, 115, 32, 71, 105, 118, 101, 110 ]
+-- Deaths Feigned
+kill_eater_score_type_name KillEaterScoreType.DeathsFeigned = [ 68, 101, 97, 116, 104, 115, 32, 70, 101, 105, 103, 110, 101, 100 ]
+-- Scouts Killed
+kill_eater_score_type_name KillEaterScoreType.ScoutsKilled = [ 83, 99, 111, 117, 116, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Snipers Killed
+kill_eater_score_type_name KillEaterScoreType.SnipersKilled = [ 83, 110, 105, 112, 101, 114, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Soldiers Killed
+kill_eater_score_type_name KillEaterScoreType.SoldiersKilled = [ 83, 111, 108, 100, 105, 101, 114, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Demomen Killed
+kill_eater_score_type_name KillEaterScoreType.DemomenKilled = [ 68, 101, 109, 111, 109, 101, 110, 32, 75, 105, 108, 108, 101, 100 ]
+-- Heavies Killed
+kill_eater_score_type_name KillEaterScoreType.HeaviesKilled = [ 72, 101, 97, 118, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Pyros Killed
+kill_eater_score_type_name KillEaterScoreType.PyrosKilled = [ 80, 121, 114, 111, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Spies Killed
+kill_eater_score_type_name KillEaterScoreType.SpiesKilled = [ 83, 112, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Engineers Killed
+kill_eater_score_type_name KillEaterScoreType.EngineersKilled = [ 69, 110, 103, 105, 110, 101, 101, 114, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Medics Killed
+kill_eater_score_type_name KillEaterScoreType.MedicsKilled = [ 77, 101, 100, 105, 99, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Buildings Destroyed
+kill_eater_score_type_name KillEaterScoreType.BuildingsDestroyed = [ 66, 117, 105, 108, 100, 105, 110, 103, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Projectiles Reflected
+kill_eater_score_type_name KillEaterScoreType.ProjectilesReflected = [ 80, 114, 111, 106, 101, 99, 116, 105, 108, 101, 115, 32, 82, 101, 102, 108, 101, 99, 116, 101, 100 ]
+-- Headshot Kills
+kill_eater_score_type_name KillEaterScoreType.HeadshotKills = [ 72, 101, 97, 100, 115, 104, 111, 116, 32, 75, 105, 108, 108, 115 ]
+-- Airborne Enemy Kills
+kill_eater_score_type_name KillEaterScoreType.AirborneEnemyKills = [ 65, 105, 114, 98, 111, 114, 110, 101, 32, 69, 110, 101, 109, 121, 32, 75, 105, 108, 108, 115 ]
+-- Gib Kills
+kill_eater_score_type_name KillEaterScoreType.GibKills = [ 71, 105, 98, 32, 75, 105, 108, 108, 115 ]
+-- Buildings Sapped
+kill_eater_score_type_name KillEaterScoreType.BuildingsSapped = [ 66, 117, 105, 108, 100, 105, 110, 103, 115, 32, 83, 97, 112, 112, 101, 100 ]
+-- Tickle Fights Won
+kill_eater_score_type_name KillEaterScoreType.TickleFightsWon = [ 84, 105, 99, 107, 108, 101, 32, 70, 105, 103, 104, 116, 115, 32, 87, 111, 110 ]
+-- Opponents Flattened
+kill_eater_score_type_name KillEaterScoreType.OpponentsFlattened = [ 79, 112, 112, 111, 110, 101, 110, 116, 115, 32, 70, 108, 97, 116, 116, 101, 110, 101, 100 ]
+-- Kills Under A Full Moon
+kill_eater_score_type_name KillEaterScoreType.KillsUnderAFullMoon = [ 75, 105, 108, 108, 115, 32, 85, 110, 100, 101, 114, 32, 65, 32, 70, 117, 108, 108, 32, 77, 111, 111, 110 ]
+-- Dominations
+kill_eater_score_type_name KillEaterScoreType.Dominations = [ 68, 111, 109, 105, 110, 97, 116, 105, 111, 110, 115 ]
+-- Revenges
+kill_eater_score_type_name KillEaterScoreType.Revenges = [ 82, 101, 118, 101, 110, 103, 101, 115 ]
+-- Posthumous Kills
+kill_eater_score_type_name KillEaterScoreType.PosthumousKills = [ 80, 111, 115, 116, 104, 117, 109, 111, 117, 115, 32, 75, 105, 108, 108, 115 ]
+-- Teammates Extinguished
+kill_eater_score_type_name KillEaterScoreType.TeammatesExtinguished = [ 84, 101, 97, 109, 109, 97, 116, 101, 115, 32, 69, 120, 116, 105, 110, 103, 117, 105, 115, 104, 101, 100 ]
+-- Critical Kills
+kill_eater_score_type_name KillEaterScoreType.CriticalKills = [ 67, 114, 105, 116, 105, 99, 97, 108, 32, 75, 105, 108, 108, 115 ]
+-- Kills While Explosive-Jumping
+kill_eater_score_type_name KillEaterScoreType.KillsWhileExplosiveJumping = [ 75, 105, 108, 108, 115, 32, 87, 104, 105, 108, 101, 32, 69, 120, 112, 108, 111, 115, 105, 118, 101, 45, 74, 117, 109, 112, 105, 110, 103 ]
+-- Sappers Removed
+kill_eater_score_type_name KillEaterScoreType.SappersRemoved = [ 83, 97, 112, 112, 101, 114, 115, 32, 82, 101, 109, 111, 118, 101, 100 ]
+-- Cloaked Spies Killed
+kill_eater_score_type_name KillEaterScoreType.CloakedSpiesKilled = [ 67, 108, 111, 97, 107, 101, 100, 32, 83, 112, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Medics Killed That Have Full ÜberCharge
+kill_eater_score_type_name KillEaterScoreType.MedicsKilledThatHaveFullUberCharge = [ 77, 101, 100, 105, 99, 115, 32, 75, 105, 108, 108, 101, 100, 32, 84, 104, 97, 116, 32, 72, 97, 118, 101, 32, 70, 117, 108, 108, 32, 195, 156, 98, 101, 114, 67, 104, 97, 114, 103, 101 ]
+-- Robots Destroyed
+kill_eater_score_type_name KillEaterScoreType.RobotsDestroyed = [ 82, 111, 98, 111, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Giant Robots Destroyed
+kill_eater_score_type_name KillEaterScoreType.GiantRobotsDestroyed = [ 71, 105, 97, 110, 116, 32, 82, 111, 98, 111, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Kills While Low Health
+kill_eater_score_type_name KillEaterScoreType.KillsWhileLowHealth = [ 75, 105, 108, 108, 115, 32, 87, 104, 105, 108, 101, 32, 76, 111, 119, 32, 72, 101, 97, 108, 116, 104 ]
+-- Kills During Halloween
+kill_eater_score_type_name KillEaterScoreType.KillsDuringHalloween = [ 75, 105, 108, 108, 115, 32, 68, 117, 114, 105, 110, 103, 32, 72, 97, 108, 108, 111, 119, 101, 101, 110 ]
+-- Robots Killed During Halloween
+kill_eater_score_type_name KillEaterScoreType.RobotsKilledDuringHalloween = [ 82, 111, 98, 111, 116, 115, 32, 75, 105, 108, 108, 101, 100, 32, 68, 117, 114, 105, 110, 103, 32, 72, 97, 108, 108, 111, 119, 101, 101, 110 ]
+-- Defender Kills
+kill_eater_score_type_name KillEaterScoreType.DefenderKills = [ 68, 101, 102, 101, 110, 100, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Submerged Enemy Kills
+kill_eater_score_type_name KillEaterScoreType.SubmergedEnemyKills = [ 83, 117, 98, 109, 101, 114, 103, 101, 100, 32, 69, 110, 101, 109, 121, 32, 75, 105, 108, 108, 115 ]
+-- Kills While Invuln ÜberCharged
+kill_eater_score_type_name KillEaterScoreType.KillsWhileInvulnUberCharged = [ 75, 105, 108, 108, 115, 32, 87, 104, 105, 108, 101, 32, 73, 110, 118, 117, 108, 110, 32, 195, 156, 98, 101, 114, 67, 104, 97, 114, 103, 101, 100 ]
+-- Food Items Eaten
+kill_eater_score_type_name KillEaterScoreType.FoodItemsEaten = [ 70, 111, 111, 100, 32, 73, 116, 101, 109, 115, 32, 69, 97, 116, 101, 110 ]
+-- Banners Deployed
+kill_eater_score_type_name KillEaterScoreType.BannersDeployed = [ 66, 97, 110, 110, 101, 114, 115, 32, 68, 101, 112, 108, 111, 121, 101, 100 ]
+-- Seconds Cloaked
+kill_eater_score_type_name KillEaterScoreType.SecondsCloaked = [ 83, 101, 99, 111, 110, 100, 115, 32, 67, 108, 111, 97, 107, 101, 100 ]
+-- Health Dispensed to Teammates
+kill_eater_score_type_name KillEaterScoreType.HealthDispensedToTeammates = [ 72, 101, 97, 108, 116, 104, 32, 68, 105, 115, 112, 101, 110, 115, 101, 100, 32, 116, 111, 32, 84, 101, 97, 109, 109, 97, 116, 101, 115 ]
+-- Teammates Teleported
+kill_eater_score_type_name KillEaterScoreType.TeammatesTeleported = [ 84, 101, 97, 109, 109, 97, 116, 101, 115, 32, 84, 101, 108, 101, 112, 111, 114, 116, 101, 100 ]
+-- Tanks Destroyed
+kill_eater_score_type_name KillEaterScoreType.TanksDestroyed = [ 84, 97, 110, 107, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Long-Distance Kills
+kill_eater_score_type_name KillEaterScoreType.LongDistanceKills = [ 76, 111, 110, 103, 45, 68, 105, 115, 116, 97, 110, 99, 101, 32, 75, 105, 108, 108, 115 ]
+-- KillEaterEvent_UniquePlayerKills
+kill_eater_score_type_name KillEaterScoreType.KillEaterEventUniquePlayerKills = [ 75, 105, 108, 108, 69, 97, 116, 101, 114, 69, 118, 101, 110, 116, 95, 85, 110, 105, 113, 117, 101, 80, 108, 97, 121, 101, 114, 75, 105, 108, 108, 115 ]
+-- Points Scored
+kill_eater_score_type_name KillEaterScoreType.PointsScored = [ 80, 111, 105, 110, 116, 115, 32, 83, 99, 111, 114, 101, 100 ]
+-- Double Donks
+kill_eater_score_type_name KillEaterScoreType.DoubleDonks = [ 68, 111, 117, 98, 108, 101, 32, 68, 111, 110, 107, 115 ]
+-- Teammates Whipped
+kill_eater_score_type_name KillEaterScoreType.TeammatesWhipped = [ 84, 101, 97, 109, 109, 97, 116, 101, 115, 32, 87, 104, 105, 112, 112, 101, 100 ]
+-- Kills during Victory Time
+kill_eater_score_type_name KillEaterScoreType.KillsDuringVictoryTime = [ 75, 105, 108, 108, 115, 32, 100, 117, 114, 105, 110, 103, 32, 86, 105, 99, 116, 111, 114, 121, 32, 84, 105, 109, 101 ]
+-- Robot Scouts Destroyed
+kill_eater_score_type_name KillEaterScoreType.RobotScoutsDestroyed = [ 82, 111, 98, 111, 116, 32, 83, 99, 111, 117, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Robot Spies Destroyed
+kill_eater_score_type_name KillEaterScoreType.RobotSpiesDestroyed = [ 82, 111, 98, 111, 116, 32, 83, 112, 105, 101, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Taunt Kills
+kill_eater_score_type_name KillEaterScoreType.TauntKills = [ 84, 97, 117, 110, 116, 32, 75, 105, 108, 108, 115 ]
+-- Unusual-Wearing Player Kills
+kill_eater_score_type_name KillEaterScoreType.UnusualWearingPlayerKills = [ 85, 110, 117, 115, 117, 97, 108, 45, 87, 101, 97, 114, 105, 110, 103, 32, 80, 108, 97, 121, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Burning Player Kills
+kill_eater_score_type_name KillEaterScoreType.BurningPlayerKills = [ 66, 117, 114, 110, 105, 110, 103, 32, 80, 108, 97, 121, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Killstreaks Ended
+kill_eater_score_type_name KillEaterScoreType.KillstreaksEnded = [ 75, 105, 108, 108, 115, 116, 114, 101, 97, 107, 115, 32, 69, 110, 100, 101, 100 ]
+-- Freezecam Taunt Appearances
+kill_eater_score_type_name KillEaterScoreType.FreezecamTauntAppearances = [ 70, 114, 101, 101, 122, 101, 99, 97, 109, 32, 84, 97, 117, 110, 116, 32, 65, 112, 112, 101, 97, 114, 97, 110, 99, 101, 115 ]
+-- Damage Dealt
+kill_eater_score_type_name KillEaterScoreType.DamageDealt = [ 68, 97, 109, 97, 103, 101, 32, 68, 101, 97, 108, 116 ]
+-- Fires Survived
+kill_eater_score_type_name KillEaterScoreType.FiresSurvived = [ 70, 105, 114, 101, 115, 32, 83, 117, 114, 118, 105, 118, 101, 100 ]
+-- Allied Healing Done
+kill_eater_score_type_name KillEaterScoreType.AlliedHealingDone = [ 65, 108, 108, 105, 101, 100, 32, 72, 101, 97, 108, 105, 110, 103, 32, 68, 111, 110, 101 ]
+-- Point Blank Kills
+kill_eater_score_type_name KillEaterScoreType.PointBlankKills = [ 80, 111, 105, 110, 116, 32, 66, 108, 97, 110, 107, 32, 75, 105, 108, 108, 115 ]
+-- Wrangled Sentry Kills
+kill_eater_score_type_name KillEaterScoreType.WrangledSentryKills = [ 87, 114, 97, 110, 103, 108, 101, 100, 32, 83, 101, 110, 116, 114, 121, 32, 75, 105, 108, 108, 115 ]
+-- Kills
+kill_eater_score_type_name KillEaterScoreType.CosmeticKills = [ 75, 105, 108, 108, 115 ]
+-- Full Health Kills
+kill_eater_score_type_name KillEaterScoreType.FullHealthKills = [ 70, 117, 108, 108, 32, 72, 101, 97, 108, 116, 104, 32, 75, 105, 108, 108, 115 ]
+-- Taunting Player Kills
+kill_eater_score_type_name KillEaterScoreType.TauntingPlayerKills = [ 84, 97, 117, 110, 116, 105, 110, 103, 32, 80, 108, 97, 121, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Carnival Kills
+kill_eater_score_type_name KillEaterScoreType.CarnivalKills = [ 67, 97, 114, 110, 105, 118, 97, 108, 32, 75, 105, 108, 108, 115 ]
+-- Carnival Underworld Kills
+kill_eater_score_type_name KillEaterScoreType.CarnivalUnderworldKills = [ 67, 97, 114, 110, 105, 118, 97, 108, 32, 85, 110, 100, 101, 114, 119, 111, 114, 108, 100, 32, 75, 105, 108, 108, 115 ]
+-- Carnival Games Won
+kill_eater_score_type_name KillEaterScoreType.CarnivalGamesWon = [ 67, 97, 114, 110, 105, 118, 97, 108, 32, 71, 97, 109, 101, 115, 32, 87, 111, 110 ]
+-- Not Crit nor MiniCrit Kills
+kill_eater_score_type_name KillEaterScoreType.NotCritNorMiniCritKills = [ 78, 111, 116, 32, 67, 114, 105, 116, 32, 110, 111, 114, 32, 77, 105, 110, 105, 67, 114, 105, 116, 32, 75, 105, 108, 108, 115 ]
+-- Player Hits
+kill_eater_score_type_name KillEaterScoreType.PlayerHits = [ 80, 108, 97, 121, 101, 114, 32, 72, 105, 116, 115 ]
+-- Assists
+kill_eater_score_type_name KillEaterScoreType.Assists = [ 65, 115, 115, 105, 115, 116, 115 ]
+-- Contracts Completed
+kill_eater_score_type_name KillEaterScoreType.ContractsCompleted = [ 67, 111, 110, 116, 114, 97, 99, 116, 115, 32, 67, 111, 109, 112, 108, 101, 116, 101, 100 ]
+-- Kills
+kill_eater_score_type_name KillEaterScoreType.ContractKills = [ 75, 105, 108, 108, 115 ]
+-- Contract Points
+kill_eater_score_type_name KillEaterScoreType.ContractPoints = [ 67, 111, 110, 116, 114, 97, 99, 116, 32, 80, 111, 105, 110, 116, 115 ]
+-- Contract Bonus Points
+kill_eater_score_type_name KillEaterScoreType.ContractBonusPoints = [ 67, 111, 110, 116, 114, 97, 99, 116, 32, 66, 111, 110, 117, 115, 32, 80, 111, 105, 110, 116, 115 ]
+-- Times Performed
+kill_eater_score_type_name KillEaterScoreType.TimesPerformed = [ 84, 105, 109, 101, 115, 32, 80, 101, 114, 102, 111, 114, 109, 101, 100 ]
+-- Kills and Assists during Invasion Event
+kill_eater_score_type_name KillEaterScoreType.KillsAndAssistsDuringInvasionEvent = [ 75, 105, 108, 108, 115, 32, 97, 110, 100, 32, 65, 115, 115, 105, 115, 116, 115, 32, 100, 117, 114, 105, 110, 103, 32, 73, 110, 118, 97, 115, 105, 111, 110, 32, 69, 118, 101, 110, 116 ]
+-- Kills and Assists on 2Fort Invasion
+kill_eater_score_type_name KillEaterScoreType.KillsAndAssistsOn2FortInvasion = [ 75, 105, 108, 108, 115, 32, 97, 110, 100, 32, 65, 115, 115, 105, 115, 116, 115, 32, 111, 110, 32, 50, 70, 111, 114, 116, 32, 73, 110, 118, 97, 115, 105, 111, 110 ]
+-- Kills and Assists on Probed
+kill_eater_score_type_name KillEaterScoreType.KillsAndAssistsOnProbed = [ 75, 105, 108, 108, 115, 32, 97, 110, 100, 32, 65, 115, 115, 105, 115, 116, 115, 32, 111, 110, 32, 80, 114, 111, 98, 101, 100 ]
+-- Kills and Assists on Byre
+kill_eater_score_type_name KillEaterScoreType.KillsAndAssistsOnByre = [ 75, 105, 108, 108, 115, 32, 97, 110, 100, 32, 65, 115, 115, 105, 115, 116, 115, 32, 111, 110, 32, 66, 121, 114, 101 ]
+-- Kills and Assists on Watergate
+kill_eater_score_type_name KillEaterScoreType.KillsAndAssistsOnWatergate = [ 75, 105, 108, 108, 115, 32, 97, 110, 100, 32, 65, 115, 115, 105, 115, 116, 115, 32, 111, 110, 32, 87, 97, 116, 101, 114, 103, 97, 116, 101 ]
+-- Souls Collected
+kill_eater_score_type_name KillEaterScoreType.SoulsCollected = [ 83, 111, 117, 108, 115, 32, 67, 111, 108, 108, 101, 99, 116, 101, 100 ]
+-- Merasmissions Completed
+kill_eater_score_type_name KillEaterScoreType.MerasmissionsCompleted = [ 77, 101, 114, 97, 115, 109, 105, 115, 115, 105, 111, 110, 115, 32, 67, 111, 109, 112, 108, 101, 116, 101, 100 ]
+-- Halloween Transmutes Performed
+kill_eater_score_type_name KillEaterScoreType.HalloweenTransmutesPerformed = [ 72, 97, 108, 108, 111, 119, 101, 101, 110, 32, 84, 114, 97, 110, 115, 109, 117, 116, 101, 115, 32, 80, 101, 114, 102, 111, 114, 109, 101, 100 ]
+-- Power Up Canteens Used
+kill_eater_score_type_name KillEaterScoreType.PowerUpCanteensUsed = [ 80, 111, 119, 101, 114, 32, 85, 112, 32, 67, 97, 110, 116, 101, 101, 110, 115, 32, 85, 115, 101, 100 ]
+-- Contract Points Earned
+kill_eater_score_type_name KillEaterScoreType.ContractPointsEarned = [ 67, 111, 110, 116, 114, 97, 99, 116, 32, 80, 111, 105, 110, 116, 115, 32, 69, 97, 114, 110, 101, 100 ]
+-- Contract Points Contributed To Friends
+kill_eater_score_type_name KillEaterScoreType.ContractPointsContributedToFriends = [ 67, 111, 110, 116, 114, 97, 99, 116, 32, 80, 111, 105, 110, 116, 115, 32, 67, 111, 110, 116, 114, 105, 98, 117, 116, 101, 100, 32, 84, 111, 32, 70, 114, 105, 101, 110, 100, 115 ]
+
+abbrev pub kill_eater_score_type_all : List KillEaterScoreType
+kill_eater_score_type_all = [
+    KillEaterScoreType.Kills, KillEaterScoreType.Ubers, KillEaterScoreType.KillAssists,
+    KillEaterScoreType.SentryKills, KillEaterScoreType.SoddenVictims, KillEaterScoreType.SpiesShocked,
+    KillEaterScoreType.HeadsTaken, KillEaterScoreType.Humiliations, KillEaterScoreType.GiftsGiven,
+    KillEaterScoreType.DeathsFeigned, KillEaterScoreType.ScoutsKilled, KillEaterScoreType.SnipersKilled,
+    KillEaterScoreType.SoldiersKilled, KillEaterScoreType.DemomenKilled, KillEaterScoreType.HeaviesKilled,
+    KillEaterScoreType.PyrosKilled, KillEaterScoreType.SpiesKilled, KillEaterScoreType.EngineersKilled,
+    KillEaterScoreType.MedicsKilled, KillEaterScoreType.BuildingsDestroyed,
+    KillEaterScoreType.ProjectilesReflected, KillEaterScoreType.HeadshotKills,
+    KillEaterScoreType.AirborneEnemyKills, KillEaterScoreType.GibKills, KillEaterScoreType.BuildingsSapped,
+    KillEaterScoreType.TickleFightsWon, KillEaterScoreType.OpponentsFlattened,
+    KillEaterScoreType.KillsUnderAFullMoon, KillEaterScoreType.Dominations, KillEaterScoreType.Revenges,
+    KillEaterScoreType.PosthumousKills, KillEaterScoreType.TeammatesExtinguished,
+    KillEaterScoreType.CriticalKills, KillEaterScoreType.KillsWhileExplosiveJumping,
+    KillEaterScoreType.SappersRemoved, KillEaterScoreType.CloakedSpiesKilled,
+    KillEaterScoreType.MedicsKilledThatHaveFullUberCharge, KillEaterScoreType.RobotsDestroyed,
+    KillEaterScoreType.GiantRobotsDestroyed, KillEaterScoreType.KillsWhileLowHealth,
+    KillEaterScoreType.KillsDuringHalloween, KillEaterScoreType.RobotsKilledDuringHalloween,
+    KillEaterScoreType.DefenderKills, KillEaterScoreType.SubmergedEnemyKills,
+    KillEaterScoreType.KillsWhileInvulnUberCharged, KillEaterScoreType.FoodItemsEaten,
+    KillEaterScoreType.BannersDeployed, KillEaterScoreType.SecondsCloaked,
+    KillEaterScoreType.HealthDispensedToTeammates, KillEaterScoreType.TeammatesTeleported,
+    KillEaterScoreType.TanksDestroyed, KillEaterScoreType.LongDistanceKills,
+    KillEaterScoreType.KillEaterEventUniquePlayerKills, KillEaterScoreType.PointsScored,
+    KillEaterScoreType.DoubleDonks, KillEaterScoreType.TeammatesWhipped,
+    KillEaterScoreType.KillsDuringVictoryTime, KillEaterScoreType.RobotScoutsDestroyed,
+    KillEaterScoreType.RobotSpiesDestroyed, KillEaterScoreType.TauntKills,
+    KillEaterScoreType.UnusualWearingPlayerKills, KillEaterScoreType.BurningPlayerKills,
+    KillEaterScoreType.KillstreaksEnded, KillEaterScoreType.FreezecamTauntAppearances,
+    KillEaterScoreType.DamageDealt, KillEaterScoreType.FiresSurvived, KillEaterScoreType.AlliedHealingDone,
+    KillEaterScoreType.PointBlankKills, KillEaterScoreType.WrangledSentryKills,
+    KillEaterScoreType.CosmeticKills, KillEaterScoreType.FullHealthKills,
+    KillEaterScoreType.TauntingPlayerKills, KillEaterScoreType.CarnivalKills,
+    KillEaterScoreType.CarnivalUnderworldKills, KillEaterScoreType.CarnivalGamesWon,
+    KillEaterScoreType.NotCritNorMiniCritKills, KillEaterScoreType.PlayerHits, KillEaterScoreType.Assists,
+    KillEaterScoreType.ContractsCompleted, KillEaterScoreType.ContractKills,
+    KillEaterScoreType.ContractPoints, KillEaterScoreType.ContractBonusPoints,
+    KillEaterScoreType.TimesPerformed, KillEaterScoreType.KillsAndAssistsDuringInvasionEvent,
+    KillEaterScoreType.KillsAndAssistsOn2FortInvasion, KillEaterScoreType.KillsAndAssistsOnProbed,
+    KillEaterScoreType.KillsAndAssistsOnByre, KillEaterScoreType.KillsAndAssistsOnWatergate,
+    KillEaterScoreType.SoulsCollected, KillEaterScoreType.MerasmissionsCompleted,
+    KillEaterScoreType.HalloweenTransmutesPerformed, KillEaterScoreType.PowerUpCanteensUsed,
+    KillEaterScoreType.ContractPointsEarned, KillEaterScoreType.ContractPointsContributedToFriends
+  ]
+
+abbrev pub kill_eater_score_type : KillEaterScoreType → ℕ
+kill_eater_score_type KillEaterScoreType.Kills = 0
+kill_eater_score_type KillEaterScoreType.Ubers = 1
+kill_eater_score_type KillEaterScoreType.KillAssists = 2
+kill_eater_score_type KillEaterScoreType.SentryKills = 3
+kill_eater_score_type KillEaterScoreType.SoddenVictims = 4
+kill_eater_score_type KillEaterScoreType.SpiesShocked = 5
+kill_eater_score_type KillEaterScoreType.HeadsTaken = 6
+kill_eater_score_type KillEaterScoreType.Humiliations = 7
+kill_eater_score_type KillEaterScoreType.GiftsGiven = 8
+kill_eater_score_type KillEaterScoreType.DeathsFeigned = 9
+kill_eater_score_type KillEaterScoreType.ScoutsKilled = 10
+kill_eater_score_type KillEaterScoreType.SnipersKilled = 11
+kill_eater_score_type KillEaterScoreType.SoldiersKilled = 12
+kill_eater_score_type KillEaterScoreType.DemomenKilled = 13
+kill_eater_score_type KillEaterScoreType.HeaviesKilled = 14
+kill_eater_score_type KillEaterScoreType.PyrosKilled = 15
+kill_eater_score_type KillEaterScoreType.SpiesKilled = 16
+kill_eater_score_type KillEaterScoreType.EngineersKilled = 17
+kill_eater_score_type KillEaterScoreType.MedicsKilled = 18
+kill_eater_score_type KillEaterScoreType.BuildingsDestroyed = 19
+kill_eater_score_type KillEaterScoreType.ProjectilesReflected = 20
+kill_eater_score_type KillEaterScoreType.HeadshotKills = 21
+kill_eater_score_type KillEaterScoreType.AirborneEnemyKills = 22
+kill_eater_score_type KillEaterScoreType.GibKills = 23
+kill_eater_score_type KillEaterScoreType.BuildingsSapped = 24
+kill_eater_score_type KillEaterScoreType.TickleFightsWon = 25
+kill_eater_score_type KillEaterScoreType.OpponentsFlattened = 26
+kill_eater_score_type KillEaterScoreType.KillsUnderAFullMoon = 27
+kill_eater_score_type KillEaterScoreType.Dominations = 28
+kill_eater_score_type KillEaterScoreType.Revenges = 30
+kill_eater_score_type KillEaterScoreType.PosthumousKills = 31
+kill_eater_score_type KillEaterScoreType.TeammatesExtinguished = 32
+kill_eater_score_type KillEaterScoreType.CriticalKills = 33
+kill_eater_score_type KillEaterScoreType.KillsWhileExplosiveJumping = 34
+kill_eater_score_type KillEaterScoreType.SappersRemoved = 36
+kill_eater_score_type KillEaterScoreType.CloakedSpiesKilled = 37
+kill_eater_score_type KillEaterScoreType.MedicsKilledThatHaveFullUberCharge = 38
+kill_eater_score_type KillEaterScoreType.RobotsDestroyed = 39
+kill_eater_score_type KillEaterScoreType.GiantRobotsDestroyed = 40
+kill_eater_score_type KillEaterScoreType.KillsWhileLowHealth = 44
+kill_eater_score_type KillEaterScoreType.KillsDuringHalloween = 45
+kill_eater_score_type KillEaterScoreType.RobotsKilledDuringHalloween = 46
+kill_eater_score_type KillEaterScoreType.DefenderKills = 47
+kill_eater_score_type KillEaterScoreType.SubmergedEnemyKills = 48
+kill_eater_score_type KillEaterScoreType.KillsWhileInvulnUberCharged = 49
+kill_eater_score_type KillEaterScoreType.FoodItemsEaten = 50
+kill_eater_score_type KillEaterScoreType.BannersDeployed = 51
+kill_eater_score_type KillEaterScoreType.SecondsCloaked = 58
+kill_eater_score_type KillEaterScoreType.HealthDispensedToTeammates = 59
+kill_eater_score_type KillEaterScoreType.TeammatesTeleported = 60
+kill_eater_score_type KillEaterScoreType.TanksDestroyed = 61
+kill_eater_score_type KillEaterScoreType.LongDistanceKills = 62
+kill_eater_score_type KillEaterScoreType.KillEaterEventUniquePlayerKills = 63
+kill_eater_score_type KillEaterScoreType.PointsScored = 64
+kill_eater_score_type KillEaterScoreType.DoubleDonks = 65
+kill_eater_score_type KillEaterScoreType.TeammatesWhipped = 66
+kill_eater_score_type KillEaterScoreType.KillsDuringVictoryTime = 67
+kill_eater_score_type KillEaterScoreType.RobotScoutsDestroyed = 68
+kill_eater_score_type KillEaterScoreType.RobotSpiesDestroyed = 74
+kill_eater_score_type KillEaterScoreType.TauntKills = 77
+kill_eater_score_type KillEaterScoreType.UnusualWearingPlayerKills = 78
+kill_eater_score_type KillEaterScoreType.BurningPlayerKills = 79
+kill_eater_score_type KillEaterScoreType.KillstreaksEnded = 80
+kill_eater_score_type KillEaterScoreType.FreezecamTauntAppearances = 81
+kill_eater_score_type KillEaterScoreType.DamageDealt = 82
+kill_eater_score_type KillEaterScoreType.FiresSurvived = 83
+kill_eater_score_type KillEaterScoreType.AlliedHealingDone = 84
+kill_eater_score_type KillEaterScoreType.PointBlankKills = 85
+kill_eater_score_type KillEaterScoreType.WrangledSentryKills = 86
+kill_eater_score_type KillEaterScoreType.CosmeticKills = 87
+kill_eater_score_type KillEaterScoreType.FullHealthKills = 88
+kill_eater_score_type KillEaterScoreType.TauntingPlayerKills = 89
+kill_eater_score_type KillEaterScoreType.CarnivalKills = 90
+kill_eater_score_type KillEaterScoreType.CarnivalUnderworldKills = 91
+kill_eater_score_type KillEaterScoreType.CarnivalGamesWon = 92
+kill_eater_score_type KillEaterScoreType.NotCritNorMiniCritKills = 93
+kill_eater_score_type KillEaterScoreType.PlayerHits = 94
+kill_eater_score_type KillEaterScoreType.Assists = 95
+kill_eater_score_type KillEaterScoreType.ContractsCompleted = 96
+kill_eater_score_type KillEaterScoreType.ContractKills = 97
+kill_eater_score_type KillEaterScoreType.ContractPoints = 98
+kill_eater_score_type KillEaterScoreType.ContractBonusPoints = 99
+kill_eater_score_type KillEaterScoreType.TimesPerformed = 100
+kill_eater_score_type KillEaterScoreType.KillsAndAssistsDuringInvasionEvent = 101
+kill_eater_score_type KillEaterScoreType.KillsAndAssistsOn2FortInvasion = 102
+kill_eater_score_type KillEaterScoreType.KillsAndAssistsOnProbed = 103
+kill_eater_score_type KillEaterScoreType.KillsAndAssistsOnByre = 104
+kill_eater_score_type KillEaterScoreType.KillsAndAssistsOnWatergate = 105
+kill_eater_score_type KillEaterScoreType.SoulsCollected = 106
+kill_eater_score_type KillEaterScoreType.MerasmissionsCompleted = 107
+kill_eater_score_type KillEaterScoreType.HalloweenTransmutesPerformed = 108
+kill_eater_score_type KillEaterScoreType.PowerUpCanteensUsed = 109
+kill_eater_score_type KillEaterScoreType.ContractPointsEarned = 110
+kill_eater_score_type KillEaterScoreType.ContractPointsContributedToFriends = 111
+
+-- All that is read as a variant. The first is the one that is written.
+abbrev pub kill_eater_score_type_names : KillEaterScoreType → List (List ℕ)
+-- Übers, Ubers
+kill_eater_score_type_names KillEaterScoreType.Ubers = [ [ 195, 156, 98, 101, 114, 115 ], [ 85, 98, 101, 114, 115 ] ]
+kill_eater_score_type_names it = [ kill_eater_score_type_name it ]
+
+abbrev pub kill_eater_score_type_named : List ℕ → Option KillEaterScoreType
+kill_eater_score_type_named = named_any kill_eater_score_type_names kill_eater_score_type_all
+
+-- ---- KillstreakTier
+
+abbrev pub killstreak_tier_name : KillstreakTier → List ℕ
+-- Killstreak
+killstreak_tier_name KillstreakTier.Killstreak = [ 75, 105, 108, 108, 115, 116, 114, 101, 97, 107 ]
+-- Specialized Killstreak
+killstreak_tier_name KillstreakTier.Specialized = [ 83, 112, 101, 99, 105, 97, 108, 105, 122, 101, 100, 32, 75, 105, 108, 108, 115, 116, 114, 101, 97, 107 ]
+-- Professional Killstreak
+killstreak_tier_name KillstreakTier.Professional = [ 80, 114, 111, 102, 101, 115, 115, 105, 111, 110, 97, 108, 32, 75, 105, 108, 108, 115, 116, 114, 101, 97, 107 ]
+
+abbrev pub killstreak_tier_named : List ℕ → Option KillstreakTier
+killstreak_tier_named = named killstreak_tier_name killstreak_tier_all
+
+-- ---- Killstreaker
+
+abbrev pub killstreaker_name : Killstreaker → List ℕ
+-- Fire Horns
+killstreaker_name Killstreaker.FireHorns = [ 70, 105, 114, 101, 32, 72, 111, 114, 110, 115 ]
+-- Cerebral Discharge
+killstreaker_name Killstreaker.CerebralDischarge = [ 67, 101, 114, 101, 98, 114, 97, 108, 32, 68, 105, 115, 99, 104, 97, 114, 103, 101 ]
+-- Tornado
+killstreaker_name Killstreaker.Tornado = [ 84, 111, 114, 110, 97, 100, 111 ]
+-- Flames
+killstreaker_name Killstreaker.Flames = [ 70, 108, 97, 109, 101, 115 ]
+-- Singularity
+killstreaker_name Killstreaker.Singularity = [ 83, 105, 110, 103, 117, 108, 97, 114, 105, 116, 121 ]
+-- Incinerator
+killstreaker_name Killstreaker.Incinerator = [ 73, 110, 99, 105, 110, 101, 114, 97, 116, 111, 114 ]
+-- Hypno-Beam
+killstreaker_name Killstreaker.HypnoBeam = [ 72, 121, 112, 110, 111, 45, 66, 101, 97, 109 ]
+
+abbrev pub killstreaker_named : List ℕ → Option Killstreaker
+killstreaker_named = named killstreaker_name killstreaker_all
+
+-- ---- Origin
+
+abbrev pub origin_name : Origin → List ℕ
+-- Timed Drop
+origin_name Origin.TimedDrop = [ 84, 105, 109, 101, 100, 32, 68, 114, 111, 112 ]
+-- Achievement
+origin_name Origin.Achievement = [ 65, 99, 104, 105, 101, 118, 101, 109, 101, 110, 116 ]
+-- Purchased
+origin_name Origin.Purchased = [ 80, 117, 114, 99, 104, 97, 115, 101, 100 ]
+-- Traded
+origin_name Origin.Traded = [ 84, 114, 97, 100, 101, 100 ]
+-- Crafted
+origin_name Origin.Crafted = [ 67, 114, 97, 102, 116, 101, 100 ]
+-- Store Promotion
+origin_name Origin.StorePromotion = [ 83, 116, 111, 114, 101, 32, 80, 114, 111, 109, 111, 116, 105, 111, 110 ]
+-- Gifted
+origin_name Origin.Gifted = [ 71, 105, 102, 116, 101, 100 ]
+-- Support Granted
+origin_name Origin.SupportGranted = [ 83, 117, 112, 112, 111, 114, 116, 32, 71, 114, 97, 110, 116, 101, 100 ]
+-- Found in Crate
+origin_name Origin.FoundInCrate = [ 70, 111, 117, 110, 100, 32, 105, 110, 32, 67, 114, 97, 116, 101 ]
+-- Earned
+origin_name Origin.Earned = [ 69, 97, 114, 110, 101, 100 ]
+-- Third-Party Promotion
+origin_name Origin.ThirdPartyPromotion = [ 84, 104, 105, 114, 100, 45, 80, 97, 114, 116, 121, 32, 80, 114, 111, 109, 111, 116, 105, 111, 110 ]
+-- Wrapped Gift
+origin_name Origin.WrappedGift = [ 87, 114, 97, 112, 112, 101, 100, 32, 71, 105, 102, 116 ]
+-- Halloween Drop
+origin_name Origin.HalloweenDrop = [ 72, 97, 108, 108, 111, 119, 101, 101, 110, 32, 68, 114, 111, 112 ]
+-- Steam Purchase
+origin_name Origin.SteamPurchase = [ 83, 116, 101, 97, 109, 32, 80, 117, 114, 99, 104, 97, 115, 101 ]
+-- Foreign Item
+origin_name Origin.ForeignItem = [ 70, 111, 114, 101, 105, 103, 110, 32, 73, 116, 101, 109 ]
+-- CD Key
+origin_name Origin.CDKey = [ 67, 68, 32, 75, 101, 121 ]
+-- Collection Reward
+origin_name Origin.CollectionReward = [ 67, 111, 108, 108, 101, 99, 116, 105, 111, 110, 32, 82, 101, 119, 97, 114, 100 ]
+-- Preview Item
+origin_name Origin.PreviewItem = [ 80, 114, 101, 118, 105, 101, 119, 32, 73, 116, 101, 109 ]
+-- Steam Workshop Contribution
+origin_name Origin.SteamWorkshopContribution = [ 83, 116, 101, 97, 109, 32, 87, 111, 114, 107, 115, 104, 111, 112, 32, 67, 111, 110, 116, 114, 105, 98, 117, 116, 105, 111, 110 ]
+-- Periodic score reward
+origin_name Origin.PeriodicScoreReward = [ 80, 101, 114, 105, 111, 100, 105, 99, 32, 115, 99, 111, 114, 101, 32, 114, 101, 119, 97, 114, 100 ]
+-- MvM Badge completion reward
+origin_name Origin.MvMBadgeCompletionReward = [ 77, 118, 77, 32, 66, 97, 100, 103, 101, 32, 99, 111, 109, 112, 108, 101, 116, 105, 111, 110, 32, 114, 101, 119, 97, 114, 100 ]
+-- MvM Squad surplus reward
+origin_name Origin.MvMSquadSurplusReward = [ 77, 118, 77, 32, 83, 113, 117, 97, 100, 32, 115, 117, 114, 112, 108, 117, 115, 32, 114, 101, 119, 97, 114, 100 ]
+-- Recipe output
+origin_name Origin.RecipeOutput = [ 82, 101, 99, 105, 112, 101, 32, 111, 117, 116, 112, 117, 116 ]
+-- Quest Drop
+origin_name Origin.QuestDrop = [ 81, 117, 101, 115, 116, 32, 68, 114, 111, 112 ]
+-- Quest Loaner Item
+origin_name Origin.QuestLoanerItem = [ 81, 117, 101, 115, 116, 32, 76, 111, 97, 110, 101, 114, 32, 73, 116, 101, 109 ]
+-- Trade-Up
+origin_name Origin.TradeUp = [ 84, 114, 97, 100, 101, 45, 85, 112 ]
+-- Viral Competitive Beta Pass Spread
+origin_name Origin.ViralCompetitiveBetaPassSpread = [ 86, 105, 114, 97, 108, 32, 67, 111, 109, 112, 101, 116, 105, 116, 105, 118, 101, 32, 66, 101, 116, 97, 32, 80, 97, 115, 115, 32, 83, 112, 114, 101, 97, 100 ]
+-- CYOA Blood Money Purchase
+origin_name Origin.CYOABloodMoneyPurchase = [ 67, 89, 79, 65, 32, 66, 108, 111, 111, 100, 32, 77, 111, 110, 101, 121, 32, 80, 117, 114, 99, 104, 97, 115, 101 ]
+-- War Paint
+origin_name Origin.WarPaint = [ 87, 97, 114, 32, 80, 97, 105, 110, 116 ]
+-- Untradable Free Contract Reward
+origin_name Origin.UntradableFreeContractReward = [ 85, 110, 116, 114, 97, 100, 97, 98, 108, 101, 32, 70, 114, 101, 101, 32, 67, 111, 110, 116, 114, 97, 99, 116, 32, 82, 101, 119, 97, 114, 100 ]
+
+abbrev pub origin_all : List Origin
+origin_all = [
+    Origin.TimedDrop, Origin.Achievement, Origin.Purchased, Origin.Traded, Origin.Crafted,
+    Origin.StorePromotion, Origin.Gifted, Origin.SupportGranted, Origin.FoundInCrate, Origin.Earned,
+    Origin.ThirdPartyPromotion, Origin.WrappedGift, Origin.HalloweenDrop, Origin.SteamPurchase,
+    Origin.ForeignItem, Origin.CDKey, Origin.CollectionReward, Origin.PreviewItem,
+    Origin.SteamWorkshopContribution, Origin.PeriodicScoreReward, Origin.MvMBadgeCompletionReward,
+    Origin.MvMSquadSurplusReward, Origin.RecipeOutput, Origin.QuestDrop, Origin.QuestLoanerItem,
+    Origin.TradeUp, Origin.ViralCompetitiveBetaPassSpread, Origin.CYOABloodMoneyPurchase, Origin.WarPaint,
+    Origin.UntradableFreeContractReward
+  ]
+
+abbrev pub origin : Origin → ℕ
+origin Origin.TimedDrop = 0
+origin Origin.Achievement = 1
+origin Origin.Purchased = 2
+origin Origin.Traded = 3
+origin Origin.Crafted = 4
+origin Origin.StorePromotion = 5
+origin Origin.Gifted = 6
+origin Origin.SupportGranted = 7
+origin Origin.FoundInCrate = 8
+origin Origin.Earned = 9
+origin Origin.ThirdPartyPromotion = 10
+origin Origin.WrappedGift = 11
+origin Origin.HalloweenDrop = 12
+origin Origin.SteamPurchase = 13
+origin Origin.ForeignItem = 14
+origin Origin.CDKey = 15
+origin Origin.CollectionReward = 16
+origin Origin.PreviewItem = 17
+origin Origin.SteamWorkshopContribution = 18
+origin Origin.PeriodicScoreReward = 19
+origin Origin.MvMBadgeCompletionReward = 20
+origin Origin.MvMSquadSurplusReward = 21
+origin Origin.RecipeOutput = 22
+origin Origin.QuestDrop = 23
+origin Origin.QuestLoanerItem = 24
+origin Origin.TradeUp = 25
+origin Origin.ViralCompetitiveBetaPassSpread = 26
+origin Origin.CYOABloodMoneyPurchase = 27
+origin Origin.WarPaint = 28
+origin Origin.UntradableFreeContractReward = 29
+
+abbrev pub origin_named : List ℕ → Option Origin
+origin_named = named origin_name origin_all
+
+-- ---- Paint
+
+abbrev pub paint_name : Paint → List ℕ
+-- A Color Similar to Slate
+paint_name Paint.AColorSimilarToSlate = [ 65, 32, 67, 111, 108, 111, 114, 32, 83, 105, 109, 105, 108, 97, 114, 32, 116, 111, 32, 83, 108, 97, 116, 101 ]
+-- A Deep Commitment to Purple
+paint_name Paint.ADeepCommitmentToPurple = [ 65, 32, 68, 101, 101, 112, 32, 67, 111, 109, 109, 105, 116, 109, 101, 110, 116, 32, 116, 111, 32, 80, 117, 114, 112, 108, 101 ]
+-- A Distinctive Lack of Hue
+paint_name Paint.ADistinctiveLackOfHue = [ 65, 32, 68, 105, 115, 116, 105, 110, 99, 116, 105, 118, 101, 32, 76, 97, 99, 107, 32, 111, 102, 32, 72, 117, 101 ]
+-- A Mann's Mint
+paint_name Paint.AMannsMint = [ 65, 32, 77, 97, 110, 110, 39, 115, 32, 77, 105, 110, 116 ]
+-- After Eight
+paint_name Paint.AfterEight = [ 65, 102, 116, 101, 114, 32, 69, 105, 103, 104, 116 ]
+-- Aged Moustache Grey
+paint_name Paint.AgedMoustacheGrey = [ 65, 103, 101, 100, 32, 77, 111, 117, 115, 116, 97, 99, 104, 101, 32, 71, 114, 101, 121 ]
+-- An Extraordinary Abundance of Tinge
+paint_name Paint.AnExtraordinaryAbundanceOfTinge = [ 65, 110, 32, 69, 120, 116, 114, 97, 111, 114, 100, 105, 110, 97, 114, 121, 32, 65, 98, 117, 110, 100, 97, 110, 99, 101, 32, 111, 102, 32, 84, 105, 110, 103, 101 ]
+-- Australium Gold
+paint_name Paint.AustraliumGold = [ 65, 117, 115, 116, 114, 97, 108, 105, 117, 109, 32, 71, 111, 108, 100 ]
+-- Color No. 216-190-216
+paint_name Paint.ColorNo216190216 = [ 67, 111, 108, 111, 114, 32, 78, 111, 46, 32, 50, 49, 54, 45, 49, 57, 48, 45, 50, 49, 54 ]
+-- Dark Salmon Injustice
+paint_name Paint.DarkSalmonInjustice = [ 68, 97, 114, 107, 32, 83, 97, 108, 109, 111, 110, 32, 73, 110, 106, 117, 115, 116, 105, 99, 101 ]
+-- Drably Olive
+paint_name Paint.DrablyOlive = [ 68, 114, 97, 98, 108, 121, 32, 79, 108, 105, 118, 101 ]
+-- Indubitably Green
+paint_name Paint.IndubitablyGreen = [ 73, 110, 100, 117, 98, 105, 116, 97, 98, 108, 121, 32, 71, 114, 101, 101, 110 ]
+-- Mann Co. Orange
+paint_name Paint.MannCoOrange = [ 77, 97, 110, 110, 32, 67, 111, 46, 32, 79, 114, 97, 110, 103, 101 ]
+-- Muskelmannbraun
+paint_name Paint.Muskelmannbraun = [ 77, 117, 115, 107, 101, 108, 109, 97, 110, 110, 98, 114, 97, 117, 110 ]
+-- Noble Hatter's Violet
+paint_name Paint.NobleHattersViolet = [ 78, 111, 98, 108, 101, 32, 72, 97, 116, 116, 101, 114, 39, 115, 32, 86, 105, 111, 108, 101, 116 ]
+-- Peculiarly Drab Tincture
+paint_name Paint.PeculiarlyDrabTincture = [ 80, 101, 99, 117, 108, 105, 97, 114, 108, 121, 32, 68, 114, 97, 98, 32, 84, 105, 110, 99, 116, 117, 114, 101 ]
+-- Pink as Hell
+paint_name Paint.PinkAsHell = [ 80, 105, 110, 107, 32, 97, 115, 32, 72, 101, 108, 108 ]
+-- Radigan Conagher Brown
+paint_name Paint.RadiganConagherBrown = [ 82, 97, 100, 105, 103, 97, 110, 32, 67, 111, 110, 97, 103, 104, 101, 114, 32, 66, 114, 111, 119, 110 ]
+-- The Bitter Taste of Defeat and Lime
+paint_name Paint.TheBitterTasteOfDefeatAndLime = [ 84, 104, 101, 32, 66, 105, 116, 116, 101, 114, 32, 84, 97, 115, 116, 101, 32, 111, 102, 32, 68, 101, 102, 101, 97, 116, 32, 97, 110, 100, 32, 76, 105, 109, 101 ]
+-- The Color of a Gentlemann's Business Pants
+paint_name Paint.TheColorOfAGentlemannsBusinessPants = [ 84, 104, 101, 32, 67, 111, 108, 111, 114, 32, 111, 102, 32, 97, 32, 71, 101, 110, 116, 108, 101, 109, 97, 110, 110, 39, 115, 32, 66, 117, 115, 105, 110, 101, 115, 115, 32, 80, 97, 110, 116, 115 ]
+-- Ye Olde Rustic Colour
+paint_name Paint.YeOldeRusticColour = [ 89, 101, 32, 79, 108, 100, 101, 32, 82, 117, 115, 116, 105, 99, 32, 67, 111, 108, 111, 117, 114 ]
+-- Zepheniah's Greed
+paint_name Paint.ZepheniahsGreed = [ 90, 101, 112, 104, 101, 110, 105, 97, 104, 39, 115, 32, 71, 114, 101, 101, 100 ]
+-- An Air of Debonair
+paint_name Paint.AnAirOfDebonair = [ 65, 110, 32, 65, 105, 114, 32, 111, 102, 32, 68, 101, 98, 111, 110, 97, 105, 114 ]
+-- Balaclavas Are Forever
+paint_name Paint.BalaclavasAreForever = [ 66, 97, 108, 97, 99, 108, 97, 118, 97, 115, 32, 65, 114, 101, 32, 70, 111, 114, 101, 118, 101, 114 ]
+-- Cream Spirit
+paint_name Paint.CreamSpirit = [ 67, 114, 101, 97, 109, 32, 83, 112, 105, 114, 105, 116 ]
+-- Operator's Overalls
+paint_name Paint.OperatorsOveralls = [ 79, 112, 101, 114, 97, 116, 111, 114, 39, 115, 32, 79, 118, 101, 114, 97, 108, 108, 115 ]
+-- Team Spirit
+paint_name Paint.TeamSpirit = [ 84, 101, 97, 109, 32, 83, 112, 105, 114, 105, 116 ]
+-- The Value of Teamwork
+paint_name Paint.TheValueOfTeamwork = [ 84, 104, 101, 32, 86, 97, 108, 117, 101, 32, 111, 102, 32, 84, 101, 97, 109, 119, 111, 114, 107 ]
+-- Waterlogged Lab Coat
+paint_name Paint.WaterloggedLabCoat = [ 87, 97, 116, 101, 114, 108, 111, 103, 103, 101, 100, 32, 76, 97, 98, 32, 67, 111, 97, 116 ]
+
+abbrev pub paint_named : List ℕ → Option Paint
+paint_named = named paint_name paint_all
+
+-- ---- Quality
+
+abbrev pub quality_name : Quality → List ℕ
+-- Normal
+quality_name Quality.Normal = [ 78, 111, 114, 109, 97, 108 ]
+-- Genuine
+quality_name Quality.Genuine = [ 71, 101, 110, 117, 105, 110, 101 ]
+-- rarity2
+quality_name Quality.Rarity2 = [ 114, 97, 114, 105, 116, 121, 50 ]
+-- Vintage
+quality_name Quality.Vintage = [ 86, 105, 110, 116, 97, 103, 101 ]
+-- rarity3
+quality_name Quality.Rarity3 = [ 114, 97, 114, 105, 116, 121, 51 ]
+-- Unusual
+quality_name Quality.Unusual = [ 85, 110, 117, 115, 117, 97, 108 ]
+-- Unique
+quality_name Quality.Unique = [ 85, 110, 105, 113, 117, 101 ]
+-- Community
+quality_name Quality.Community = [ 67, 111, 109, 109, 117, 110, 105, 116, 121 ]
+-- Valve
+quality_name Quality.Valve = [ 86, 97, 108, 118, 101 ]
+-- Self-Made
+quality_name Quality.SelfMade = [ 83, 101, 108, 102, 45, 77, 97, 100, 101 ]
+-- Customized
+quality_name Quality.Customized = [ 67, 117, 115, 116, 111, 109, 105, 122, 101, 100 ]
+-- Strange
+quality_name Quality.Strange = [ 83, 116, 114, 97, 110, 103, 101 ]
+-- Completed
+quality_name Quality.Completed = [ 67, 111, 109, 112, 108, 101, 116, 101, 100 ]
+-- Haunted
+quality_name Quality.Haunted = [ 72, 97, 117, 110, 116, 101, 100 ]
+-- Collector's
+quality_name Quality.Collectors = [ 67, 111, 108, 108, 101, 99, 116, 111, 114, 39, 115 ]
+-- Decorated Weapon
+quality_name Quality.DecoratedWeapon = [ 68, 101, 99, 111, 114, 97, 116, 101, 100, 32, 87, 101, 97, 112, 111, 110 ]
+
+abbrev pub quality_named : List ℕ → Option Quality
+quality_named = named quality_name quality_all
+
+-- ---- Rarity
+
+abbrev pub rarity_name : Rarity → List ℕ
+-- common
+rarity_name Rarity.Common = [ 99, 111, 109, 109, 111, 110 ]
+-- uncommon
+rarity_name Rarity.Uncommon = [ 117, 110, 99, 111, 109, 109, 111, 110 ]
+-- rare
+rarity_name Rarity.Rare = [ 114, 97, 114, 101 ]
+-- mythical
+rarity_name Rarity.Mythical = [ 109, 121, 116, 104, 105, 99, 97, 108 ]
+-- legendary
+rarity_name Rarity.Legendary = [ 108, 101, 103, 101, 110, 100, 97, 114, 121 ]
+-- ancient
+rarity_name Rarity.Ancient = [ 97, 110, 99, 105, 101, 110, 116 ]
+
+abbrev pub rarity_all : List Rarity
+rarity_all = [
+    Rarity.Common, Rarity.Uncommon, Rarity.Rare, Rarity.Mythical, Rarity.Legendary, Rarity.Ancient
+  ]
+
+abbrev pub rarity : Rarity → ℕ
+rarity Rarity.Common = 17
+rarity Rarity.Uncommon = 18
+rarity Rarity.Rare = 19
+rarity Rarity.Mythical = 20
+rarity Rarity.Legendary = 21
+rarity Rarity.Ancient = 22
+
+abbrev pub rarity_named : List ℕ → Option Rarity
+rarity_named = named rarity_name rarity_all
+
+-- ---- Sheen
+
+abbrev pub sheen_name : Sheen → List ℕ
+-- Team Shine
+sheen_name Sheen.TeamShine = [ 84, 101, 97, 109, 32, 83, 104, 105, 110, 101 ]
+-- Deadly Daffodil
+sheen_name Sheen.DeadlyDaffodil = [ 68, 101, 97, 100, 108, 121, 32, 68, 97, 102, 102, 111, 100, 105, 108 ]
+-- Manndarin
+sheen_name Sheen.Manndarin = [ 77, 97, 110, 110, 100, 97, 114, 105, 110 ]
+-- Mean Green
+sheen_name Sheen.MeanGreen = [ 77, 101, 97, 110, 32, 71, 114, 101, 101, 110 ]
+-- Agonizing Emerald
+sheen_name Sheen.AgonizingEmerald = [ 65, 103, 111, 110, 105, 122, 105, 110, 103, 32, 69, 109, 101, 114, 97, 108, 100 ]
+-- Villainous Violet
+sheen_name Sheen.VillainousViolet = [ 86, 105, 108, 108, 97, 105, 110, 111, 117, 115, 32, 86, 105, 111, 108, 101, 116 ]
+-- Hot Rod
+sheen_name Sheen.HotRod = [ 72, 111, 116, 32, 82, 111, 100 ]
+
+abbrev pub sheen_named : List ℕ → Option Sheen
+sheen_named = named sheen_name sheen_all
+
+-- ---- Spell
+
+abbrev pub spell_name : Spell → List ℕ
+-- Team Spirit Footprints
+spell_name Spell.TeamSpiritFootprints = [ 84, 101, 97, 109, 32, 83, 112, 105, 114, 105, 116, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Headless Horseshoes
+spell_name Spell.HeadlessHorseshoes = [ 72, 101, 97, 100, 108, 101, 115, 115, 32, 72, 111, 114, 115, 101, 115, 104, 111, 101, 115 ]
+-- Corpse Gray Footprints
+spell_name Spell.CorpseGrayFootprints = [ 67, 111, 114, 112, 115, 101, 32, 71, 114, 97, 121, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Violent Violet Footprints
+spell_name Spell.ViolentVioletFootprints = [ 86, 105, 111, 108, 101, 110, 116, 32, 86, 105, 111, 108, 101, 116, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Bruised Purple Footprints
+spell_name Spell.BruisedPurpleFootprints = [ 66, 114, 117, 105, 115, 101, 100, 32, 80, 117, 114, 112, 108, 101, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Gangreen Footprints
+spell_name Spell.GangreenFootprints = [ 71, 97, 110, 103, 114, 101, 101, 110, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Rotten Orange Footprints
+spell_name Spell.RottenOrangeFootprints = [ 82, 111, 116, 116, 101, 110, 32, 79, 114, 97, 110, 103, 101, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Die Job
+spell_name Spell.DieJob = [ 68, 105, 101, 32, 74, 111, 98 ]
+-- Chromatic Corruption
+spell_name Spell.ChromaticCorruption = [ 67, 104, 114, 111, 109, 97, 116, 105, 99, 32, 67, 111, 114, 114, 117, 112, 116, 105, 111, 110 ]
+-- Putrescent Pigmentation
+spell_name Spell.PutrescentPigmentation = [ 80, 117, 116, 114, 101, 115, 99, 101, 110, 116, 32, 80, 105, 103, 109, 101, 110, 116, 97, 116, 105, 111, 110 ]
+-- Spectral Spectrum
+spell_name Spell.SpectralSpectrum = [ 83, 112, 101, 99, 116, 114, 97, 108, 32, 83, 112, 101, 99, 116, 114, 117, 109 ]
+-- Sinister Staining
+spell_name Spell.SinisterStaining = [ 83, 105, 110, 105, 115, 116, 101, 114, 32, 83, 116, 97, 105, 110, 105, 110, 103 ]
+-- Voices from Below
+spell_name Spell.VoicesFromBelow = [ 86, 111, 105, 99, 101, 115, 32, 102, 114, 111, 109, 32, 66, 101, 108, 111, 119 ]
+-- Pumpkin Bombs
+spell_name Spell.PumpkinBombs = [ 80, 117, 109, 112, 107, 105, 110, 32, 66, 111, 109, 98, 115 ]
+-- Halloween Fire
+spell_name Spell.HalloweenFire = [ 72, 97, 108, 108, 111, 119, 101, 101, 110, 32, 70, 105, 114, 101 ]
+-- Exorcism
+spell_name Spell.Exorcism = [ 69, 120, 111, 114, 99, 105, 115, 109 ]
+
+abbrev pub spell_all : List Spell
+spell_all = [
+    Spell.TeamSpiritFootprints, Spell.HeadlessHorseshoes, Spell.CorpseGrayFootprints,
+    Spell.ViolentVioletFootprints, Spell.BruisedPurpleFootprints, Spell.GangreenFootprints,
+    Spell.RottenOrangeFootprints, Spell.DieJob, Spell.ChromaticCorruption, Spell.PutrescentPigmentation,
+    Spell.SpectralSpectrum, Spell.SinisterStaining, Spell.VoicesFromBelow, Spell.PumpkinBombs,
+    Spell.HalloweenFire, Spell.Exorcism
+  ]
+
+-- All that is read as a variant. The first is the one that is written.
+abbrev pub spell_names : Spell → List (List ℕ)
+-- Voices from Below, Voices From Below
+spell_names Spell.VoicesFromBelow = [ [ 86, 111, 105, 99, 101, 115, 32, 102, 114, 111, 109, 32, 66, 101, 108, 111, 119 ], [ 86, 111, 105, 99, 101, 115, 32, 70, 114, 111, 109, 32, 66, 101, 108, 111, 119 ] ]
+spell_names it = [ spell_name it ]
+
+abbrev pub spell_named : List ℕ → Option Spell
+spell_named = named_any spell_names spell_all
+
+-- ---- PaintSpell
+
+abbrev pub paint_spell_name : PaintSpell → List ℕ
+-- Die Job
+paint_spell_name PaintSpell.DieJob = [ 68, 105, 101, 32, 74, 111, 98 ]
+-- Chromatic Corruption
+paint_spell_name PaintSpell.ChromaticCorruption = [ 67, 104, 114, 111, 109, 97, 116, 105, 99, 32, 67, 111, 114, 114, 117, 112, 116, 105, 111, 110 ]
+-- Putrescent Pigmentation
+paint_spell_name PaintSpell.PutrescentPigmentation = [ 80, 117, 116, 114, 101, 115, 99, 101, 110, 116, 32, 80, 105, 103, 109, 101, 110, 116, 97, 116, 105, 111, 110 ]
+-- Spectral Spectrum
+paint_spell_name PaintSpell.SpectralSpectrum = [ 83, 112, 101, 99, 116, 114, 97, 108, 32, 83, 112, 101, 99, 116, 114, 117, 109 ]
+-- Sinister Staining
+paint_spell_name PaintSpell.SinisterStaining = [ 83, 105, 110, 105, 115, 116, 101, 114, 32, 83, 116, 97, 105, 110, 105, 110, 103 ]
+
+abbrev pub paint_spell_named : List ℕ → Option PaintSpell
+paint_spell_named = named paint_spell_name paint_spell_all
+
+-- ---- FootprintsSpell
+
+abbrev pub footprints_spell_name : FootprintsSpell → List ℕ
+-- Team Spirit Footprints
+footprints_spell_name FootprintsSpell.TeamSpiritFootprints = [ 84, 101, 97, 109, 32, 83, 112, 105, 114, 105, 116, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Headless Horseshoes
+footprints_spell_name FootprintsSpell.HeadlessHorseshoes = [ 72, 101, 97, 100, 108, 101, 115, 115, 32, 72, 111, 114, 115, 101, 115, 104, 111, 101, 115 ]
+-- Corpse Gray Footprints
+footprints_spell_name FootprintsSpell.CorpseGrayFootprints = [ 67, 111, 114, 112, 115, 101, 32, 71, 114, 97, 121, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Violent Violet Footprints
+footprints_spell_name FootprintsSpell.ViolentVioletFootprints = [ 86, 105, 111, 108, 101, 110, 116, 32, 86, 105, 111, 108, 101, 116, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Bruised Purple Footprints
+footprints_spell_name FootprintsSpell.BruisedPurpleFootprints = [ 66, 114, 117, 105, 115, 101, 100, 32, 80, 117, 114, 112, 108, 101, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Gangreen Footprints
+footprints_spell_name FootprintsSpell.GangreenFootprints = [ 71, 97, 110, 103, 114, 101, 101, 110, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+-- Rotten Orange Footprints
+footprints_spell_name FootprintsSpell.RottenOrangeFootprints = [ 82, 111, 116, 116, 101, 110, 32, 79, 114, 97, 110, 103, 101, 32, 70, 111, 111, 116, 112, 114, 105, 110, 116, 115 ]
+
+abbrev pub footprints_spell_named : List ℕ → Option FootprintsSpell
+footprints_spell_named = named footprints_spell_name footprints_spell_all
+
+-- ---- StockWeapon
+
+abbrev pub stock_weapon_name : StockWeapon → List ℕ
+-- Bat
+stock_weapon_name StockWeapon.Bat = [ 66, 97, 116 ]
+-- Bottle
+stock_weapon_name StockWeapon.Bottle = [ 66, 111, 116, 116, 108, 101 ]
+-- Fire Axe
+stock_weapon_name StockWeapon.FireAxe = [ 70, 105, 114, 101, 32, 65, 120, 101 ]
+-- Kukri
+stock_weapon_name StockWeapon.Kukri = [ 75, 117, 107, 114, 105 ]
+-- Knife
+stock_weapon_name StockWeapon.Knife = [ 75, 110, 105, 102, 101 ]
+-- Fists
+stock_weapon_name StockWeapon.Fists = [ 70, 105, 115, 116, 115 ]
+-- Shovel
+stock_weapon_name StockWeapon.Shovel = [ 83, 104, 111, 118, 101, 108 ]
+-- Wrench
+stock_weapon_name StockWeapon.Wrench = [ 87, 114, 101, 110, 99, 104 ]
+-- Bonesaw
+stock_weapon_name StockWeapon.Bonesaw = [ 66, 111, 110, 101, 115, 97, 119 ]
+-- Shotgun
+stock_weapon_name StockWeapon.Shotgun = [ 83, 104, 111, 116, 103, 117, 110 ]
+-- Scattergun
+stock_weapon_name StockWeapon.Scattergun = [ 83, 99, 97, 116, 116, 101, 114, 103, 117, 110 ]
+-- Sniper Rifle
+stock_weapon_name StockWeapon.SniperRifle = [ 83, 110, 105, 112, 101, 114, 32, 82, 105, 102, 108, 101 ]
+-- Minigun
+stock_weapon_name StockWeapon.Minigun = [ 77, 105, 110, 105, 103, 117, 110 ]
+-- SMG
+stock_weapon_name StockWeapon.SMG = [ 83, 77, 71 ]
+-- Syringe Gun
+stock_weapon_name StockWeapon.SyringeGun = [ 83, 121, 114, 105, 110, 103, 101, 32, 71, 117, 110 ]
+-- Rocket Launcher
+stock_weapon_name StockWeapon.RocketLauncher = [ 82, 111, 99, 107, 101, 116, 32, 76, 97, 117, 110, 99, 104, 101, 114 ]
+-- Grenade Launcher
+stock_weapon_name StockWeapon.GrenadeLauncher = [ 71, 114, 101, 110, 97, 100, 101, 32, 76, 97, 117, 110, 99, 104, 101, 114 ]
+-- Stickybomb Launcher
+stock_weapon_name StockWeapon.StickybombLauncher = [ 83, 116, 105, 99, 107, 121, 98, 111, 109, 98, 32, 76, 97, 117, 110, 99, 104, 101, 114 ]
+-- Flame Thrower
+stock_weapon_name StockWeapon.FlameThrower = [ 70, 108, 97, 109, 101, 32, 84, 104, 114, 111, 119, 101, 114 ]
+-- Pistol
+stock_weapon_name StockWeapon.Pistol = [ 80, 105, 115, 116, 111, 108 ]
+-- Revolver
+stock_weapon_name StockWeapon.Revolver = [ 82, 101, 118, 111, 108, 118, 101, 114 ]
+-- Construction PDA
+stock_weapon_name StockWeapon.ConstructionPDA = [ 67, 111, 110, 115, 116, 114, 117, 99, 116, 105, 111, 110, 32, 80, 68, 65 ]
+-- Destruction PDA
+stock_weapon_name StockWeapon.DestructionPDA = [ 68, 101, 115, 116, 114, 117, 99, 116, 105, 111, 110, 32, 80, 68, 65 ]
+-- Disguise Kit
+stock_weapon_name StockWeapon.DisguiseKit = [ 68, 105, 115, 103, 117, 105, 115, 101, 32, 75, 105, 116 ]
+-- PDA
+stock_weapon_name StockWeapon.PDA = [ 80, 68, 65 ]
+-- Medi Gun
+stock_weapon_name StockWeapon.MediGun = [ 77, 101, 100, 105, 32, 71, 117, 110 ]
+-- Invis Watch
+stock_weapon_name StockWeapon.InvisWatch = [ 73, 110, 118, 105, 115, 32, 87, 97, 116, 99, 104 ]
+
+abbrev pub stock_weapon_all : List StockWeapon
+stock_weapon_all = [
+    StockWeapon.Bat, StockWeapon.Bottle, StockWeapon.FireAxe, StockWeapon.Kukri, StockWeapon.Knife,
+    StockWeapon.Fists, StockWeapon.Shovel, StockWeapon.Wrench, StockWeapon.Bonesaw, StockWeapon.Shotgun,
+    StockWeapon.Scattergun, StockWeapon.SniperRifle, StockWeapon.Minigun, StockWeapon.SMG,
+    StockWeapon.SyringeGun, StockWeapon.RocketLauncher, StockWeapon.GrenadeLauncher,
+    StockWeapon.StickybombLauncher, StockWeapon.FlameThrower, StockWeapon.Pistol, StockWeapon.Revolver,
+    StockWeapon.ConstructionPDA, StockWeapon.DestructionPDA, StockWeapon.DisguiseKit, StockWeapon.PDA,
+    StockWeapon.MediGun, StockWeapon.InvisWatch
+  ]
+
+abbrev pub stock_weapon_named : List ℕ → Option StockWeapon
+stock_weapon_named = named stock_weapon_name stock_weapon_all
+
+-- ---- StrangePart
+
+abbrev pub strange_part_name : StrangePart → List ℕ
+-- Scouts Killed
+strange_part_name StrangePart.ScoutsKilled = [ 83, 99, 111, 117, 116, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Snipers Killed
+strange_part_name StrangePart.SnipersKilled = [ 83, 110, 105, 112, 101, 114, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Soldiers Killed
+strange_part_name StrangePart.SoldiersKilled = [ 83, 111, 108, 100, 105, 101, 114, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Demomen Killed
+strange_part_name StrangePart.DemomenKilled = [ 68, 101, 109, 111, 109, 101, 110, 32, 75, 105, 108, 108, 101, 100 ]
+-- Heavies Killed
+strange_part_name StrangePart.HeaviesKilled = [ 72, 101, 97, 118, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Pyros Killed
+strange_part_name StrangePart.PyrosKilled = [ 80, 121, 114, 111, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Spies Killed
+strange_part_name StrangePart.SpiesKilled = [ 83, 112, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Engineers Killed
+strange_part_name StrangePart.EngineersKilled = [ 69, 110, 103, 105, 110, 101, 101, 114, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Medics Killed
+strange_part_name StrangePart.MedicsKilled = [ 77, 101, 100, 105, 99, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Buildings Destroyed
+strange_part_name StrangePart.BuildingsDestroyed = [ 66, 117, 105, 108, 100, 105, 110, 103, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Projectiles Reflected
+strange_part_name StrangePart.ProjectilesReflected = [ 80, 114, 111, 106, 101, 99, 116, 105, 108, 101, 115, 32, 82, 101, 102, 108, 101, 99, 116, 101, 100 ]
+-- Headshot Kills
+strange_part_name StrangePart.HeadshotKills = [ 72, 101, 97, 100, 115, 104, 111, 116, 32, 75, 105, 108, 108, 115 ]
+-- Airborne Enemy Kills
+strange_part_name StrangePart.AirborneEnemyKills = [ 65, 105, 114, 98, 111, 114, 110, 101, 32, 69, 110, 101, 109, 121, 32, 75, 105, 108, 108, 115 ]
+-- Gib Kills
+strange_part_name StrangePart.GibKills = [ 71, 105, 98, 32, 75, 105, 108, 108, 115 ]
+-- Kills Under A Full Moon
+strange_part_name StrangePart.KillsUnderAFullMoon = [ 75, 105, 108, 108, 115, 32, 85, 110, 100, 101, 114, 32, 65, 32, 70, 117, 108, 108, 32, 77, 111, 111, 110 ]
+-- Dominations
+strange_part_name StrangePart.Dominations = [ 68, 111, 109, 105, 110, 97, 116, 105, 111, 110, 115 ]
+-- Revenges
+strange_part_name StrangePart.Revenges = [ 82, 101, 118, 101, 110, 103, 101, 115 ]
+-- Posthumous Kills
+strange_part_name StrangePart.PosthumousKills = [ 80, 111, 115, 116, 104, 117, 109, 111, 117, 115, 32, 75, 105, 108, 108, 115 ]
+-- Teammates Extinguished
+strange_part_name StrangePart.TeammatesExtinguished = [ 84, 101, 97, 109, 109, 97, 116, 101, 115, 32, 69, 120, 116, 105, 110, 103, 117, 105, 115, 104, 101, 100 ]
+-- Critical Kills
+strange_part_name StrangePart.CriticalKills = [ 67, 114, 105, 116, 105, 99, 97, 108, 32, 75, 105, 108, 108, 115 ]
+-- Kills While Explosive-Jumping
+strange_part_name StrangePart.KillsWhileExplosiveJumping = [ 75, 105, 108, 108, 115, 32, 87, 104, 105, 108, 101, 32, 69, 120, 112, 108, 111, 115, 105, 118, 101, 45, 74, 117, 109, 112, 105, 110, 103 ]
+-- Sappers Removed
+strange_part_name StrangePart.SappersRemoved = [ 83, 97, 112, 112, 101, 114, 115, 32, 82, 101, 109, 111, 118, 101, 100 ]
+-- Cloaked Spies Killed
+strange_part_name StrangePart.CloakedSpiesKilled = [ 67, 108, 111, 97, 107, 101, 100, 32, 83, 112, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Medics Killed That Have Full ÜberCharge
+strange_part_name StrangePart.MedicsKilledThatHaveFullUberCharge = [ 77, 101, 100, 105, 99, 115, 32, 75, 105, 108, 108, 101, 100, 32, 84, 104, 97, 116, 32, 72, 97, 118, 101, 32, 70, 117, 108, 108, 32, 195, 156, 98, 101, 114, 67, 104, 97, 114, 103, 101 ]
+-- Robots Destroyed
+strange_part_name StrangePart.RobotsDestroyed = [ 82, 111, 98, 111, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Giant Robots Destroyed
+strange_part_name StrangePart.GiantRobotsDestroyed = [ 71, 105, 97, 110, 116, 32, 82, 111, 98, 111, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Kills While Low Health
+strange_part_name StrangePart.KillsWhileLowHealth = [ 75, 105, 108, 108, 115, 32, 87, 104, 105, 108, 101, 32, 76, 111, 119, 32, 72, 101, 97, 108, 116, 104 ]
+-- Kills During Halloween
+strange_part_name StrangePart.KillsDuringHalloween = [ 75, 105, 108, 108, 115, 32, 68, 117, 114, 105, 110, 103, 32, 72, 97, 108, 108, 111, 119, 101, 101, 110 ]
+-- Robots Killed During Halloween
+strange_part_name StrangePart.RobotsKilledDuringHalloween = [ 82, 111, 98, 111, 116, 115, 32, 75, 105, 108, 108, 101, 100, 32, 68, 117, 114, 105, 110, 103, 32, 72, 97, 108, 108, 111, 119, 101, 101, 110 ]
+-- Defender Kills
+strange_part_name StrangePart.DefenderKills = [ 68, 101, 102, 101, 110, 100, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Submerged Enemy Kills
+strange_part_name StrangePart.SubmergedEnemyKills = [ 83, 117, 98, 109, 101, 114, 103, 101, 100, 32, 69, 110, 101, 109, 121, 32, 75, 105, 108, 108, 115 ]
+-- Kills While Invuln ÜberCharged
+strange_part_name StrangePart.KillsWhileInvulnUberCharged = [ 75, 105, 108, 108, 115, 32, 87, 104, 105, 108, 101, 32, 73, 110, 118, 117, 108, 110, 32, 195, 156, 98, 101, 114, 67, 104, 97, 114, 103, 101, 100 ]
+-- Tanks Destroyed
+strange_part_name StrangePart.TanksDestroyed = [ 84, 97, 110, 107, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Long-Distance Kills
+strange_part_name StrangePart.LongDistanceKills = [ 76, 111, 110, 103, 45, 68, 105, 115, 116, 97, 110, 99, 101, 32, 75, 105, 108, 108, 115 ]
+-- Kills during Victory Time
+strange_part_name StrangePart.KillsDuringVictoryTime = [ 75, 105, 108, 108, 115, 32, 100, 117, 114, 105, 110, 103, 32, 86, 105, 99, 116, 111, 114, 121, 32, 84, 105, 109, 101 ]
+-- Robot Scouts Destroyed
+strange_part_name StrangePart.RobotScoutsDestroyed = [ 82, 111, 98, 111, 116, 32, 83, 99, 111, 117, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Robot Spies Destroyed
+strange_part_name StrangePart.RobotSpiesDestroyed = [ 82, 111, 98, 111, 116, 32, 83, 112, 105, 101, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Taunt Kills
+strange_part_name StrangePart.TauntKills = [ 84, 97, 117, 110, 116, 32, 75, 105, 108, 108, 115 ]
+-- Unusual-Wearing Player Kills
+strange_part_name StrangePart.UnusualWearingPlayerKills = [ 85, 110, 117, 115, 117, 97, 108, 45, 87, 101, 97, 114, 105, 110, 103, 32, 80, 108, 97, 121, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Burning Player Kills
+strange_part_name StrangePart.BurningPlayerKills = [ 66, 117, 114, 110, 105, 110, 103, 32, 80, 108, 97, 121, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Killstreaks Ended
+strange_part_name StrangePart.KillstreaksEnded = [ 75, 105, 108, 108, 115, 116, 114, 101, 97, 107, 115, 32, 69, 110, 100, 101, 100 ]
+-- Freezecam Taunt Appearances
+strange_part_name StrangePart.FreezecamTauntAppearances = [ 70, 114, 101, 101, 122, 101, 99, 97, 109, 32, 84, 97, 117, 110, 116, 32, 65, 112, 112, 101, 97, 114, 97, 110, 99, 101, 115 ]
+-- Damage Dealt
+strange_part_name StrangePart.DamageDealt = [ 68, 97, 109, 97, 103, 101, 32, 68, 101, 97, 108, 116 ]
+-- Fires Survived
+strange_part_name StrangePart.FiresSurvived = [ 70, 105, 114, 101, 115, 32, 83, 117, 114, 118, 105, 118, 101, 100 ]
+-- Allied Healing Done
+strange_part_name StrangePart.AlliedHealingDone = [ 65, 108, 108, 105, 101, 100, 32, 72, 101, 97, 108, 105, 110, 103, 32, 68, 111, 110, 101 ]
+-- Point Blank Kills
+strange_part_name StrangePart.PointBlankKills = [ 80, 111, 105, 110, 116, 32, 66, 108, 97, 110, 107, 32, 75, 105, 108, 108, 115 ]
+-- Kills
+strange_part_name StrangePart.Kills = [ 75, 105, 108, 108, 115 ]
+-- Full Health Kills
+strange_part_name StrangePart.FullHealthKills = [ 70, 117, 108, 108, 32, 72, 101, 97, 108, 116, 104, 32, 75, 105, 108, 108, 115 ]
+-- Taunting Player Kills
+strange_part_name StrangePart.TauntingPlayerKills = [ 84, 97, 117, 110, 116, 105, 110, 103, 32, 80, 108, 97, 121, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Not Crit nor MiniCrit Kills
+strange_part_name StrangePart.NotCritNorMiniCritKills = [ 78, 111, 116, 32, 67, 114, 105, 116, 32, 110, 111, 114, 32, 77, 105, 110, 105, 67, 114, 105, 116, 32, 75, 105, 108, 108, 115 ]
+-- Player Hits
+strange_part_name StrangePart.PlayerHits = [ 80, 108, 97, 121, 101, 114, 32, 72, 105, 116, 115 ]
+-- Assists
+strange_part_name StrangePart.Assists = [ 65, 115, 115, 105, 115, 116, 115 ]
+
+abbrev pub strange_part_named : List ℕ → Option StrangePart
+strange_part_named = named strange_part_name strange_part_all
+
+-- ---- Wear
+
+abbrev pub wear_name : Wear → List ℕ
+-- Factory New
+wear_name Wear.FactoryNew = [ 70, 97, 99, 116, 111, 114, 121, 32, 78, 101, 119 ]
+-- Minimal Wear
+wear_name Wear.MinimalWear = [ 77, 105, 110, 105, 109, 97, 108, 32, 87, 101, 97, 114 ]
+-- Field-Tested
+wear_name Wear.FieldTested = [ 70, 105, 101, 108, 100, 45, 84, 101, 115, 116, 101, 100 ]
+-- Well-Worn
+wear_name Wear.WellWorn = [ 87, 101, 108, 108, 45, 87, 111, 114, 110 ]
+-- Battle Scarred
+wear_name Wear.BattleScarred = [ 66, 97, 116, 116, 108, 101, 32, 83, 99, 97, 114, 114, 101, 100 ]
+
+abbrev pub wear_named : List ℕ → Option Wear
+wear_named = named wear_name wear_all

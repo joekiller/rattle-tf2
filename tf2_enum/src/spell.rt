@@ -1,5 +1,6 @@
 #![dialect(Rust)]
 
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use repr_enum::repr_enum;
 use crate::error::TryFromSpellError;
 use crate::{
@@ -111,7 +112,10 @@ impl Spell {
     }
     
     /// Checks if this spell is a paint spell.
-    pub fn is_paint_spell(&self) -> bool {
+    #[total]
+    pub fn is_paint_spell(&self) -> bool
+        ensures { result ≡ eqb (specs.spell_defindex self.now) 1004 }
+    {
         matches!(
             self,
             Self::DieJob |
@@ -123,7 +127,10 @@ impl Spell {
     }
 
     /// Checks if this spell is a footprints spell.
-    pub fn is_footprints_spell(&self) -> bool {
+    #[total]
+    pub fn is_footprints_spell(&self) -> bool
+        ensures { result ≡ eqb (specs.spell_defindex self.now) 1005 }
+    {
         matches!(
             self,
             Self::TeamSpiritFootprints |
@@ -394,6 +401,7 @@ impl TryFromIntAttributeValue for PaintSpell {
 
 impl TryFrom<Spell> for PaintSpell {
     type Error = TryFromSpellError;
+    ghost try_from_gives = { specs.ReadsSpell specs.painted 1004 };
     
     fn try_from(value: Spell) -> Result<Self, Self::Error> {
         match value {
@@ -471,6 +479,7 @@ impl TryFromIntAttributeValue for FootprintsSpell {
 
 impl TryFrom<Spell> for FootprintsSpell {
     type Error = TryFromSpellError;
+    ghost try_from_gives = { specs.ReadsSpell specs.stepped 1005 };
     
     fn try_from(value: Spell) -> Result<Self, Self::Error> {
         match value {

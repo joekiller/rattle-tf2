@@ -1,0 +1,573 @@
+-- What `==`, the order and the hash of the sets are, and what is read as an enum's name.
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from Rattle.core.specs.hash use State, slice, unsigned
+from Rattle.core.specs.Traits.Cmp use Ordering, is_eq, text_cmp
+from Rattle.repr_enum.types use UnknownName, UnknownNumber
+from Rattle.tf2_enum.specs use sorted_parts, sorted_spells
+from Rattle.tf2_enum.specs.Data use score_type_level
+from Rattle.tf2_enum.specs.Names use
+    capability_named,
+    class_named,
+    craft_class_named,
+    craft_material_type_named,
+    description_format_named,
+    drop_type_named,
+    effect_type_named,
+    flags_named,
+    gc_item_sort_named,
+    grade_named,
+    holiday_restriction_named,
+    item_level_named,
+    item_slot_named,
+    kill_eater_score_type_named,
+    killstreak_tier_named,
+    killstreaker_named,
+    origin_named,
+    paint_named,
+    quality_named,
+    rarity_named,
+    sheen_named,
+    spell_named,
+    paint_spell_named,
+    footprints_spell_named,
+    stock_weapon_named,
+    stock_weapon_all,
+    strange_part_named,
+    wear_named,
+    class,
+    class_all,
+    flags,
+    flags_all,
+    gc_item_sort,
+    gc_item_sort_all,
+    grade,
+    grade_all,
+    kill_eater_score_type,
+    kill_eater_score_type_all,
+    origin,
+    origin_all,
+    rarity,
+    rarity_all
+from Rattle.tf2_enum.specs.Numbers use
+    numbered,
+    killstreak_tier, killstreak_tier_all,
+    killstreaker, killstreaker_all,
+    paint, paint_all,
+    quality, quality_all,
+    sheen, sheen_all,
+    paint_spell, paint_spell_all,
+    footprints_spell, footprints_spell_all,
+    strange_part, strange_part_all,
+    wear, wear_all
+from Rattle.tf2_enum.types use capability-Capability as Capability
+from Rattle.tf2_enum.types use class-Class as Class
+from Rattle.tf2_enum.types use craft_class-CraftClass as CraftClass
+from Rattle.tf2_enum.types use craft_material_type-CraftMaterialType as CraftMaterialType
+from Rattle.tf2_enum.types use description_format-DescriptionFormat as DescriptionFormat
+from Rattle.tf2_enum.types use drop_type-DropType as DropType
+from Rattle.tf2_enum.types use effect_type-EffectType as EffectType
+from Rattle.tf2_enum.types use flags-Flags as Flags
+from Rattle.tf2_enum.types use gc_item_sort-GCItemSort as GCItemSort
+from Rattle.tf2_enum.types use grade-Grade as Grade
+from Rattle.tf2_enum.types use holiday_restriction-HolidayRestriction as HolidayRestriction
+from Rattle.tf2_enum.types use item_level-ItemLevel as ItemLevel
+from Rattle.tf2_enum.types use item_slot-ItemSlot as ItemSlot
+from Rattle.tf2_enum.types use kill_eater_score_type-KillEaterScoreType as KillEaterScoreType
+from Rattle.tf2_enum.types use killstreak_tier-KillstreakTier as KillstreakTier
+from Rattle.tf2_enum.types use killstreaker-Killstreaker as Killstreaker
+from Rattle.tf2_enum.types use origin-Origin as Origin
+from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_enum.types use rarity-Rarity as Rarity
+from Rattle.tf2_enum.types use sheen-Sheen as Sheen
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_enum.types use spell-PaintSpell as PaintSpell
+from Rattle.tf2_enum.types use spell-FootprintsSpell as FootprintsSpell
+from Rattle.tf2_enum.types use stock_weapon-StockWeapon as StockWeapon
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_enum.types use wear-Wear as Wear
+from Rattle.tf2_enum.types use spell_set-SpellSet as SpellSet
+from Rattle.tf2_enum.types use strange_part_set-StrangePartSet as StrangePartSet
+from Rattle.tf2_enum.specs.Tables use quality_color, grade_color, paint_defindex, strange_part_defindex, quality_by_color, grade_by_color, paint_by_defindex, strange_part_by_defindex, first_number, stock_weapon_defindexes, with_item
+from Rattle.tf2_enum.types use econ_attributes-CannotTrade as CannotTrade
+from Rattle.tf2_enum.types use econ_attributes-AlwaysTradable as AlwaysTradable
+from Rattle.tf2_enum.types use econ_attributes-NeverCraftable as NeverCraftable
+from Rattle.tf2_enum.types use econ_attributes-NonEconomy as NonEconomy
+from Rattle.tf2_enum.types use econ_attributes-HalloweenVoiceModulation as HalloweenVoiceModulation
+from Rattle.tf2_enum.types use econ_attributes-HalloweenPumpkinExplosions as HalloweenPumpkinExplosions
+from Rattle.tf2_enum.types use econ_attributes-HalloweenGreenFlames as HalloweenGreenFlames
+from Rattle.tf2_enum.types use econ_attributes-HalloweenDeathGhosts as HalloweenDeathGhosts
+from Rattle.tf2_enum.types use econ_attributes-IsAustralium as IsAustralium
+from Rattle.tf2_enum.types use econ_attributes-IsFestivized as IsFestivized
+from Rattle.tf2_enum.types use econ_attributes-KillEater as KillEater
+from Rattle.tf2_enum.types use econ_attributes-TauntAttachParticleIndex as TauntAttachParticleIndex
+from Rattle.tf2_enum.types use econ_attributes-SetAttachedParticle as SetAttachedParticle
+from Rattle.tf2_enum.types use econ_attributes-PaintkitProtoDefIndex as PaintkitProtoDefIndex
+from Rattle.tf2_enum.types use econ_attributes-ToolTargetItem as ToolTargetItem
+from Rattle.tf2_enum.types use econ_attributes-SetItemTintRgb2 as SetItemTintRgb2
+from Rattle.tf2_enum.types use econ_attributes-SupplyCrateSeries as SupplyCrateSeries
+from Rattle.tf2_enum.types use econ_attributes-SeriesNumber as SeriesNumber
+from Rattle.tf2_enum.types use econ_attributes-UniqueCraftIndex as UniqueCraftIndex
+from Rattle.tf2_enum.types use econ_attributes-GifterAccountId as GifterAccountId
+from Rattle.tf2_enum.types use econ_attributes-MakersMarkId as MakersMarkId
+from Rattle.tf2_enum.types use econ_attributes-EventDate as EventDate
+from Rattle.tf2_enum.types use econ_attributes-TradableAfterDate as TradableAfterDate
+from Rattle.tf2_enum.types use econ_attributes-ExpirationDate as ExpirationDate
+from Rattle.tf2_enum.types use econ_attributes-CustomTextureLo as CustomTextureLo
+from Rattle.tf2_enum.types use econ_attributes-CustomTextureHi as CustomTextureHi
+from Rattle.tf2_enum.specs.Wears use nearest_wear, wear_float
+from RattleFloats.Ieee use Float, binary32, of_bits, of_int
+from RattleIntegers.Integer use pos
+from RattleGenerated.Prelude use Err, Ok, Result
+from std.Bool use Bool, cond, false
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub spell_set-impl-Ord-for-SpellSet-cmp : SpellSet → SpellSet → Ordering
+spell_set-impl-Ord-for-SpellSet-cmp x y = text_cmp (sorted_spells x.inner) (sorted_spells y.inner)
+
+abbrev pub spell_set-impl-PartialEq-for-SpellSet-eq : SpellSet → SpellSet → Bool
+spell_set-impl-PartialEq-for-SpellSet-eq x y = is_eq (spell_set-impl-Ord-for-SpellSet-cmp x y)
+
+abbrev pub spell_set-impl-PartialOrd-for-SpellSet-partial_cmp : SpellSet → SpellSet → Option Ordering
+spell_set-impl-PartialOrd-for-SpellSet-partial_cmp x y = some (spell_set-impl-Ord-for-SpellSet-cmp x y)
+
+abbrev pub spell_set-impl-Hash-for-SpellSet-hash : SpellSet → State → State
+spell_set-impl-Hash-for-SpellSet-hash x = slice false (unsigned 4) (sorted_spells x.inner)
+
+abbrev pub strange_part_set-impl-Ord-for-StrangePartSet-cmp : StrangePartSet → StrangePartSet → Ordering
+strange_part_set-impl-Ord-for-StrangePartSet-cmp x y = text_cmp (sorted_parts x.inner) (sorted_parts y.inner)
+
+abbrev pub strange_part_set-impl-PartialEq-for-StrangePartSet-eq : StrangePartSet → StrangePartSet → Bool
+strange_part_set-impl-PartialEq-for-StrangePartSet-eq x y = is_eq (strange_part_set-impl-Ord-for-StrangePartSet-cmp x y)
+
+abbrev pub strange_part_set-impl-PartialOrd-for-StrangePartSet-partial_cmp : StrangePartSet → StrangePartSet → Option Ordering
+strange_part_set-impl-PartialOrd-for-StrangePartSet-partial_cmp x y = some (strange_part_set-impl-Ord-for-StrangePartSet-cmp x y)
+
+abbrev pub strange_part_set-impl-Hash-for-StrangePartSet-hash : StrangePartSet → State → State
+strange_part_set-impl-Hash-for-StrangePartSet-hash x = slice false (unsigned 4) (sorted_parts x.inner)
+
+-- ---- Reading names. `repr_enum!` writes these impls.
+
+abbrev pub found : {A Error : Type 0} → Result A Error → Option A
+found (Ok it) = some it
+found (Err _) = none
+
+abbrev pub capability-impl-std-str-FromStr-for-Capability-from_str_gives : List ℕ → Result Capability UnknownName → Type 0
+capability-impl-std-str-FromStr-for-Capability-from_str_gives text result = found result ≡ capability_named text
+
+abbrev pub class-impl-std-str-FromStr-for-Class-from_str_gives : List ℕ → Result Class UnknownName → Type 0
+class-impl-std-str-FromStr-for-Class-from_str_gives text result = found result ≡ class_named text
+
+abbrev pub craft_class-impl-std-str-FromStr-for-CraftClass-from_str_gives : List ℕ → Result CraftClass UnknownName → Type 0
+craft_class-impl-std-str-FromStr-for-CraftClass-from_str_gives text result = found result ≡ craft_class_named text
+
+abbrev pub craft_material_type-impl-std-str-FromStr-for-CraftMaterialType-from_str_gives : List ℕ → Result CraftMaterialType UnknownName → Type 0
+craft_material_type-impl-std-str-FromStr-for-CraftMaterialType-from_str_gives text result = found result ≡ craft_material_type_named text
+
+abbrev pub description_format-impl-std-str-FromStr-for-DescriptionFormat-from_str_gives : List ℕ → Result DescriptionFormat UnknownName → Type 0
+description_format-impl-std-str-FromStr-for-DescriptionFormat-from_str_gives text result = found result ≡ description_format_named text
+
+abbrev pub drop_type-impl-std-str-FromStr-for-DropType-from_str_gives : List ℕ → Result DropType UnknownName → Type 0
+drop_type-impl-std-str-FromStr-for-DropType-from_str_gives text result = found result ≡ drop_type_named text
+
+abbrev pub effect_type-impl-std-str-FromStr-for-EffectType-from_str_gives : List ℕ → Result EffectType UnknownName → Type 0
+effect_type-impl-std-str-FromStr-for-EffectType-from_str_gives text result = found result ≡ effect_type_named text
+
+abbrev pub flags-impl-std-str-FromStr-for-Flags-from_str_gives : List ℕ → Result Flags UnknownName → Type 0
+flags-impl-std-str-FromStr-for-Flags-from_str_gives text result = found result ≡ flags_named text
+
+abbrev pub gc_item_sort-impl-std-str-FromStr-for-GCItemSort-from_str_gives : List ℕ → Result GCItemSort UnknownName → Type 0
+gc_item_sort-impl-std-str-FromStr-for-GCItemSort-from_str_gives text result = found result ≡ gc_item_sort_named text
+
+abbrev pub grade-impl-std-str-FromStr-for-Grade-from_str_gives : List ℕ → Result Grade UnknownName → Type 0
+grade-impl-std-str-FromStr-for-Grade-from_str_gives text result = found result ≡ grade_named text
+
+abbrev pub holiday_restriction-impl-std-str-FromStr-for-HolidayRestriction-from_str_gives : List ℕ → Result HolidayRestriction UnknownName → Type 0
+holiday_restriction-impl-std-str-FromStr-for-HolidayRestriction-from_str_gives text result = found result ≡ holiday_restriction_named text
+
+abbrev pub item_level-impl-std-str-FromStr-for-ItemLevel-from_str_gives : List ℕ → Result ItemLevel UnknownName → Type 0
+item_level-impl-std-str-FromStr-for-ItemLevel-from_str_gives text result = found result ≡ item_level_named text
+
+abbrev pub item_slot-impl-std-str-FromStr-for-ItemSlot-from_str_gives : List ℕ → Result ItemSlot UnknownName → Type 0
+item_slot-impl-std-str-FromStr-for-ItemSlot-from_str_gives text result = found result ≡ item_slot_named text
+
+abbrev pub kill_eater_score_type-impl-std-str-FromStr-for-KillEaterScoreType-from_str_gives : List ℕ → Result KillEaterScoreType UnknownName → Type 0
+kill_eater_score_type-impl-std-str-FromStr-for-KillEaterScoreType-from_str_gives text result = found result ≡ kill_eater_score_type_named text
+
+abbrev pub killstreak_tier-impl-std-str-FromStr-for-KillstreakTier-from_str_gives : List ℕ → Result KillstreakTier UnknownName → Type 0
+killstreak_tier-impl-std-str-FromStr-for-KillstreakTier-from_str_gives text result = found result ≡ killstreak_tier_named text
+
+abbrev pub killstreaker-impl-std-str-FromStr-for-Killstreaker-from_str_gives : List ℕ → Result Killstreaker UnknownName → Type 0
+killstreaker-impl-std-str-FromStr-for-Killstreaker-from_str_gives text result = found result ≡ killstreaker_named text
+
+abbrev pub origin-impl-std-str-FromStr-for-Origin-from_str_gives : List ℕ → Result Origin UnknownName → Type 0
+origin-impl-std-str-FromStr-for-Origin-from_str_gives text result = found result ≡ origin_named text
+
+abbrev pub paint-impl-std-str-FromStr-for-Paint-from_str_gives : List ℕ → Result Paint UnknownName → Type 0
+paint-impl-std-str-FromStr-for-Paint-from_str_gives text result = found result ≡ paint_named text
+
+abbrev pub quality-impl-std-str-FromStr-for-Quality-from_str_gives : List ℕ → Result Quality UnknownName → Type 0
+quality-impl-std-str-FromStr-for-Quality-from_str_gives text result = found result ≡ quality_named text
+
+abbrev pub rarity-impl-std-str-FromStr-for-Rarity-from_str_gives : List ℕ → Result Rarity UnknownName → Type 0
+rarity-impl-std-str-FromStr-for-Rarity-from_str_gives text result = found result ≡ rarity_named text
+
+abbrev pub sheen-impl-std-str-FromStr-for-Sheen-from_str_gives : List ℕ → Result Sheen UnknownName → Type 0
+sheen-impl-std-str-FromStr-for-Sheen-from_str_gives text result = found result ≡ sheen_named text
+
+abbrev pub spell-impl-std-str-FromStr-for-Spell-from_str_gives : List ℕ → Result Spell UnknownName → Type 0
+spell-impl-std-str-FromStr-for-Spell-from_str_gives text result = found result ≡ spell_named text
+
+abbrev pub spell-impl-std-str-FromStr-for-PaintSpell-from_str_gives : List ℕ → Result PaintSpell UnknownName → Type 0
+spell-impl-std-str-FromStr-for-PaintSpell-from_str_gives text result = found result ≡ paint_spell_named text
+
+abbrev pub spell-impl-std-str-FromStr-for-FootprintsSpell-from_str_gives : List ℕ → Result FootprintsSpell UnknownName → Type 0
+spell-impl-std-str-FromStr-for-FootprintsSpell-from_str_gives text result = found result ≡ footprints_spell_named text
+
+abbrev pub stock_weapon-impl-std-str-FromStr-for-StockWeapon-from_str_gives : List ℕ → Result StockWeapon UnknownName → Type 0
+stock_weapon-impl-std-str-FromStr-for-StockWeapon-from_str_gives text result = found result ≡ stock_weapon_named text
+
+abbrev pub strange_part-impl-std-str-FromStr-for-StrangePart-from_str_gives : List ℕ → Result StrangePart UnknownName → Type 0
+strange_part-impl-std-str-FromStr-for-StrangePart-from_str_gives text result = found result ≡ strange_part_named text
+
+abbrev pub wear-impl-std-str-FromStr-for-Wear-from_str_gives : List ℕ → Result Wear UnknownName → Type 0
+wear-impl-std-str-FromStr-for-Wear-from_str_gives text result = found result ≡ wear_named text
+
+-- ---- Numbers. That an error gives the number back isn't said: `UnknownNumber::new` of `repr_enum` has no contract.
+
+abbrev pub class-impl-TryFrom-u32-for-Class-try_from_gives : ℕ → Result Class (UnknownNumber Unit) → Type 0
+class-impl-TryFrom-u32-for-Class-try_from_gives n result = found result ≡ numbered class class_all n
+
+abbrev pub class-impl-From-Class-for-u32-from_gives : Class → ℕ → Type 0
+class-impl-From-Class-for-u32-from_gives it n = n ≡ class it
+
+abbrev pub flags-impl-TryFrom-u32-for-Flags-try_from_gives : ℕ → Result Flags (UnknownNumber Unit) → Type 0
+flags-impl-TryFrom-u32-for-Flags-try_from_gives n result = found result ≡ numbered flags flags_all n
+
+abbrev pub flags-impl-From-Flags-for-u32-from_gives : Flags → ℕ → Type 0
+flags-impl-From-Flags-for-u32-from_gives it n = n ≡ flags it
+
+abbrev pub gc_item_sort-impl-TryFrom-u32-for-GCItemSort-try_from_gives : ℕ → Result GCItemSort (UnknownNumber Unit) → Type 0
+gc_item_sort-impl-TryFrom-u32-for-GCItemSort-try_from_gives n result = found result ≡ numbered gc_item_sort gc_item_sort_all n
+
+abbrev pub gc_item_sort-impl-From-GCItemSort-for-u32-from_gives : GCItemSort → ℕ → Type 0
+gc_item_sort-impl-From-GCItemSort-for-u32-from_gives it n = n ≡ gc_item_sort it
+
+abbrev pub grade-impl-TryFrom-u32-for-Grade-try_from_gives : ℕ → Result Grade (UnknownNumber Unit) → Type 0
+grade-impl-TryFrom-u32-for-Grade-try_from_gives n result = found result ≡ numbered grade grade_all n
+
+abbrev pub grade-impl-From-Grade-for-u32-from_gives : Grade → ℕ → Type 0
+grade-impl-From-Grade-for-u32-from_gives it n = n ≡ grade it
+
+abbrev pub kill_eater_score_type-impl-TryFrom-u32-for-KillEaterScoreType-try_from_gives : ℕ → Result KillEaterScoreType (UnknownNumber Unit) → Type 0
+kill_eater_score_type-impl-TryFrom-u32-for-KillEaterScoreType-try_from_gives n result = found result ≡ numbered kill_eater_score_type kill_eater_score_type_all n
+
+abbrev pub kill_eater_score_type-impl-From-KillEaterScoreType-for-u32-from_gives : KillEaterScoreType → ℕ → Type 0
+kill_eater_score_type-impl-From-KillEaterScoreType-for-u32-from_gives it n = n ≡ kill_eater_score_type it
+
+abbrev pub killstreak_tier-impl-TryFrom-u32-for-KillstreakTier-try_from_gives : ℕ → Result KillstreakTier (UnknownNumber Unit) → Type 0
+killstreak_tier-impl-TryFrom-u32-for-KillstreakTier-try_from_gives n result = found result ≡ numbered killstreak_tier killstreak_tier_all n
+
+abbrev pub killstreak_tier-impl-From-KillstreakTier-for-u32-from_gives : KillstreakTier → ℕ → Type 0
+killstreak_tier-impl-From-KillstreakTier-for-u32-from_gives it n = n ≡ killstreak_tier it
+
+abbrev pub killstreaker-impl-TryFrom-u32-for-Killstreaker-try_from_gives : ℕ → Result Killstreaker (UnknownNumber Unit) → Type 0
+killstreaker-impl-TryFrom-u32-for-Killstreaker-try_from_gives n result = found result ≡ numbered killstreaker killstreaker_all n
+
+abbrev pub killstreaker-impl-From-Killstreaker-for-u32-from_gives : Killstreaker → ℕ → Type 0
+killstreaker-impl-From-Killstreaker-for-u32-from_gives it n = n ≡ killstreaker it
+
+abbrev pub origin-impl-TryFrom-u32-for-Origin-try_from_gives : ℕ → Result Origin (UnknownNumber Unit) → Type 0
+origin-impl-TryFrom-u32-for-Origin-try_from_gives n result = found result ≡ numbered origin origin_all n
+
+abbrev pub origin-impl-From-Origin-for-u32-from_gives : Origin → ℕ → Type 0
+origin-impl-From-Origin-for-u32-from_gives it n = n ≡ origin it
+
+abbrev pub paint-impl-TryFrom-u32-for-Paint-try_from_gives : ℕ → Result Paint (UnknownNumber Unit) → Type 0
+paint-impl-TryFrom-u32-for-Paint-try_from_gives n result = found result ≡ numbered paint paint_all n
+
+abbrev pub paint-impl-From-Paint-for-u32-from_gives : Paint → ℕ → Type 0
+paint-impl-From-Paint-for-u32-from_gives it n = n ≡ paint it
+
+abbrev pub quality-impl-TryFrom-u32-for-Quality-try_from_gives : ℕ → Result Quality (UnknownNumber Unit) → Type 0
+quality-impl-TryFrom-u32-for-Quality-try_from_gives n result = found result ≡ numbered quality quality_all n
+
+abbrev pub quality-impl-From-Quality-for-u32-from_gives : Quality → ℕ → Type 0
+quality-impl-From-Quality-for-u32-from_gives it n = n ≡ quality it
+
+abbrev pub rarity-impl-TryFrom-u32-for-Rarity-try_from_gives : ℕ → Result Rarity (UnknownNumber Unit) → Type 0
+rarity-impl-TryFrom-u32-for-Rarity-try_from_gives n result = found result ≡ numbered rarity rarity_all n
+
+abbrev pub rarity-impl-From-Rarity-for-u32-from_gives : Rarity → ℕ → Type 0
+rarity-impl-From-Rarity-for-u32-from_gives it n = n ≡ rarity it
+
+abbrev pub sheen-impl-TryFrom-u32-for-Sheen-try_from_gives : ℕ → Result Sheen (UnknownNumber Unit) → Type 0
+sheen-impl-TryFrom-u32-for-Sheen-try_from_gives n result = found result ≡ numbered sheen sheen_all n
+
+abbrev pub sheen-impl-From-Sheen-for-u32-from_gives : Sheen → ℕ → Type 0
+sheen-impl-From-Sheen-for-u32-from_gives it n = n ≡ sheen it
+
+abbrev pub spell-impl-TryFrom-u32-for-PaintSpell-try_from_gives : ℕ → Result PaintSpell (UnknownNumber Unit) → Type 0
+spell-impl-TryFrom-u32-for-PaintSpell-try_from_gives n result = found result ≡ numbered paint_spell paint_spell_all n
+
+abbrev pub spell-impl-From-PaintSpell-for-u32-from_gives : PaintSpell → ℕ → Type 0
+spell-impl-From-PaintSpell-for-u32-from_gives it n = n ≡ paint_spell it
+
+abbrev pub spell-impl-TryFrom-u32-for-FootprintsSpell-try_from_gives : ℕ → Result FootprintsSpell (UnknownNumber Unit) → Type 0
+spell-impl-TryFrom-u32-for-FootprintsSpell-try_from_gives n result = found result ≡ numbered footprints_spell footprints_spell_all n
+
+abbrev pub spell-impl-From-FootprintsSpell-for-u32-from_gives : FootprintsSpell → ℕ → Type 0
+spell-impl-From-FootprintsSpell-for-u32-from_gives it n = n ≡ footprints_spell it
+
+abbrev pub strange_part-impl-TryFrom-u32-for-StrangePart-try_from_gives : ℕ → Result StrangePart (UnknownNumber Unit) → Type 0
+strange_part-impl-TryFrom-u32-for-StrangePart-try_from_gives n result = found result ≡ numbered strange_part strange_part_all n
+
+abbrev pub strange_part-impl-From-StrangePart-for-u32-from_gives : StrangePart → ℕ → Type 0
+strange_part-impl-From-StrangePart-for-u32-from_gives it n = n ≡ strange_part it
+
+abbrev pub wear-impl-TryFrom-u32-for-Wear-try_from_gives : ℕ → Result Wear (UnknownNumber Unit) → Type 0
+wear-impl-TryFrom-u32-for-Wear-try_from_gives n result = found result ≡ numbered wear wear_all n
+
+abbrev pub wear-impl-From-Wear-for-u32-from_gives : Wear → ℕ → Type 0
+wear-impl-From-Wear-for-u32-from_gives it n = n ≡ wear it
+
+-- ---- Colors and items
+
+abbrev pub quality-impl-Colored-for-Quality-hue : Quality → ℕ
+quality-impl-Colored-for-Quality-hue = quality_color
+
+abbrev pub quality-impl-Colored-for-Quality-of_hue : ℕ → Option Quality
+quality-impl-Colored-for-Quality-of_hue = numbered quality_color quality_by_color
+
+abbrev pub grade-impl-Colored-for-Grade-hue : Grade → ℕ
+grade-impl-Colored-for-Grade-hue = grade_color
+
+abbrev pub grade-impl-Colored-for-Grade-of_hue : ℕ → Option Grade
+grade-impl-Colored-for-Grade-of_hue = numbered grade_color grade_by_color
+
+abbrev pub paint-impl-HasItemDefindex-for-Paint-place : Paint → ℕ
+paint-impl-HasItemDefindex-for-Paint-place = paint_defindex
+
+abbrev pub paint-impl-HasItemDefindex-for-Paint-of_place : ℕ → Option Paint
+paint-impl-HasItemDefindex-for-Paint-of_place = numbered paint_defindex paint_by_defindex
+
+abbrev pub strange_part-impl-HasItemDefindex-for-StrangePart-place : StrangePart → ℕ
+strange_part-impl-HasItemDefindex-for-StrangePart-place = strange_part_defindex
+
+abbrev pub strange_part-impl-HasItemDefindex-for-StrangePart-of_place : ℕ → Option StrangePart
+strange_part-impl-HasItemDefindex-for-StrangePart-of_place = numbered strange_part_defindex strange_part_by_defindex
+
+abbrev pub paint-impl-Colored-for-Paint-hue : Paint → ℕ
+paint-impl-Colored-for-Paint-hue = paint
+
+abbrev pub paint-impl-Colored-for-Paint-of_hue : ℕ → Option Paint
+paint-impl-Colored-for-Paint-of_hue = numbered paint paint_all
+
+abbrev pub stock_weapon-impl-HasItemDefindex-for-StockWeapon-place : StockWeapon → ℕ
+stock_weapon-impl-HasItemDefindex-for-StockWeapon-place it = first_number (stock_weapon_defindexes it)
+
+abbrev pub stock_weapon-impl-HasItemDefindex-for-StockWeapon-of_place : ℕ → Option StockWeapon
+stock_weapon-impl-HasItemDefindex-for-StockWeapon-of_place = with_item stock_weapon_all
+
+-- ---- Between enums
+
+-- Both have six, in the same order: `Common` is 17, and `Civilian` is 1.
+abbrev pub grade-impl-From-Rarity-for-Grade-from_gives : Rarity → Grade → Type 0
+grade-impl-From-Rarity-for-Grade-from_gives from to = 16 + grade to ≡ rarity from
+
+abbrev pub rarity-impl-From-Grade-for-Rarity-from_gives : Grade → Rarity → Type 0
+rarity-impl-From-Grade-for-Rarity-from_gives from to = rarity to ≡ 16 + grade from
+
+abbrev pub item_level-impl-From-KillEaterScoreType-for-ItemLevel-from_gives : KillEaterScoreType → ItemLevel → Type 0
+item_level-impl-From-KillEaterScoreType-for-ItemLevel-from_gives from to = to ≡ score_type_level from
+
+abbrev pub kill_eater_score_type-impl-TryFrom-StrangePart-for-KillEaterScoreType-try_from_gives : StrangePart → Result KillEaterScoreType (UnknownNumber Unit) → Type 0
+kill_eater_score_type-impl-TryFrom-StrangePart-for-KillEaterScoreType-try_from_gives from to = found to ≡ numbered kill_eater_score_type kill_eater_score_type_all (strange_part from)
+
+abbrev pub strange_part-impl-TryFrom-KillEaterScoreType-for-StrangePart-try_from_gives : KillEaterScoreType → Result StrangePart (UnknownNumber Unit) → Type 0
+strange_part-impl-TryFrom-KillEaterScoreType-for-StrangePart-try_from_gives from to = found to ≡ numbered strange_part strange_part_all (kill_eater_score_type from)
+
+-- ---- Attribute values. A number up to 2^24 is the same as a float, and larger ones are rounded.
+
+abbrev pub paint-impl-TryFromIntAttributeValue-for-Paint-by_number : ℕ → Option Paint
+paint-impl-TryFromIntAttributeValue-for-Paint-by_number = numbered paint paint_all
+
+abbrev pub sheen-impl-TryFromIntAttributeValue-for-Sheen-by_number : ℕ → Option Sheen
+sheen-impl-TryFromIntAttributeValue-for-Sheen-by_number = numbered sheen sheen_all
+
+abbrev pub killstreaker-impl-TryFromIntAttributeValue-for-Killstreaker-by_number : ℕ → Option Killstreaker
+killstreaker-impl-TryFromIntAttributeValue-for-Killstreaker-by_number = numbered killstreaker killstreaker_all
+
+abbrev pub killstreak_tier-impl-TryFromIntAttributeValue-for-KillstreakTier-by_number : ℕ → Option KillstreakTier
+killstreak_tier-impl-TryFromIntAttributeValue-for-KillstreakTier-by_number = numbered killstreak_tier killstreak_tier_all
+
+abbrev pub spell-impl-TryFromIntAttributeValue-for-PaintSpell-by_number : ℕ → Option PaintSpell
+spell-impl-TryFromIntAttributeValue-for-PaintSpell-by_number = numbered paint_spell paint_spell_all
+
+abbrev pub spell-impl-TryFromIntAttributeValue-for-FootprintsSpell-by_number : ℕ → Option FootprintsSpell
+spell-impl-TryFromIntAttributeValue-for-FootprintsSpell-by_number = numbered footprints_spell footprints_spell_all
+
+abbrev pub strange_part-impl-TryFromIntAttributeValue-for-StrangePart-by_number : ℕ → Option StrangePart
+strange_part-impl-TryFromIntAttributeValue-for-StrangePart-by_number = numbered strange_part strange_part_all
+
+abbrev pub kill_eater_score_type-impl-TryFromIntAttributeValue-for-KillEaterScoreType-by_number : ℕ → Option KillEaterScoreType
+kill_eater_score_type-impl-TryFromIntAttributeValue-for-KillEaterScoreType-by_number = numbered kill_eater_score_type kill_eater_score_type_all
+
+abbrev pub wear-impl-TryFromIntAttributeValue-for-Wear-by_number : ℕ → Option Wear
+wear-impl-TryFromIntAttributeValue-for-Wear-by_number = numbered wear wear_all
+
+abbrev pub wear-impl-TryFromIntAttributeValue-for-Wear-by_whole : Bool
+wear-impl-TryFromIntAttributeValue-for-Wear-by_whole = false
+
+abbrev pub paint-impl-Attribute-for-Paint-float_is : Paint → Option Float → Type 0
+paint-impl-Attribute-for-Paint-float_is it result = result ≡ some (of_int binary32 (pos (paint it)))
+
+abbrev pub sheen-impl-Attribute-for-Sheen-float_is : Sheen → Option Float → Type 0
+sheen-impl-Attribute-for-Sheen-float_is it result = result ≡ some (of_int binary32 (pos (sheen it)))
+
+abbrev pub killstreaker-impl-Attribute-for-Killstreaker-float_is : Killstreaker → Option Float → Type 0
+killstreaker-impl-Attribute-for-Killstreaker-float_is it result = result ≡ some (of_int binary32 (pos (killstreaker it)))
+
+abbrev pub killstreak_tier-impl-Attribute-for-KillstreakTier-float_is : KillstreakTier → Option Float → Type 0
+killstreak_tier-impl-Attribute-for-KillstreakTier-float_is it result = result ≡ some (of_int binary32 (pos (killstreak_tier it)))
+
+abbrev pub spell-impl-Attribute-for-PaintSpell-float_is : PaintSpell → Option Float → Type 0
+spell-impl-Attribute-for-PaintSpell-float_is it result = result ≡ some (of_int binary32 (pos (paint_spell it)))
+
+abbrev pub spell-impl-Attribute-for-FootprintsSpell-float_is : FootprintsSpell → Option Float → Type 0
+spell-impl-Attribute-for-FootprintsSpell-float_is it result = result ≡ some (of_int binary32 (pos (footprints_spell it)))
+
+abbrev pub wear-impl-Attribute-for-Wear-float_is : Wear → Option Float → Type 0
+wear-impl-Attribute-for-Wear-float_is it result = result ≡ some (wear_float it)
+
+abbrev pub wear-impl-TryFrom-f32-for-Wear-try_from_gives : Float → Result Wear (UnknownNumber Unit) → Type 0
+wear-impl-TryFrom-f32-for-Wear-try_from_gives x result = found result ≡ nearest_wear x
+
+abbrev pub econ_attributes-impl-Attribute-for-CannotTrade-float_is : CannotTrade → Option Float → Type 0
+econ_attributes-impl-Attribute-for-CannotTrade-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-Attribute-for-AlwaysTradable-float_is : AlwaysTradable → Option Float → Type 0
+econ_attributes-impl-Attribute-for-AlwaysTradable-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-Attribute-for-NeverCraftable-float_is : NeverCraftable → Option Float → Type 0
+econ_attributes-impl-Attribute-for-NeverCraftable-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-Attribute-for-NonEconomy-float_is : NonEconomy → Option Float → Type 0
+econ_attributes-impl-Attribute-for-NonEconomy-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-Attribute-for-HalloweenVoiceModulation-float_is : HalloweenVoiceModulation → Option Float → Type 0
+econ_attributes-impl-Attribute-for-HalloweenVoiceModulation-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-Attribute-for-HalloweenPumpkinExplosions-float_is : HalloweenPumpkinExplosions → Option Float → Type 0
+econ_attributes-impl-Attribute-for-HalloweenPumpkinExplosions-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-Attribute-for-HalloweenGreenFlames-float_is : HalloweenGreenFlames → Option Float → Type 0
+econ_attributes-impl-Attribute-for-HalloweenGreenFlames-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-Attribute-for-HalloweenDeathGhosts-float_is : HalloweenDeathGhosts → Option Float → Type 0
+econ_attributes-impl-Attribute-for-HalloweenDeathGhosts-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-Attribute-for-IsAustralium-float_is : IsAustralium → Option Float → Type 0
+econ_attributes-impl-Attribute-for-IsAustralium-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-Attribute-for-IsFestivized-float_is : IsFestivized → Option Float → Type 0
+econ_attributes-impl-Attribute-for-IsFestivized-float_is it result = result ≡ some (of_int binary32 (pos (cond it.field-0 1 0)))
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-KillEater-by_number : ℕ → Option KillEater
+econ_attributes-impl-TryFromIntAttributeValue-for-KillEater-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-KillEater-float_is : KillEater → Option Float → Type 0
+econ_attributes-impl-Attribute-for-KillEater-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-TauntAttachParticleIndex-by_number : ℕ → Option TauntAttachParticleIndex
+econ_attributes-impl-TryFromIntAttributeValue-for-TauntAttachParticleIndex-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-TauntAttachParticleIndex-float_is : TauntAttachParticleIndex → Option Float → Type 0
+econ_attributes-impl-Attribute-for-TauntAttachParticleIndex-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-SetAttachedParticle-by_number : ℕ → Option SetAttachedParticle
+econ_attributes-impl-TryFromIntAttributeValue-for-SetAttachedParticle-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-SetAttachedParticle-float_is : SetAttachedParticle → Option Float → Type 0
+econ_attributes-impl-Attribute-for-SetAttachedParticle-float_is it result = result ≡ some (of_int binary32 (pos it.field-0))
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-PaintkitProtoDefIndex-by_number : ℕ → Option PaintkitProtoDefIndex
+econ_attributes-impl-TryFromIntAttributeValue-for-PaintkitProtoDefIndex-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-PaintkitProtoDefIndex-float_is : PaintkitProtoDefIndex → Option Float → Type 0
+econ_attributes-impl-Attribute-for-PaintkitProtoDefIndex-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-ToolTargetItem-by_number : ℕ → Option ToolTargetItem
+econ_attributes-impl-TryFromIntAttributeValue-for-ToolTargetItem-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-ToolTargetItem-float_is : ToolTargetItem → Option Float → Type 0
+econ_attributes-impl-Attribute-for-ToolTargetItem-float_is it result = result ≡ some (of_int binary32 (pos it.field-0))
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-SetItemTintRgb2-by_number : ℕ → Option SetItemTintRgb2
+econ_attributes-impl-TryFromIntAttributeValue-for-SetItemTintRgb2-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-SetItemTintRgb2-float_is : SetItemTintRgb2 → Option Float → Type 0
+econ_attributes-impl-Attribute-for-SetItemTintRgb2-float_is it result = result ≡ some (of_int binary32 (pos it.field-0))
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-SupplyCrateSeries-by_number : ℕ → Option SupplyCrateSeries
+econ_attributes-impl-TryFromIntAttributeValue-for-SupplyCrateSeries-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-SupplyCrateSeries-float_is : SupplyCrateSeries → Option Float → Type 0
+econ_attributes-impl-Attribute-for-SupplyCrateSeries-float_is it result = result ≡ some (of_int binary32 (pos it.field-0))
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-SeriesNumber-by_number : ℕ → Option SeriesNumber
+econ_attributes-impl-TryFromIntAttributeValue-for-SeriesNumber-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-SeriesNumber-float_is : SeriesNumber → Option Float → Type 0
+econ_attributes-impl-Attribute-for-SeriesNumber-float_is it result = result ≡ some (of_int binary32 (pos it.field-0))
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-UniqueCraftIndex-by_number : ℕ → Option UniqueCraftIndex
+econ_attributes-impl-TryFromIntAttributeValue-for-UniqueCraftIndex-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-UniqueCraftIndex-float_is : UniqueCraftIndex → Option Float → Type 0
+econ_attributes-impl-Attribute-for-UniqueCraftIndex-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-GifterAccountId-by_number : ℕ → Option GifterAccountId
+econ_attributes-impl-TryFromIntAttributeValue-for-GifterAccountId-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-GifterAccountId-float_is : GifterAccountId → Option Float → Type 0
+econ_attributes-impl-Attribute-for-GifterAccountId-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-MakersMarkId-by_number : ℕ → Option MakersMarkId
+econ_attributes-impl-TryFromIntAttributeValue-for-MakersMarkId-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-MakersMarkId-float_is : MakersMarkId → Option Float → Type 0
+econ_attributes-impl-Attribute-for-MakersMarkId-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-EventDate-by_number : ℕ → Option EventDate
+econ_attributes-impl-TryFromIntAttributeValue-for-EventDate-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-EventDate-float_is : EventDate → Option Float → Type 0
+econ_attributes-impl-Attribute-for-EventDate-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-TradableAfterDate-by_number : ℕ → Option TradableAfterDate
+econ_attributes-impl-TryFromIntAttributeValue-for-TradableAfterDate-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-TradableAfterDate-float_is : TradableAfterDate → Option Float → Type 0
+econ_attributes-impl-Attribute-for-TradableAfterDate-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-ExpirationDate-by_number : ℕ → Option ExpirationDate
+econ_attributes-impl-TryFromIntAttributeValue-for-ExpirationDate-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-ExpirationDate-float_is : ExpirationDate → Option Float → Type 0
+econ_attributes-impl-Attribute-for-ExpirationDate-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-CustomTextureLo-by_number : ℕ → Option CustomTextureLo
+econ_attributes-impl-TryFromIntAttributeValue-for-CustomTextureLo-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-CustomTextureLo-float_is : CustomTextureLo → Option Float → Type 0
+econ_attributes-impl-Attribute-for-CustomTextureLo-float_is it result = result ≡ some (of_bits binary32 it.field-0)
+
+abbrev pub econ_attributes-impl-TryFromIntAttributeValue-for-CustomTextureHi-by_number : ℕ → Option CustomTextureHi
+econ_attributes-impl-TryFromIntAttributeValue-for-CustomTextureHi-by_number n = some (record { field-0 = n; })
+
+abbrev pub econ_attributes-impl-Attribute-for-CustomTextureHi-float_is : CustomTextureHi → Option Float → Type 0
+econ_attributes-impl-Attribute-for-CustomTextureHi-float_is it result = result ≡ some (of_bits binary32 it.field-0)

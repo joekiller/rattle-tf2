@@ -10,7 +10,8 @@ use crate::{
 use crate::error::InsertError;
 use std::fmt;
 use std::cmp::Ordering;
-use std::hash::{Hash, Hasher};
+use std::hash::Hasher;
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use std::ops::{BitAnd, Sub};
 
 const SPELL_COUNT: usize = 2;
@@ -53,10 +54,19 @@ const SPELL_COUNT: usize = 2;
 ///     println!("{}", spell);
 /// }
 /// ```
-#[derive(Default, Clone, Copy, Eq)]
+#[derive(Clone, Copy)]
 pub struct SpellSet {
     inner: [Option<Spell>; SPELL_COUNT],
     ghost slot_count: { length inner ≡ 2 },
+}
+
+impl Default for SpellSet {
+    ghost is_default = { λ it. it.inner ≡ None ∷ None ∷ [] };
+    
+    #[total]
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl SpellSet {
@@ -85,7 +95,10 @@ impl SpellSet {
     /// 
     /// assert_eq!(spells.len(), 1);
     /// ```
-    pub fn single(spell: Spell) -> Self {
+    #[total]
+    pub fn single(spell: Spell) -> Self
+        ensures { result.inner ≡ Some spell ∷ (None ∷ []) }
+    {
         Self {
             inner: [
                 Some(spell),
@@ -113,7 +126,10 @@ impl SpellSet {
     /// assert_eq!(spells.len(), 1);
     /// assert_eq!(SpellSet::single(Spell::HeadlessHorseshoes), spells);
     /// ```
-    pub fn double(spell1: Spell, spell2: Spell) -> Self {
+    #[total]
+    pub fn double(spell1: Spell, spell2: Spell) -> Self
+        ensures { specs.Tidies specs.same_type (Some spell1 ∷ (Some spell2 ∷ [])) (specs.firsts specs.same_type (Some spell1 ∷ (Some spell2 ∷ []))) result.inner }
+    {
         Self::from([
             Some(spell1),
             Some(spell2),
@@ -132,6 +148,17 @@ fn has_same_type(slot: Option<Spell>, spell: Spell) -> bool
     }
 }
 
+/// Whether a slot holds `spell`.
+#[total]
+fn holds(slot: Option<Spell>, spell: Spell) -> bool
+    ensures { result ≡ specs.has_clash specs.same_spell (slot ∷ []) spell }
+{
+    match slot {
+        Some(held) => held as u32 == spell as u32,
+        None => false,
+    }
+}
+
 impl AttributeSet for SpellSet {
     /// Max number of items.
     const MAX_COUNT: usize = SPELL_COUNT;
@@ -144,6 +171,7 @@ impl AttributeSet for SpellSet {
 
     ghost slots = { λ it. it.inner };
     ghost clash = { specs.same_type };
+    ghost blank = { None ∷ None ∷ [] };
     
     /// Clears the set, removing all spells.
     /// 
@@ -207,29 +235,26 @@ impl AttributeSet for SpellSet {
         Ok(())
     }
     
+    #[total]
     fn insert_or_replace_last(&mut self, spell: Spell) -> bool {
-        if self.contains(&spell) {
+        let [first, second] = self.inner;
+        
+        if holds(first, spell) || holds(second, spell) {
             return false;
         }
         
         // An item has one spell of each type at most, so one of the same type has to go.
-        let attribute_defindex = spell.attribute_defindex();
-        let same_type = self.inner.iter_mut().find(|slot| {
-            slot.is_some_and(|s| s.attribute_defindex() == attribute_defindex)
-        });
-        
-        if let Some(slot) = same_type {
-            *slot = Some(spell);
-            return true;
+        if has_same_type(first, spell) {
+            self.inner[0] = Some(spell);
+        } else if has_same_type(second, spell) {
+            self.inner[1] = Some(spell);
+        } else if first.is_none() {
+            self.inner[0] = Some(spell);
+        } else {
+            // The last slot, whether it is free or not.
+            self.inner[1] = Some(spell);
         }
         
-        if let Some(slot) = self.inner.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(spell);
-            return true;
-        }
-        
-        // replace the last item
-        self.inner[Self::MAX_COUNT - 1] = Some(spell);
         true
     }
     
@@ -244,52 +269,46 @@ impl AttributeSet for SpellSet {
     /// assert!(spells.remove(&Spell::HeadlessHorseshoes));
     /// assert!(!spells.contains(&Spell::HeadlessHorseshoes));
     /// ```
+    #[total]
     fn remove(&mut self, spell: &Spell) -> bool {
-        if self.inner[0] == Some(*spell) {
-            self.inner[0] = None;
-            true
-        } else if self.inner[1] == Some(*spell) {
-            self.inner[1] = None;
-            true
-        } else {
-            false
-        }
+        self.take(spell).is_some()
     }
     
     /// Removes and returns the spell in the set, if any, that is equal to the given one.
+    #[total]
     fn take(&mut self, spell: &Spell) -> Option<Spell> {
-        if self.inner[0] == Some(*spell) {
+        let [first, second] = self.inner;
+        
+        if holds(first, *spell) {
             self.inner[0] = None;
-            return Some(*spell);
-        } else if self.inner[1] == Some(*spell) {
+        } else if holds(second, *spell) {
             self.inner[1] = None;
-            return Some(*spell);
+        } else {
+            return None;
         }
         
-        None
+        Some(*spell)
     }
     
     /// Replaces a spell in the set with a new spell. `false` if the spell was not present.
     /// Also `false` if the other slot holds a spell of the new spell's type.
+    #[total]
     fn replace(&mut self, spell: &Spell, new_spell: Spell) -> bool {
-        // Do it on a copy, where `insert` checks that the new spell fits beside what is left.
-        let mut replaced = *self;
+        let [first, second] = self.inner;
+        let (index, other) = if holds(first, *spell) {
+            (0, second)
+        } else if holds(second, *spell) {
+            (1, first)
+        } else {
+            return false;
+        };
         
-        for s in replaced.inner.iter_mut() {
-            if *s == Some(*spell) {
-                *s = None;
-                
-                // The slot that was just emptied is the first free one, or the other was free too.
-                if replaced.insert(new_spell) {
-                    *self = replaced;
-                    return true;
-                }
-                
-                return false;
-            }
+        if has_same_type(other, new_spell) {
+            return false;
         }
         
-        false
+        self.inner[index] = Some(new_spell);
+        true
     }
     
     /// Converts each element to an [`ItemAttribute`]. 
@@ -344,28 +363,57 @@ impl BitAnd for &SpellSet {
     }
 }
 
-impl PartialEq<Self> for SpellSet {
-    fn eq(&self, other: &Self) -> bool {
-        (self.inner[0] == other.inner[0] && self.inner[1] == other.inner[1]) || 
-        (self.inner[0] == other.inner[1] && self.inner[1] == other.inner[0])
+/// The lesser of two numbers, and then the greater.
+#[total]
+pub(crate) fn in_order(a: u32, b: u32) -> (u32, u32)
+    ensures { result ≡ specs.in_order a b }
+{
+    if b < a { (b, a) } else { (a, b) }
+}
+
+/// 0 for an empty slot, and above that the place of the spell in the list of them.
+#[total]
+fn key(slot: Option<Spell>) -> u32
+    ensures { result ≡ specs.spell_key slot }
+{
+    match slot {
+        Some(held) => held as u32 + 1,
+        None => 0,
     }
 }
 
+/// `==`, the order and the hash go by the sorted keys, and so not by the order of the slots. A derived order would tell
+/// two equal sets apart, and then a `BTreeMap` or a sort could hold both.
+impl SpellSet {
+    #[total]
+    fn sorted_keys(&self) -> [u32; SPELL_COUNT]
+        ensures { result ≡ specs.sorted_spells self.now.inner }
+    {
+        let [first, second] = self.inner;
+        let (low, high) = in_order(key(first), key(second));
+        
+        [low, high]
+    }
+}
+
+impl PartialEq for SpellSet {
+    #[total]
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for SpellSet {}
+
 impl Ord for SpellSet {
-    /// Ignores the order of the slots, as `==` does. A derived order would tell two equal sets
-    /// apart, and then a `BTreeMap` or a sort could hold both.
+    #[total]
     fn cmp(&self, other: &Self) -> Ordering {
-        let mut a = self.inner;
-        let mut b = other.inner;
-        
-        a.sort_unstable();
-        b.sort_unstable();
-        
-        a.cmp(&b)
+        self.sorted_keys().cmp(&other.sorted_keys())
     }
 }
 
 impl PartialOrd for SpellSet {
+    #[total]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
@@ -373,13 +421,7 @@ impl PartialOrd for SpellSet {
 
 impl Hash for SpellSet {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        if self.inner[0] <= self.inner[1] {
-            self.inner[0].hash(state);
-            self.inner[1].hash(state);
-        } else {
-            self.inner[1].hash(state);
-            self.inner[0].hash(state);
-        }
+        self.sorted_keys().hash(state);
     }
 }
 

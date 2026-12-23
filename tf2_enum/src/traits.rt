@@ -1,5 +1,6 @@
 #![dialect(Rust)]
 
+use std::lang::rust::native::PartialEq;
 use crate::{AttributeDef, AttributeValue, ItemAttribute};
 use crate::error::InsertError;
 
@@ -64,8 +65,12 @@ pub trait Attribute: Sized {
             .unwrap_or_default()
     }
     
+    /// What the float value of each is.
+    ghost float_is: { Self → Option specs.Float → Type 0 } = { λ _ _. Unit };
+    
     /// Gets the attribute float value.
-    fn attribute_float_value(&self) -> Option<f32>;
+    fn attribute_float_value(&self) -> Option<f32>
+        ensures { float_is self.now result };
 }
 
 /// Associated attribute values for a set of item attributes.
@@ -100,8 +105,14 @@ pub trait Attributes: Sized {
 /// tf2-enum asks for `TryFrom<u32>` here, which Rust derives from a type's `From<u32>`. Rattle has no such impl, so
 /// this trait has a method of its own instead.
 pub trait TryFromIntAttributeValue: Sized {
+    /// What each number stands for, if anything.
+    ghost by_number: { ℕ → Option Self };
+    /// Whether a float is read as the whole number that it is.
+    ghost by_whole: { Bool } = { true };
+    
     /// Attempts conversion from an integer.
-    fn try_from_integer(value: u32) -> Option<Self>;
+    fn try_from_integer(value: u32) -> Option<Self>
+        ensures { result ≡ by_number value };
     
     /// Attempts conversion from an attribute value.
     #[allow(unused_variables)]
@@ -110,28 +121,52 @@ pub trait TryFromIntAttributeValue: Sized {
     }
     
     /// Attempts conversion from an attribute float value.
-    fn try_from_attribute_float_value(v: f32) -> Option<Self> {
-        // As a float, `u32::MAX` rounds up to 2^32, which is the first value that doesn't fit.
-        if v.fract() != 0.0 || v.is_sign_negative() || v >= (u32::MAX as f32) {
-            return None;
-        }
-        
-        Self::try_from_integer(v as u32)
+    fn try_from_attribute_float_value(v: f32) -> Option<Self>
+        ensures { by_whole ≡ true → result ≡ specs.then (specs.whole_number v) by_number }
+    {
+        Self::try_from_integer(whole_number(v)?)
+    }
+}
+
+/// The whole number that a float is, if it is one that fits. `-0.0` counts as negative.
+fn whole_number(v: f32) -> Option<u32>
+    ensures { result ≡ specs.whole_number v }
+{
+    // 2^32 is the first value that doesn't fit. The comparison is false for NaN too.
+    if v.is_sign_negative() || !(v < 4294967296.0) {
+        return None;
+    }
+    
+    let number = v as u32;
+    
+    // An `f64` holds both exactly, so they differ if something was cut off.
+    if f64::from(number) == f64::from(v) {
+        Some(number)
+    } else {
+        None
     }
 }
 
 /// Definitions which are associated with colors.
 pub trait Colored: Sized {
+    /// The color of each value.
+    ghost hue: { Self → ℕ };
+    /// What each color stands for, if anything.
+    ghost of_hue: { ℕ → Option Self };
+    
     /// Gets the color.
-    fn color(&self) -> u32;
+    fn color(&self) -> u32
+        ensures { result ≡ hue self.now };
     
     /// Attempts to convert a hexadecimal color.
-    fn from_color(color: u32) -> Option<Self>;
+    fn from_color(color: u32) -> Option<Self>
+        ensures { result ≡ of_hue color };
     
     /// Converts this into a hexademical color string in the format "#FFFFFF".
-    #[inline]
-    fn color_string(&self) -> String {
-        format!("#{:06X}", self.color())
+    fn color_string(&self) -> String
+        ensures { hue self.now < 2 ^ 24 → result ≡ specs.color_text (hue self.now) }
+    {
+        write_color(self.color())
     }
     
     /// Attempts to convert a hexadecimal color string.
@@ -142,11 +177,18 @@ pub trait Colored: Sized {
 
 /// Definitions which are associated with an item defindex.
 pub trait HasItemDefindex: Sized {
+    /// The defindex of each value.
+    ghost place: { Self → ℕ };
+    /// What each defindex stands for, if anything.
+    ghost of_place: { ℕ → Option Self };
+    
     /// Gets the `defindex`.
-    fn defindex(&self) -> u32;
+    fn defindex(&self) -> u32
+        ensures { result ≡ place self.now };
     
     /// Converts a `defindex` into its related item, if it exists.
-    fn from_defindex(defindex: u32) -> Option<Self>;
+    fn from_defindex(defindex: u32) -> Option<Self>
+        ensures { result ≡ of_place defindex };
 }
 
 /// A fixed set of attributes.
@@ -161,6 +203,9 @@ pub trait AttributeSet: Sized + Default {
     ghost slots: { Self → List (Option Self-Item) };
     /// Which items can't be in a set together.
     ghost clash: { Self-Item → Self-Item → Bool };
+    /// The slots of a set with nothing in it.
+    ghost blank: { List (Option Self-Item) };
+    ghost starts_blank: { (it : Self) → Self-Default.is_default it → slots it ≡ blank };
     
     /// Adds an item to the first available slot. Returns `false` if the set is full or already
     /// contains the value.
@@ -179,20 +224,30 @@ pub trait AttributeSet: Sized + Default {
     /// Adds an item to the first available slot. If it can't be in a set with one of the others, it
     /// replaces that one. Otherwise, it replaces the last item in the set if the set is full.
     /// Returns `false` if the set already contains the value.
-    fn insert_or_replace_last(&mut self, item: Self::Item) -> bool;
+    fn insert_or_replace_last(&mut self, item: Self::Item) -> bool
+        ensures { cond result Some (λ (_ : List (Option Self-Item)). None) (slots self.new) ≡ specs.forced Self-Item-PartialEq.eq clash (slots self.old) item }
+        ensures refused { result ≡ false → self.new ≡ self.old };
     
     /// Removes an item from the set. Returns whether the value was present in the set.
-    fn remove(&mut self, item: &Self::Item) -> bool;
+    fn remove(&mut self, item: &Self::Item) -> bool
+        ensures { cond result Some (λ (_ : List (Option Self-Item)). None) (slots self.new) ≡ specs.removed Self-Item-PartialEq.eq (slots self.old) item.now }
+        ensures refused { result ≡ false → self.new ≡ self.old };
     
     /// Removes and returns the item in the set, if any, that is equal to the given one.
-    fn take(&mut self, item: &Self::Item) -> Option<Self::Item>;
+    fn take(&mut self, item: &Self::Item) -> Option<Self::Item>
+        ensures { elim result [ Some _ ↦ Some (slots self.new) | None ↦ None ] ≡ specs.removed Self-Item-PartialEq.eq (slots self.old) item.now }
+        ensures taken { (it : _) → result ≡ Some it → it ≡ item.now }
+        ensures refused { result ≡ None → self.new ≡ self.old };
     
     /// Replaces an item in the set with a new item. `false` if the item was not present, or if the
     /// new item can't be in a set with the others. Then the set stays as it was.
-    fn replace(&mut self, item: &Self::Item, new_item: Self::Item) -> bool;
+    fn replace(&mut self, item: &Self::Item, new_item: Self::Item) -> bool
+        ensures { cond result Some (λ (_ : List (Option Self-Item)). None) (slots self.new) ≡ specs.replaced Self-Item-PartialEq.eq clash (slots self.old) item.now new_item }
+        ensures refused { result ≡ false → self.new ≡ self.old };
     
     /// Clears the set.
-    fn clear(&mut self);
+    fn clear(&mut self)
+        ensures { slots self.new ≡ blank };
     
     /// Gets an item from the set by index.
     fn get(&self, index: usize) -> Option<&Self::Item> {
@@ -201,22 +256,41 @@ pub trait AttributeSet: Sized + Default {
     
     /// Returns the number of elements in the set.
     #[inline]
-    fn len(&self) -> usize {
+    fn len(&self) -> usize
+        ensures { result ≡ specs.count (slots self.now) }
+    {
         // The sets are small so iteration is fine.
-        self.as_slice()
-            .iter()
-            .filter(|x| x.is_some())
-            .count()
+        let mut count = 0;
+        
+        for slot in self.as_slice() {
+            if slot.is_some() {
+                count += 1;
+            }
+        }
+        
+        count
     }
 
     /// Returns true if the set contains the given item.
-    fn contains(&self, item: &Self::Item) -> bool {
-        self.as_slice().contains(&Some(*item))
+    fn contains(&self, item: &Self::Item) -> bool
+        ensures { result ≡ specs.has_clash Self-Item-PartialEq.eq (slots self.now) item.now }
+    {
+        for slot in self.as_slice() {
+            if let Some(held) = slot {
+                if PartialEq::eq(held, item) {
+                    return true;
+                }
+            }
+        }
+        
+        false
     }
     
     /// Returns true if the set is empty.
     #[inline]
-    fn is_empty(&self) -> bool {
+    fn is_empty(&self) -> bool
+        ensures { result ≡ specs.is_zero (specs.count (slots self.now)) }
+    {
         self.len() == 0
     }
     
@@ -233,22 +307,44 @@ pub trait AttributeSet: Sized + Default {
     }
     
     /// Gets the first item in the set.
-    fn first(&self) -> Option<&Self::Item> {
-        self.iter().next()
+    fn first(&self) -> Option<&Self::Item>
+        ensures { specs.seen result ≡ specs.first_of (slots self.now) }
+    {
+        for slot in self.as_slice() {
+            if let Some(item) = slot {
+                return Some(item);
+            }
+        }
+        
+        None
     }
     
     /// Gets the last item in the set.
-    fn last(&self) -> Option<&Self::Item> {
-        self.iter().last()
+    fn last(&self) -> Option<&Self::Item>
+        ensures { specs.seen result ≡ specs.last_of (slots self.now) }
+    {
+        let mut last = None;
+        
+        for slot in self.as_slice() {
+            if let Some(item) = slot {
+                last = Some(item);
+            }
+        }
+        
+        last
     }
     
     /// Returns the items that are in `self` but not in `other`.
-    fn difference(&self, other: &Self) -> Self {
+    fn difference(&self, other: &Self) -> Self
+        ensures { slots result ≡ specs.picked clash (λ it. not (specs.has_clash Self-Item-PartialEq.eq (slots other.now) it)) (slots self.now) blank }
+    {
         let mut result = Self::default();
         
-        for s in self.iter() {
-            if !other.contains(s) {
-                result.insert(*s);
+        for slot in self.as_slice() {
+            if let Some(item) = slot {
+                if !other.contains(item) {
+                    result.insert(*item);
+                }
             }
         }
         
@@ -256,37 +352,59 @@ pub trait AttributeSet: Sized + Default {
     }
     
     /// Returns the items that are both in `self` and `other`.
-    fn intersection(&self, other: &Self) -> Self {
+    fn intersection(&self, other: &Self) -> Self
+        ensures { slots result ≡ specs.picked clash (specs.has_clash Self-Item-PartialEq.eq (slots other.now)) (slots self.now) blank }
+    {
         let mut result = Self::default();
         
-        for s in self.iter() {
-            if other.contains(s) {
-                result.insert(*s);
+        for slot in self.as_slice() {
+            if let Some(item) = slot {
+                if other.contains(item) {
+                    result.insert(*item);
+                }
             }
         }
-
+        
         result
     }
     
     /// Returns `true` if `self` has no items in common with `other`. This is equivalent to 
     /// checking for an empty intersection.
-    fn is_disjoint(&self, other: &Self) -> bool {
-        self.intersection(other).is_empty()
+    fn is_disjoint(&self, other: &Self) -> bool
+        ensures { result ≡ specs.none_in Self-Item-PartialEq.eq (slots other.now) (slots self.now) }
+    {
+        for slot in self.as_slice() {
+            if let Some(item) = slot {
+                if other.contains(item) {
+                    return false;
+                }
+            }
+        }
+        
+        true
     }
     
     /// Returns true if the set is a subset of another, i.e., other contains at least all the
     /// values in self.
-    fn is_subset(&self, other: &Self) -> bool {
-        if self.len() > other.len() {
-            return false;
+    fn is_subset(&self, other: &Self) -> bool
+        ensures { result ≡ specs.all_in Self-Item-PartialEq.eq (slots other.now) (slots self.now) }
+    {
+        for slot in self.as_slice() {
+            if let Some(item) = slot {
+                if !other.contains(item) {
+                    return false;
+                }
+            }
         }
         
-        self.iter().all(|spell| other.contains(spell))
+        true
     }
     
     /// Returns true if the set is a superset of another, i.e., self contains at least all the
     /// values in other.
-    fn is_superset(&self, other: &Self) -> bool {
+    fn is_superset(&self, other: &Self) -> bool
+        ensures { result ≡ specs.all_in Self-Item-PartialEq.eq (slots self.now) (slots other.now) }
+    {
         other.is_subset(self)
     }
     
@@ -332,24 +450,72 @@ pub trait AttributeSet: Sized + Default {
     fn as_mut_slice(&mut self) -> &mut [Option<Self::Item>];
 }
 
-// Compilation optimization.
-// See: <https://matklad.github.io/2021/07/09/inline-in-rust.html>
-fn extract_color(s: &str) -> Option<u32> {
-    let len = s.len();
-    let mut color = s;
-    
-    if len == 7 && color.starts_with('#') {
-        color = &color[1..len];
-    } else if len != 6 {
-        return None;
+const HEX_DIGITS: [char; 16] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'];
+
+/// Writes a color as "#RRGGBB". A number past 24 bits is no color, and has more digits.
+fn write_color(color: u32) -> String
+    ensures { color < 2 ^ 24 → result ≡ specs.color_text color }
+{
+    if color > 0xFFFFFF {
+        return format!("#{:X}", color);
     }
     
-    // `from_str_radix` also takes a leading `+`, which isn't part of a color.
-    if !color.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
+    let mut output = String::with_capacity(7);
     
-    u32::from_str_radix(color, 16).ok()
+    output.push('#');
+    push_hex(&mut output, (color / 65536) as u8);
+    push_hex(&mut output, (color / 256 % 256) as u8);
+    push_hex(&mut output, (color % 256) as u8);
+    output
+}
+
+/// Writes a value as two hexadecimal digits, the high one first.
+#[total]
+fn push_hex(output: &mut String, value: u8)
+    ensures { output.new ≡ output.old ++ specs.hex_pair value }
+{
+    output.push(HEX_DIGITS[(value / 16) as usize]);
+    output.push(HEX_DIGITS[(value % 16) as usize]);
+}
+
+/// Reads "#RRGGBB", where the `#` may be left out. Nothing but hexadecimal digits is taken: `u32::from_str_radix`, which
+/// tf2-enum uses here, also takes a leading `+`.
+#[total]
+fn extract_color(s: &str) -> Option<u32>
+    ensures { result ≡ specs.read_color s.now }
+{
+    let digits = match s.as_bytes() {
+        [b'#', digits @ ..] => digits,
+        digits => digits,
+    };
+    
+    match *digits {
+        [r1, r2, g1, g2, b1, b2] => Some(hex_pair(r1, r2)? * 65536 + hex_pair(g1, g2)? * 256 + hex_pair(b1, b2)?),
+        _ => None,
+    }
+}
+
+/// Reads two hexadecimal digits, the high one first.
+#[total]
+fn hex_pair(high: u8, low: u8) -> Option<u32>
+    ensures { result ≡ specs.read_pair high low }
+    ensures small { (value : _) → result ≡ Some value → value < 256 }
+{
+    Some(hex_digit(high)? * 16 + hex_digit(low)?)
+}
+
+/// Reads a hexadecimal digit, in either case.
+#[total]
+fn hex_digit(byte: u8) -> Option<u32>
+    ensures { result ≡ specs.read_digit byte }
+    ensures small { (value : _) → result ≡ Some value → value < 16 }
+{
+    match byte {
+        b'0'..=b'9' => Some((byte - b'0') as u32),
+        b'A'..=b'F' => Some((byte - b'A' + 10) as u32),
+        b'a'..=b'f' => Some((byte - b'a' + 10) as u32),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -369,15 +535,17 @@ mod tests {
     
     #[test]
     fn regression_a_float_past_the_last_integer_is_refused() {
-        struct Any(u32);
+        struct Any { number: u32 }
         
         impl TryFromIntAttributeValue for Any {
+            ghost by_number = { λ n. Some (record { number = n; }) };
+            
             fn try_from_integer(value: u32) -> Option<Self> {
-                Some(Any(value))
+                Some(Any { number: value })
             }
         }
         
         assert!(Any::try_from_attribute_float_value(4294967296.0).is_none());
-        assert_eq!(Any::try_from_attribute_float_value(16.0).map(|any| any.0), Some(16));
+        assert_eq!(Any::try_from_attribute_float_value(16.0).map(|any| any.number), Some(16));
     }
 }

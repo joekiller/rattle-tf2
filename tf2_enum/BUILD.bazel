@@ -7,6 +7,7 @@ rattle_library(
     # Its tables of attributes are constants that hold text.
     const_eval = True,
     deps = [
+        "//float_facts",
         "@rattle_extras//repr_enum",
         "@rattle//library/std",
     ],

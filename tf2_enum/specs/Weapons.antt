@@ -1,0 +1,144 @@
+-- Who uses each stock weapon, and in which slot.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_enum.specs.Names use class
+from Rattle.tf2_enum.types use class-Class as Class
+from Rattle.tf2_enum.types use item_slot-ItemSlot as ItemSlot
+from Rattle.tf2_enum.types use stock_weapon-StockWeapon as StockWeapon
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+-- ---- Numbers that tell them apart
+
+abbrev pub weapon_place : StockWeapon → ℕ
+weapon_place StockWeapon.Bat = 0
+weapon_place StockWeapon.Bottle = 1
+weapon_place StockWeapon.FireAxe = 2
+weapon_place StockWeapon.Kukri = 3
+weapon_place StockWeapon.Knife = 4
+weapon_place StockWeapon.Fists = 5
+weapon_place StockWeapon.Shovel = 6
+weapon_place StockWeapon.Wrench = 7
+weapon_place StockWeapon.Bonesaw = 8
+weapon_place StockWeapon.Shotgun = 9
+weapon_place StockWeapon.Scattergun = 10
+weapon_place StockWeapon.SniperRifle = 11
+weapon_place StockWeapon.Minigun = 12
+weapon_place StockWeapon.SMG = 13
+weapon_place StockWeapon.SyringeGun = 14
+weapon_place StockWeapon.RocketLauncher = 15
+weapon_place StockWeapon.GrenadeLauncher = 16
+weapon_place StockWeapon.StickybombLauncher = 17
+weapon_place StockWeapon.FlameThrower = 18
+weapon_place StockWeapon.Pistol = 19
+weapon_place StockWeapon.Revolver = 20
+weapon_place StockWeapon.ConstructionPDA = 21
+weapon_place StockWeapon.DestructionPDA = 22
+weapon_place StockWeapon.DisguiseKit = 23
+weapon_place StockWeapon.PDA = 24
+weapon_place StockWeapon.MediGun = 25
+weapon_place StockWeapon.InvisWatch = 26
+
+abbrev pub slot_place : ItemSlot → ℕ
+slot_place ItemSlot.Melee = 0
+slot_place ItemSlot.Primary = 1
+slot_place ItemSlot.Secondary = 2
+slot_place ItemSlot.PDA = 3
+slot_place ItemSlot.PDA2 = 4
+slot_place ItemSlot.Building = 5
+slot_place ItemSlot.Misc = 6
+slot_place ItemSlot.Taunt = 7
+slot_place ItemSlot.Action = 8
+slot_place ItemSlot.Utility = 9
+slot_place ItemSlot.Quest = 10
+
+abbrev pub has_weapon : (weapon : StockWeapon) → List StockWeapon → Bool
+has_weapon weapon [] = false
+has_weapon weapon (it ∷ rest) = eqb (weapon_place it) (weapon_place weapon) || has_weapon weapon rest
+
+abbrev pub has_class : (it : Class) → List Class → Bool
+has_class it [] = false
+has_class it (first ∷ rest) = eqb (class first) (class it) || has_class it rest
+
+-- ---- Items
+
+-- The last number, if there is more than one. Of a stock weapon's items, it is the one that can be in an inventory.
+abbrev pub last_of_several : List ℕ → Option ℕ
+last_of_several [] = none
+last_of_several (_ ∷ []) = none
+last_of_several (_ ∷ second ∷ []) = some second
+last_of_several (_ ∷ second ∷ third ∷ rest) = last_of_several (second ∷ third ∷ rest)
+
+-- ---- Classes
+
+abbrev pub uses : Class → StockWeapon → Bool
+uses Class.Scout StockWeapon.Bat = true
+uses Class.Scout StockWeapon.Scattergun = true
+uses Class.Scout StockWeapon.Pistol = true
+uses Class.Sniper StockWeapon.Kukri = true
+uses Class.Sniper StockWeapon.SniperRifle = true
+uses Class.Sniper StockWeapon.SMG = true
+uses Class.Soldier StockWeapon.Shovel = true
+uses Class.Soldier StockWeapon.Shotgun = true
+uses Class.Soldier StockWeapon.RocketLauncher = true
+uses Class.Demoman StockWeapon.Bottle = true
+uses Class.Demoman StockWeapon.GrenadeLauncher = true
+uses Class.Demoman StockWeapon.StickybombLauncher = true
+uses Class.Medic StockWeapon.Bonesaw = true
+uses Class.Medic StockWeapon.SyringeGun = true
+uses Class.Medic StockWeapon.MediGun = true
+uses Class.Heavy StockWeapon.Fists = true
+uses Class.Heavy StockWeapon.Shotgun = true
+uses Class.Heavy StockWeapon.Minigun = true
+uses Class.Pyro StockWeapon.FireAxe = true
+uses Class.Pyro StockWeapon.Shotgun = true
+uses Class.Pyro StockWeapon.FlameThrower = true
+uses Class.Spy StockWeapon.Knife = true
+uses Class.Spy StockWeapon.Revolver = true
+uses Class.Spy StockWeapon.DisguiseKit = true
+uses Class.Spy StockWeapon.InvisWatch = true
+uses Class.Engineer StockWeapon.Wrench = true
+uses Class.Engineer StockWeapon.Shotgun = true
+uses Class.Engineer StockWeapon.Pistol = true
+uses Class.Engineer StockWeapon.ConstructionPDA = true
+uses Class.Engineer StockWeapon.DestructionPDA = true
+uses Class.Engineer StockWeapon.PDA = true
+uses _ _ = false
+
+-- ---- Slots
+
+-- The Shotgun is both a primary and a secondary weapon. This is its slot for most classes.
+abbrev pub weapon_slot : StockWeapon → ItemSlot
+weapon_slot StockWeapon.Bat = ItemSlot.Melee
+weapon_slot StockWeapon.Bottle = ItemSlot.Melee
+weapon_slot StockWeapon.FireAxe = ItemSlot.Melee
+weapon_slot StockWeapon.Kukri = ItemSlot.Melee
+weapon_slot StockWeapon.Knife = ItemSlot.Melee
+weapon_slot StockWeapon.Fists = ItemSlot.Melee
+weapon_slot StockWeapon.Shovel = ItemSlot.Melee
+weapon_slot StockWeapon.Wrench = ItemSlot.Melee
+weapon_slot StockWeapon.Bonesaw = ItemSlot.Melee
+weapon_slot StockWeapon.Shotgun = ItemSlot.Secondary
+weapon_slot StockWeapon.Scattergun = ItemSlot.Primary
+weapon_slot StockWeapon.SniperRifle = ItemSlot.Primary
+weapon_slot StockWeapon.Minigun = ItemSlot.Primary
+weapon_slot StockWeapon.SMG = ItemSlot.Secondary
+weapon_slot StockWeapon.SyringeGun = ItemSlot.Primary
+weapon_slot StockWeapon.RocketLauncher = ItemSlot.Primary
+weapon_slot StockWeapon.GrenadeLauncher = ItemSlot.Primary
+weapon_slot StockWeapon.StickybombLauncher = ItemSlot.Secondary
+weapon_slot StockWeapon.FlameThrower = ItemSlot.Primary
+weapon_slot StockWeapon.Pistol = ItemSlot.Secondary
+weapon_slot StockWeapon.Revolver = ItemSlot.Primary
+weapon_slot StockWeapon.ConstructionPDA = ItemSlot.PDA
+weapon_slot StockWeapon.DestructionPDA = ItemSlot.PDA2
+weapon_slot StockWeapon.DisguiseKit = ItemSlot.PDA
+weapon_slot StockWeapon.PDA = ItemSlot.Building
+weapon_slot StockWeapon.MediGun = ItemSlot.Secondary
+weapon_slot StockWeapon.InvisWatch = ItemSlot.PDA2
+
+abbrev pub fits_slot : StockWeapon → ItemSlot → Bool
+fits_slot StockWeapon.Shotgun ItemSlot.Primary = true
+fits_slot weapon slot = eqb (slot_place (weapon_slot weapon)) (slot_place slot)

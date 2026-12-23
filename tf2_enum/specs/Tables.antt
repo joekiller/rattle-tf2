@@ -1,0 +1,219 @@
+-- The colors and the items of the enums, as the source has them. The laws in `lemmas/Tables.antt` say how they fit
+-- together; that a number here is the game's own is only data.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_enum.types use grade-Grade as Grade
+from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_enum.types use stock_weapon-StockWeapon as StockWeapon
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub is_in : List ℕ → (n : ℕ) → Bool
+is_in [] n = false
+is_in (it ∷ rest) n = eqb it n || is_in rest n
+
+abbrev pub first_number : List ℕ → ℕ
+first_number [] = 0
+first_number (it ∷ _) = it
+
+-- The color of each quality.
+abbrev pub quality_color : Quality → ℕ
+quality_color Quality.Normal = 11711154
+quality_color Quality.Genuine = 5076053
+quality_color Quality.Rarity2 = 16777215
+quality_color Quality.Vintage = 4678289
+quality_color Quality.Rarity3 = 16777215
+quality_color Quality.Unusual = 8802476
+quality_color Quality.Unique = 16766720
+quality_color Quality.Community = 7385162
+quality_color Quality.Valve = 5638207
+quality_color Quality.SelfMade = 7385162
+quality_color Quality.Customized = 16777215
+quality_color Quality.Strange = 13593138
+quality_color Quality.Completed = 16777215
+quality_color Quality.Haunted = 3732395
+quality_color Quality.Collectors = 11141120
+quality_color Quality.DecoratedWeapon = 16448250
+
+-- What can be read back. Of variants that share one, only the one here is.
+abbrev pub quality_by_color : List Quality
+quality_by_color = [
+    Quality.Normal, Quality.Genuine, Quality.Vintage, Quality.Unusual, Quality.Unique, Quality.Valve,
+    Quality.SelfMade, Quality.Strange, Quality.Haunted, Quality.Collectors, Quality.DecoratedWeapon
+  ]
+
+-- The color of each grade.
+abbrev pub grade_color : Grade → ℕ
+grade_color Grade.Civilian = 11584473
+grade_color Grade.Freelance = 6199513
+grade_color Grade.Mercenary = 4942335
+grade_color Grade.Commando = 8931327
+grade_color Grade.Assassin = 13839590
+grade_color Grade.Elite = 15420235
+
+-- What can be read back.
+abbrev pub grade_by_color : List Grade
+grade_by_color = [
+    Grade.Civilian, Grade.Freelance, Grade.Mercenary, Grade.Commando, Grade.Assassin, Grade.Elite
+  ]
+
+-- The item that each paint is.
+abbrev pub paint_defindex : Paint → ℕ
+paint_defindex Paint.AColorSimilarToSlate = 5052
+paint_defindex Paint.ADeepCommitmentToPurple = 5031
+paint_defindex Paint.ADistinctiveLackOfHue = 5040
+paint_defindex Paint.AMannsMint = 5076
+paint_defindex Paint.AfterEight = 5077
+paint_defindex Paint.AgedMoustacheGrey = 5038
+paint_defindex Paint.AnExtraordinaryAbundanceOfTinge = 5039
+paint_defindex Paint.AustraliumGold = 5037
+paint_defindex Paint.ColorNo216190216 = 5030
+paint_defindex Paint.DarkSalmonInjustice = 5056
+paint_defindex Paint.DrablyOlive = 5053
+paint_defindex Paint.IndubitablyGreen = 5027
+paint_defindex Paint.MannCoOrange = 5032
+paint_defindex Paint.Muskelmannbraun = 5033
+paint_defindex Paint.NobleHattersViolet = 5029
+paint_defindex Paint.PeculiarlyDrabTincture = 5034
+paint_defindex Paint.PinkAsHell = 5051
+paint_defindex Paint.RadiganConagherBrown = 5035
+paint_defindex Paint.TheBitterTasteOfDefeatAndLime = 5054
+paint_defindex Paint.TheColorOfAGentlemannsBusinessPants = 5055
+paint_defindex Paint.YeOldeRusticColour = 5036
+paint_defindex Paint.ZepheniahsGreed = 5028
+paint_defindex Paint.AnAirOfDebonair = 5063
+paint_defindex Paint.BalaclavasAreForever = 5062
+paint_defindex Paint.CreamSpirit = 5065
+paint_defindex Paint.OperatorsOveralls = 5060
+paint_defindex Paint.TeamSpirit = 5046
+paint_defindex Paint.TheValueOfTeamwork = 5064
+paint_defindex Paint.WaterloggedLabCoat = 5061
+
+-- What can be read back.
+abbrev pub paint_by_defindex : List Paint
+paint_by_defindex = [
+    Paint.AColorSimilarToSlate, Paint.ADeepCommitmentToPurple, Paint.ADistinctiveLackOfHue, Paint.AMannsMint,
+    Paint.AfterEight, Paint.AgedMoustacheGrey, Paint.AnExtraordinaryAbundanceOfTinge, Paint.AustraliumGold,
+    Paint.ColorNo216190216, Paint.DarkSalmonInjustice, Paint.DrablyOlive, Paint.IndubitablyGreen,
+    Paint.MannCoOrange, Paint.Muskelmannbraun, Paint.NobleHattersViolet, Paint.PeculiarlyDrabTincture,
+    Paint.PinkAsHell, Paint.RadiganConagherBrown, Paint.TheBitterTasteOfDefeatAndLime,
+    Paint.TheColorOfAGentlemannsBusinessPants, Paint.YeOldeRusticColour, Paint.ZepheniahsGreed,
+    Paint.AnAirOfDebonair, Paint.BalaclavasAreForever, Paint.CreamSpirit, Paint.OperatorsOveralls,
+    Paint.TeamSpirit, Paint.TheValueOfTeamwork, Paint.WaterloggedLabCoat
+  ]
+
+-- The item that each strange part is.
+abbrev pub strange_part_defindex : StrangePart → ℕ
+strange_part_defindex StrangePart.ScoutsKilled = 6003
+strange_part_defindex StrangePart.SnipersKilled = 6005
+strange_part_defindex StrangePart.SoldiersKilled = 6002
+strange_part_defindex StrangePart.DemomenKilled = 6001
+strange_part_defindex StrangePart.HeaviesKilled = 6000
+strange_part_defindex StrangePart.PyrosKilled = 6006
+strange_part_defindex StrangePart.SpiesKilled = 6008
+strange_part_defindex StrangePart.EngineersKilled = 6004
+strange_part_defindex StrangePart.MedicsKilled = 6007
+strange_part_defindex StrangePart.BuildingsDestroyed = 6009
+strange_part_defindex StrangePart.ProjectilesReflected = 6010
+strange_part_defindex StrangePart.HeadshotKills = 6011
+strange_part_defindex StrangePart.AirborneEnemyKills = 6012
+strange_part_defindex StrangePart.GibKills = 6013
+strange_part_defindex StrangePart.KillsUnderAFullMoon = 6015
+strange_part_defindex StrangePart.Dominations = 6016
+strange_part_defindex StrangePart.Revenges = 6018
+strange_part_defindex StrangePart.PosthumousKills = 6019
+strange_part_defindex StrangePart.TeammatesExtinguished = 6020
+strange_part_defindex StrangePart.CriticalKills = 6021
+strange_part_defindex StrangePart.KillsWhileExplosiveJumping = 6022
+strange_part_defindex StrangePart.SappersRemoved = 6025
+strange_part_defindex StrangePart.CloakedSpiesKilled = 6024
+strange_part_defindex StrangePart.MedicsKilledThatHaveFullUberCharge = 6023
+strange_part_defindex StrangePart.RobotsDestroyed = 6026
+strange_part_defindex StrangePart.GiantRobotsDestroyed = 6028
+strange_part_defindex StrangePart.KillsWhileLowHealth = 6032
+strange_part_defindex StrangePart.KillsDuringHalloween = 6033
+strange_part_defindex StrangePart.RobotsKilledDuringHalloween = 6034
+strange_part_defindex StrangePart.DefenderKills = 6035
+strange_part_defindex StrangePart.SubmergedEnemyKills = 6036
+strange_part_defindex StrangePart.KillsWhileInvulnUberCharged = 6037
+strange_part_defindex StrangePart.TanksDestroyed = 6038
+strange_part_defindex StrangePart.LongDistanceKills = 6039
+strange_part_defindex StrangePart.KillsDuringVictoryTime = 6041
+strange_part_defindex StrangePart.RobotScoutsDestroyed = 6042
+strange_part_defindex StrangePart.RobotSpiesDestroyed = 6048
+strange_part_defindex StrangePart.TauntKills = 6051
+strange_part_defindex StrangePart.UnusualWearingPlayerKills = 6052
+strange_part_defindex StrangePart.BurningPlayerKills = 6053
+strange_part_defindex StrangePart.KillstreaksEnded = 6054
+strange_part_defindex StrangePart.FreezecamTauntAppearances = 6055
+strange_part_defindex StrangePart.DamageDealt = 6056
+strange_part_defindex StrangePart.FiresSurvived = 6057
+strange_part_defindex StrangePart.AlliedHealingDone = 6058
+strange_part_defindex StrangePart.PointBlankKills = 6059
+strange_part_defindex StrangePart.Kills = 6060
+strange_part_defindex StrangePart.FullHealthKills = 6061
+strange_part_defindex StrangePart.TauntingPlayerKills = 6062
+strange_part_defindex StrangePart.NotCritNorMiniCritKills = 6063
+strange_part_defindex StrangePart.PlayerHits = 6064
+strange_part_defindex StrangePart.Assists = 6065
+
+-- What can be read back.
+abbrev pub strange_part_by_defindex : List StrangePart
+strange_part_by_defindex = [
+    StrangePart.ScoutsKilled, StrangePart.SnipersKilled, StrangePart.SoldiersKilled,
+    StrangePart.DemomenKilled, StrangePart.HeaviesKilled, StrangePart.PyrosKilled, StrangePart.SpiesKilled,
+    StrangePart.EngineersKilled, StrangePart.MedicsKilled, StrangePart.BuildingsDestroyed,
+    StrangePart.ProjectilesReflected, StrangePart.HeadshotKills, StrangePart.AirborneEnemyKills,
+    StrangePart.GibKills, StrangePart.KillsUnderAFullMoon, StrangePart.Dominations, StrangePart.Revenges,
+    StrangePart.PosthumousKills, StrangePart.TeammatesExtinguished, StrangePart.CriticalKills,
+    StrangePart.KillsWhileExplosiveJumping, StrangePart.SappersRemoved, StrangePart.CloakedSpiesKilled,
+    StrangePart.MedicsKilledThatHaveFullUberCharge, StrangePart.RobotsDestroyed,
+    StrangePart.GiantRobotsDestroyed, StrangePart.KillsWhileLowHealth, StrangePart.KillsDuringHalloween,
+    StrangePart.RobotsKilledDuringHalloween, StrangePart.DefenderKills, StrangePart.SubmergedEnemyKills,
+    StrangePart.KillsWhileInvulnUberCharged, StrangePart.TanksDestroyed, StrangePart.LongDistanceKills,
+    StrangePart.KillsDuringVictoryTime, StrangePart.RobotScoutsDestroyed, StrangePart.RobotSpiesDestroyed,
+    StrangePart.TauntKills, StrangePart.UnusualWearingPlayerKills, StrangePart.BurningPlayerKills,
+    StrangePart.KillstreaksEnded, StrangePart.FreezecamTauntAppearances, StrangePart.DamageDealt,
+    StrangePart.FiresSurvived, StrangePart.AlliedHealingDone, StrangePart.PointBlankKills, StrangePart.Kills,
+    StrangePart.FullHealthKills, StrangePart.TauntingPlayerKills, StrangePart.NotCritNorMiniCritKills,
+    StrangePart.PlayerHits, StrangePart.Assists
+  ]
+
+-- The items that each stock weapon is. The first is the one that the game gives out.
+abbrev pub stock_weapon_defindexes : StockWeapon → List ℕ
+stock_weapon_defindexes StockWeapon.Bat = [ 0, 190 ]
+stock_weapon_defindexes StockWeapon.Bottle = [ 1, 191 ]
+stock_weapon_defindexes StockWeapon.FireAxe = [ 2, 192 ]
+stock_weapon_defindexes StockWeapon.Kukri = [ 3, 193 ]
+stock_weapon_defindexes StockWeapon.Knife = [ 4, 194 ]
+stock_weapon_defindexes StockWeapon.Fists = [ 5, 195 ]
+stock_weapon_defindexes StockWeapon.Shovel = [ 6, 196 ]
+stock_weapon_defindexes StockWeapon.Wrench = [ 7, 197 ]
+stock_weapon_defindexes StockWeapon.Bonesaw = [ 8, 198 ]
+stock_weapon_defindexes StockWeapon.Shotgun = [ 9, 10, 11, 12, 199 ]
+stock_weapon_defindexes StockWeapon.Scattergun = [ 13, 200 ]
+stock_weapon_defindexes StockWeapon.SniperRifle = [ 14, 201 ]
+stock_weapon_defindexes StockWeapon.Minigun = [ 15, 202 ]
+stock_weapon_defindexes StockWeapon.SMG = [ 16, 203 ]
+stock_weapon_defindexes StockWeapon.SyringeGun = [ 17, 204 ]
+stock_weapon_defindexes StockWeapon.RocketLauncher = [ 18, 205 ]
+stock_weapon_defindexes StockWeapon.GrenadeLauncher = [ 19, 206 ]
+stock_weapon_defindexes StockWeapon.StickybombLauncher = [ 20, 207 ]
+stock_weapon_defindexes StockWeapon.FlameThrower = [ 21, 208 ]
+stock_weapon_defindexes StockWeapon.Pistol = [ 22, 23, 209 ]
+stock_weapon_defindexes StockWeapon.Revolver = [ 24, 210 ]
+stock_weapon_defindexes StockWeapon.ConstructionPDA = [ 25, 737 ]
+stock_weapon_defindexes StockWeapon.DestructionPDA = [ 26 ]
+stock_weapon_defindexes StockWeapon.DisguiseKit = [ 27 ]
+stock_weapon_defindexes StockWeapon.PDA = [ 28 ]
+stock_weapon_defindexes StockWeapon.MediGun = [ 29, 211 ]
+stock_weapon_defindexes StockWeapon.InvisWatch = [ 30, 212 ]
+
+-- The first of them with this item.
+abbrev pub with_item : List StockWeapon → (n : ℕ) → Option StockWeapon
+with_item [] n = none
+with_item (it ∷ rest) n = cond (is_in (stock_weapon_defindexes it) n) (some it) (with_item rest n)

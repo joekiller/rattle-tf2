@@ -1,0 +1,97 @@
+-- Two ways to number the variants of an enum tell the same ones apart.
+from RattleGenerated.Prelude use ThisTarget
+mod Places ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_enum.contracts use strange_part-StrangePart-impl-PartialEq-derived
+from Rattle.tf2_enum.specs use in_one_place, numbered, part_place, same_part, strange_part, strange_part_all, strange_part_found
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from native.Bool use eqb
+from std.Bool use Bool, false, true
+from std.List use List
+from std.Option use Option, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Finds : {A : Type 0} (key : A → ℕ) (all : List A) → Type 0
+Finds {A} key all = (it : A) → numbered key all (key it) ≡ some it
+
+one_key : {A : Type 0} (key : A → ℕ) (all : List A) → Finds key all → (a b : A) → key a ≡ key b → a ≡ b
+one_key key all finds a b same =
+    let is : some a ≡ some b = sym (finds a) ∙ ap (numbered key all) same ∙ finds b in
+    grind only (is)
+
+pub same_keys : {A : Type 0} (f g : A → ℕ) (all : List A) → Finds f all → Finds g all → (a b : A)
+    → eqb (f a) (f b) ≡ eqb (g a) (g b)
+same_keys f g all f_finds g_finds a b = go _ _ refl refl
+  where
+    go : (first second : Bool) → eqb (f a) (f b) ≡ first → eqb (g a) (g b) ≡ second → eqb (f a) (f b) ≡ eqb (g a) (g b)
+    go true true one two = one ∙ sym two
+    go false false one two = one ∙ sym two
+    go true false one two =
+        let same = one_key f all f_finds a b (grind only (one)) in absurd (grind only (same, two))
+    go false true one two =
+        let same = one_key g all g_finds a b (grind only (two)) in absurd (grind only (same, one))
+
+pub part_place_found : Finds part_place strange_part_all
+part_place_found StrangePart.ScoutsKilled = refl
+part_place_found StrangePart.SnipersKilled = refl
+part_place_found StrangePart.SoldiersKilled = refl
+part_place_found StrangePart.DemomenKilled = refl
+part_place_found StrangePart.HeaviesKilled = refl
+part_place_found StrangePart.PyrosKilled = refl
+part_place_found StrangePart.SpiesKilled = refl
+part_place_found StrangePart.EngineersKilled = refl
+part_place_found StrangePart.MedicsKilled = refl
+part_place_found StrangePart.BuildingsDestroyed = refl
+part_place_found StrangePart.ProjectilesReflected = refl
+part_place_found StrangePart.HeadshotKills = refl
+part_place_found StrangePart.AirborneEnemyKills = refl
+part_place_found StrangePart.GibKills = refl
+part_place_found StrangePart.KillsUnderAFullMoon = refl
+part_place_found StrangePart.Dominations = refl
+part_place_found StrangePart.Revenges = refl
+part_place_found StrangePart.PosthumousKills = refl
+part_place_found StrangePart.TeammatesExtinguished = refl
+part_place_found StrangePart.CriticalKills = refl
+part_place_found StrangePart.KillsWhileExplosiveJumping = refl
+part_place_found StrangePart.SappersRemoved = refl
+part_place_found StrangePart.CloakedSpiesKilled = refl
+part_place_found StrangePart.MedicsKilledThatHaveFullUberCharge = refl
+part_place_found StrangePart.RobotsDestroyed = refl
+part_place_found StrangePart.GiantRobotsDestroyed = refl
+part_place_found StrangePart.KillsWhileLowHealth = refl
+part_place_found StrangePart.KillsDuringHalloween = refl
+part_place_found StrangePart.RobotsKilledDuringHalloween = refl
+part_place_found StrangePart.DefenderKills = refl
+part_place_found StrangePart.SubmergedEnemyKills = refl
+part_place_found StrangePart.KillsWhileInvulnUberCharged = refl
+part_place_found StrangePart.TanksDestroyed = refl
+part_place_found StrangePart.LongDistanceKills = refl
+part_place_found StrangePart.KillsDuringVictoryTime = refl
+part_place_found StrangePart.RobotScoutsDestroyed = refl
+part_place_found StrangePart.RobotSpiesDestroyed = refl
+part_place_found StrangePart.TauntKills = refl
+part_place_found StrangePart.UnusualWearingPlayerKills = refl
+part_place_found StrangePart.BurningPlayerKills = refl
+part_place_found StrangePart.KillstreaksEnded = refl
+part_place_found StrangePart.FreezecamTauntAppearances = refl
+part_place_found StrangePart.DamageDealt = refl
+part_place_found StrangePart.FiresSurvived = refl
+part_place_found StrangePart.AlliedHealingDone = refl
+part_place_found StrangePart.PointBlankKills = refl
+part_place_found StrangePart.Kills = refl
+part_place_found StrangePart.FullHealthKills = refl
+part_place_found StrangePart.TauntingPlayerKills = refl
+part_place_found StrangePart.NotCritNorMiniCritKills = refl
+part_place_found StrangePart.PlayerHits = refl
+part_place_found StrangePart.Assists = refl
+
+pub same_places : (a b : StrangePart) → same_part a b ≡ in_one_place a b
+same_places = same_keys strange_part part_place strange_part_all strange_part_found part_place_found
+
+-- What the derived `==` gives.
+pub is_equal {𝓁} : (a b : StrangePart) → (strange_part-StrangePart-impl-PartialEq-derived {𝓁}).eq a b ≡ in_one_place a b
+is_equal a b = grind
+
+pub equal {𝓁} : in_one_place ≡ (strange_part-StrangePart-impl-PartialEq-derived {𝓁}).eq
+equal = λ i a b. sym (is_equal {𝓁} a b) i

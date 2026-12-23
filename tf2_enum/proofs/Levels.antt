@@ -1,0 +1,67 @@
+-- The level that a score reaches.
+from RattleGenerated.Prelude use ThisTarget
+mod Levels ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌
+from Rattle.tf2_enum.specs use AreNumbered, each_score, level_of, level_scores
+from Rattle.tf2_enum.types use item_level-ItemLevel as ItemLevel
+from Rattle.tf2_enum.types use item_level-Level as Level
+from RattleIntegers.Integer use ltb_ℤ, ℤ
+from native.List use drop, get_elem?, length
+from std.Bool use false, true
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use refl, subst, sym, ◌≡◌
+
+pub one_more : (levels : List Level) (i : ℕ) (it : Level) (score : ℤ)
+    → get_elem? levels i ≡ some it → i + 1 < length levels → ltb_ℤ score it.required_score ≡ false
+    → level_of (each_score (drop i levels)) score ≡ suc (level_of (each_score (drop (suc i) levels)) score)
+one_more [] _ _ _ _ more _ = grind only (more)
+one_more (_ ∷ []) _ _ _ _ more _ = grind only (more)
+one_more (it ∷ (second ∷ rest)) zero _ score is _ reached = grind only (is, reached)
+one_more (_ ∷ (second ∷ rest)) (suc i) it score is more reached = one_more (second ∷ rest) i it score is omega reached
+
+pub no_more : (levels : List Level) (i : ℕ) (it : Level) (score : ℤ)
+    → get_elem? levels i ≡ some it → ltb_ℤ score it.required_score ≡ true
+    → level_of (each_score (drop i levels)) score ≡ 0
+no_more [] _ _ _ is _ = grind only (is)
+no_more (it ∷ []) zero _ score is short = refl
+no_more (it ∷ (second ∷ rest)) zero _ score is short = grind only (is, short)
+no_more (_ ∷ rest) (suc i) it score is short = no_more rest i it score is short
+
+pub counted : (levels : List Level) (i n : ℕ) (it : Level) (score : ℤ) (all : ℕ)
+    → get_elem? levels i ≡ some it → i + 1 < length levels → ltb_ℤ score it.required_score ≡ false → n ≡ i + 1
+    → i + level_of (each_score (drop i levels)) score ≡ all → n + level_of (each_score (drop n levels)) score ≡ all
+counted levels i n it score all is more reached next before =
+    let step = one_more levels i it score is more reached in
+    let there : n ≡ suc i = omega in
+    subst (λ m. m + level_of (each_score (drop m levels)) score ≡ all) (sym there) omega
+
+pub at_last : (levels : List Level) (i : ℕ) (score : ℤ) → i + 1 ≡ length levels → level_of (each_score (drop i levels)) score ≡ 0
+at_last [] _ _ is = grind only (is)
+at_last (_ ∷ []) zero _ _ = refl
+at_last (_ ∷ (_ ∷ _)) zero _ is = grind only (is)
+at_last (_ ∷ rest) (suc i) score is = at_last rest i score omega
+
+pub number_is : (levels : List Level) (first i : ℕ) (it : Level) → AreNumbered first levels → get_elem? levels i ≡ some it → it.level ≡ first + i
+number_is [] _ _ _ _ is = grind only (is)
+number_is (_ ∷ _) first zero it (same, _) is = grind only (same, is)
+number_is (_ ∷ rest) first (suc i) it (_, others) is =
+    let there = number_is rest (suc first) i it others is in omega
+
+pub some_level : (levels : List Level) (it : ItemLevel) → each_score levels ≡ level_scores it → 0 < length levels
+some_level (_ ∷ _) _ _ = omega
+some_level [] ItemLevel.KillEaterRank is = grind only (is)
+some_level [] ItemLevel.SpiritOfGivingRank is = grind only (is)
+some_level [] ItemLevel.KillEaterHolidayPunchRank is = grind only (is)
+some_level [] ItemLevel.KillEaterManTreadsRank is = grind only (is)
+some_level [] ItemLevel.KillEaterSapperRank is = grind only (is)
+some_level [] ItemLevel.KillEaterRobotsKilledRank is = grind only (is)
+some_level [] ItemLevel.KillEaterTimeCloakedRank is = grind only (is)
+some_level [] ItemLevel.KillEaterHealthGivenRank is = grind only (is)
+some_level [] ItemLevel.KillEaterPointsScored is = grind only (is)
+some_level [] ItemLevel.JournalDuckBadge is = grind only (is)
+some_level [] ItemLevel.KillEaterOperationContractRank is = grind only (is)
+some_level [] ItemLevel.KillEaterHalloweenSoulsRank is = grind only (is)
+some_level [] ItemLevel.KillEaterContractPointsEarnedRank is = grind only (is)
+some_level [] ItemLevel.KillEaterBackstabsAbsorbed is = grind only (is)

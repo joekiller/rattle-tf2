@@ -9,9 +9,11 @@ use crate::{
     StrangePart,
 };
 use crate::error::InsertError;
+use crate::spell_set::in_order;
 use std::fmt;
 use std::cmp::Ordering;
-use std::hash::{Hash, Hasher};
+use std::hash::Hasher;
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use std::ops::{BitAnd, Sub};
 
 const STRANGE_PART_COUNT: usize = 3;
@@ -58,10 +60,19 @@ const STRANGE_PART_COUNT: usize = 3;
 ///     println!("{}", strange_part.strange_part_name());
 /// }
 /// ```
-#[derive(Default, Clone, Copy, Eq)]
+#[derive(Clone, Copy)]
 pub struct StrangePartSet {
     inner: [Option<StrangePart>; STRANGE_PART_COUNT],
     ghost slot_count: { length inner ≡ 3 },
+}
+
+impl Default for StrangePartSet {
+    ghost is_default = { λ it. it.inner ≡ None ∷ None ∷ None ∷ [] };
+    
+    #[total]
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl StrangePartSet {
@@ -92,7 +103,10 @@ impl StrangePartSet {
     /// 
     /// assert_eq!(strange_parts.len(), 1);
     /// ```
-    pub fn single(strange_part: StrangePart) -> Self {
+    #[total]
+    pub fn single(strange_part: StrangePart) -> Self
+        ensures { specs.Tidies specs.same_part (Some strange_part ∷ (None ∷ (None ∷ []))) (specs.lasts specs.same_part (Some strange_part ∷ (None ∷ (None ∷ [])))) result.inner }
+    {
         Self::from([
             Some(strange_part),
             None,
@@ -115,10 +129,13 @@ impl StrangePartSet {
     /// 
     /// assert_eq!(strange_parts.len(), 2);
     /// ```
+    #[total]
     pub fn double(
         strange_part1: StrangePart,
         strange_part2: StrangePart,
-    ) -> Self {
+    ) -> Self
+        ensures { specs.Tidies specs.same_part (Some strange_part1 ∷ (Some strange_part2 ∷ (None ∷ []))) (specs.lasts specs.same_part (Some strange_part1 ∷ (Some strange_part2 ∷ (None ∷ [])))) result.inner }
+    {
         Self::from([
             Some(strange_part1),
             Some(strange_part2),
@@ -142,16 +159,34 @@ impl StrangePartSet {
     /// 
     /// assert_eq!(strange_parts.len(), 3);
     /// ```
+    #[total]
     pub fn triple(
         strange_part1: StrangePart,
         strange_part2: StrangePart,
         strange_part3: StrangePart,
-    ) -> Self {
+    ) -> Self
+        ensures { specs.Tidies specs.same_part (Some strange_part1 ∷ (Some strange_part2 ∷ (Some strange_part3 ∷ []))) (specs.lasts specs.same_part (Some strange_part1 ∷ (Some strange_part2 ∷ (Some strange_part3 ∷ [])))) result.inner }
+    {
         Self::from([
             Some(strange_part1),
             Some(strange_part2),
             Some(strange_part3),
         ])
+    }
+    
+    /// Puts a strange part in this slot, unless one of the others holds it.
+    #[total]
+    fn put(&mut self, index: usize, strange_part: StrangePart, other: Option<StrangePart>, another: Option<StrangePart>) -> bool
+        requires { index < 3 }
+        ensures { result ≡ not (specs.has_clash specs.in_one_place (other ∷ another ∷ []) strange_part) }
+        ensures puts { self.new.inner ≡ cond result (specs.set self.old.inner index (Some strange_part)) self.old.inner }
+    {
+        if holds(other, strange_part) || holds(another, strange_part) {
+            return false;
+        }
+        
+        self.inner[index] = Some(strange_part);
+        true
     }
 }
 
@@ -159,6 +194,7 @@ impl StrangePartSet {
 #[total]
 fn holds(slot: Option<StrangePart>, strange_part: StrangePart) -> bool
     ensures { result ≡ specs.has_clash specs.same_part (slot ∷ []) strange_part }
+    ensures equal { result ≡ specs.has_clash specs.in_one_place (slot ∷ []) strange_part }
 {
     match slot {
         Some(held) => held as u32 == strange_part as u32,
@@ -178,6 +214,7 @@ impl AttributeSet for StrangePartSet {
 
     ghost slots = { λ it. it.inner };
     ghost clash = { specs.same_part };
+    ghost blank = { None ∷ None ∷ None ∷ [] };
     
     /// Clears the set, removing all strange parts.
     /// 
@@ -250,18 +287,26 @@ impl AttributeSet for StrangePartSet {
         Ok(())
     }
     
+    #[total]
     fn insert_or_replace_last(&mut self, strange_part: StrangePart) -> bool {
-        if self.contains(&strange_part) {
+        let [first, second, third] = self.inner;
+        
+        if holds(first, strange_part) || holds(second, strange_part) || holds(third, strange_part) {
             return false;
         }
         
-        if let Some(slot) = self.inner.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(strange_part);
+        if first.is_none() {
+            self.inner[0] = Some(strange_part);
             return true;
         }
         
-        // replace the last item
-        self.inner[Self::MAX_COUNT - 1] = Some(strange_part);
+        if second.is_none() {
+            self.inner[1] = Some(strange_part);
+            return true;
+        }
+        
+        // The last slot, whether it is free or not.
+        self.inner[2] = Some(strange_part);
         true
     }
     
@@ -276,24 +321,29 @@ impl AttributeSet for StrangePartSet {
     /// assert!(strange_parts.remove(&StrangePart::CriticalKills));
     /// assert!(!strange_parts.contains(&StrangePart::CriticalKills));
     /// ```
+    #[total]
     fn remove(&mut self, strange_part: &StrangePart) -> bool {
-        for s in self.inner.iter_mut() {
-            if *s == Some(*strange_part) {
-                *s = None;
-                return true;
-            }
-        }
-        
-        false
+        self.take(strange_part).is_some()
     }
     
     /// Removes and returns the strange part in the set, if any, that is equal to the given one.
+    #[total]
     fn take(&mut self, strange_part: &StrangePart) -> Option<StrangePart> {
-        for s in self.inner.iter_mut() {
-            if *s == Some(*strange_part) {
-                *s = None;
-                return Some(*strange_part);
-            }
+        let [first, second, third] = self.inner;
+        
+        if holds(first, *strange_part) {
+            self.inner[0] = None;
+            return Some(*strange_part);
+        }
+        
+        if holds(second, *strange_part) {
+            self.inner[1] = None;
+            return Some(*strange_part);
+        }
+        
+        if holds(third, *strange_part) {
+            self.inner[2] = None;
+            return Some(*strange_part);
         }
         
         None
@@ -302,17 +352,21 @@ impl AttributeSet for StrangePartSet {
     /// Replaces a strange part in the set with a new strange part. `false` if the strange part was
     /// not present.
     /// Also `false` if another slot already holds the new strange part.
+    #[total]
     fn replace(&mut self, strange_part: &StrangePart, new_strange_part: StrangePart) -> bool {
-        // Without this check the set would hold the new strange part twice.
-        if *strange_part != new_strange_part && self.contains(&new_strange_part) {
-            return false;
+        let [first, second, third] = self.inner;
+        
+        // The other two slots have to be free of the new strange part, or the set would hold it twice.
+        if holds(first, *strange_part) {
+            return self.put(0, new_strange_part, second, third);
         }
         
-        for s in self.inner.iter_mut() {
-            if *s == Some(*strange_part) {
-                *s = Some(new_strange_part);
-                return true;
-            }
+        if holds(second, *strange_part) {
+            return self.put(1, new_strange_part, first, third);
+        }
+        
+        if holds(third, *strange_part) {
+            return self.put(2, new_strange_part, first, second);
         }
         
         false
@@ -377,33 +431,51 @@ impl BitAnd for &StrangePartSet {
     }
 }
 
-impl PartialEq<Self> for StrangePartSet {
-    fn eq(&self, other: &Self) -> bool {
-        let mut a = self.inner;
-        let mut b = other.inner;
-        
-        a.sort_unstable();
-        b.sort_unstable();
-        
-        a == b
+/// 0 for an empty slot, and above that the strange part's number.
+#[total]
+fn key(slot: Option<StrangePart>) -> u32
+    ensures { result ≡ specs.part_key slot }
+{
+    match slot {
+        Some(held) => held as u32 + 1,
+        None => 0,
     }
 }
 
+/// `==`, the order and the hash go by the sorted keys, and so not by the order of the slots. A derived order would tell
+/// two equal sets apart, and then a `BTreeMap` or a sort could hold both.
+impl StrangePartSet {
+    #[total]
+    fn sorted_keys(&self) -> [u32; STRANGE_PART_COUNT]
+        ensures { result ≡ specs.sorted_parts self.now.inner }
+    {
+        let [first, second, third] = self.inner;
+        let (first, second) = in_order(key(first), key(second));
+        let (second, high) = in_order(second, key(third));
+        let (low, middle) = in_order(first, second);
+        
+        [low, middle, high]
+    }
+}
+
+impl PartialEq for StrangePartSet {
+    #[total]
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for StrangePartSet {}
+
 impl Ord for StrangePartSet {
-    /// Ignores the order of the slots, as `==` does. A derived order would tell two equal sets
-    /// apart, and then a `BTreeMap` or a sort could hold both.
+    #[total]
     fn cmp(&self, other: &Self) -> Ordering {
-        let mut a = self.inner;
-        let mut b = other.inner;
-        
-        a.sort_unstable();
-        b.sort_unstable();
-        
-        a.cmp(&b)
+        self.sorted_keys().cmp(&other.sorted_keys())
     }
 }
 
 impl PartialOrd for StrangePartSet {
+    #[total]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
@@ -411,13 +483,7 @@ impl PartialOrd for StrangePartSet {
 
 impl Hash for StrangePartSet {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        let mut values = self.inner;
-        
-        values.sort_unstable();
-        
-        for value in values {
-            value.hash(state);
-        }
+        self.sorted_keys().hash(state);
     }
 }
 

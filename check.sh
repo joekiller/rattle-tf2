@@ -7,7 +7,8 @@ extras=$(cd "$ports/../rattle-extras" && pwd)
 cd "$(mktemp -d)"
 
 # rust FOLDER CRATE: prints the crate's root as stable Rust reads it. A crate with contracts is copied without them first: each
-# clause is a line of its own, so this drops those lines, but keeps the `;` that ends a trait's method. Then it gives `.rt` files the
+# clause is a line of its own, so this drops those lines, but keeps the `;` that ends a trait's method. Rust's own `Hash` takes the place
+# of Rattle's native one, since unlike the other native traits it is not in Rust's prelude. Then it gives `.rt` files the
 # name that Rust looks for.
 rust() {
   if ! compgen -G "$1/$2/src/*.rt" > /dev/null; then echo "$1/$2/src/lib.rs"; return; fi
@@ -15,7 +16,7 @@ rust() {
   cp -r "$1/$2/src" "without_contracts/$2/"
   local file
   for file in "without_contracts/$2"/src/*.rt; do
-    sed -E -e 's/^ *(requires|ensures|panics_only_if|total_if)( [a-z_]+)? \{.*\};$/;/' -e '/^ *((requires|ensures|panics_only_if|total_if|ghost)( [a-z_]+)?( =|:)? \{.*\}[;,]?|#!?\[(total|never_panics|dialect\(Rust\))\]|use std::lang::rust::native::.*;)$/d' \
+    sed -E -e 's/^ *(requires|ensures|panics_only_if|total_if)( [a-z_]+)? \{.*\};$/;/' -e 's/^use std::lang::rust::native::.*Hash.*;$/use std::hash::Hash;/' -e '/^ *((requires|ensures|panics_only_if|total_if|ghost)( [a-z_]+)?( =|:)? \{.*\}[;,]?|#!?\[(total|never_panics|dialect\(Rust\))\]|use std::lang::rust::native::.*;)$/d' \
       "$file" > "${file%.rt}.rs"
     rm "$file"
   done

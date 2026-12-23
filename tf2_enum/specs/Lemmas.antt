@@ -1,0 +1,7 @@
+-- What holds of every set.
+pub mod Colors
+pub mod Data
+pub mod Floats
+pub mod Names
+pub mod Sets
+pub mod Tables

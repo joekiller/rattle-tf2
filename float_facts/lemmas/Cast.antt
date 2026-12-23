@@ -1,0 +1,154 @@
+-- Whether an `f32` is a whole number that fits in 32 bits, decided by casting it and comparing as `f64`.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+use RattleFloats.Ieee as F
+use native.Nat as Nat
+from RattleFloats.Ieee use
+    Float, binary32, binary64, canonicalize, down, fin, fits, inf, is_sign_negative, mul, nan, of_int, rounded, ties_away, to_whole, up
+from RattleFloats.Proofs.Compare use eq_iff, lt_iff
+from RattleFloats.Proofs.ErrorFree use canonicalize_finite
+from RattleFloats.Proofs.Exact use //_same
+from RattleFloats.Proofs.FloatOps use HasVal-of_HasValue
+from RattleFloats.Proofs.Fractions use //_le_iff
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, val
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from RattleSep.Proofs.Floats use rounded_same
+from RattleSep.Proofs.Ieee.Class use Proper→fits, fits→Proper
+from RattleSep.Proofs.Ieee.Fits use down_pos
+from RattleSep.Proofs.Ieee.Signs use with_sign-round
+from RattleSep.Proofs.Ieee.Exact use round_whole
+from Rattle.core.specs.Numbers.Int.Conversions use float_as_unsigned
+from Rattle.float_facts.specs use whole_number
+from Rattle.float_facts.specs.Lemmas.Steps use plain
+from Rattle.float_facts.specs.Lemmas.Whole use count_is
+from reals.Rational.Rat use nat, ◌//◌, ◌≤◌ as ◌≤ℚ◌
+from reals.Rational.RatLaws use ℚ_algebra
+use reals.Solver.Order as Ord
+from std.Bool use Bool, false, true
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- Every `f32` is an `f64`.
+pub widens : (x : Float) → T (fits binary32 x) → IsFinite x → T (fits binary64 x)
+unfolding fits
+widens (fin s zero e) it _ = grind (it)
+widens (fin s (suc m) e) it _ =
+    let (odd, size, low, high) = fits→Proper binary32 s m e it in
+    Proper→fits binary64 s (suc m) e (odd, omega, omega, omega)
+widens (inf _) _ never = absurd never
+widens (nan _ _ _) _ never = absurd never
+
+-- An `f64` holds every whole number up to 2 ^ 53.
+count_wide : (n : ℕ) → n ≤ 2 ^ 53 → HasVal (of_int binary64 (pos n)) (nat n)
+count_wide n small = HasVal-of_HasValue _ false n 1 omega (round_whole binary64 false n small)
+
+-- 2 ^ 32
+abbrev pub too_big : Float
+too_big = F.of_bits binary32 1333788672
+
+too_big_val : HasVal too_big (nat 4294967296)
+unfolding val
+too_big_val = (tt, //_same _ _ _ _ omega omega omega)
+
+-- What the comparisons say of the fraction a / c.
+mod _ (a c : ℕ) (positive : 0 < c) where
+  quotient_small : ¬ (nat 4294967296 ≤ℚ a // c) → a / c < 4294967296
+  quotient_small less =
+      let under : ¬ (4294967296 * c ≤ a * 1) = λ reaches. less ((//_le_iff 4294967296 1 a c omega positive).1 reaches) in
+      (Nat.div-lt_iff_lt-mul positive).1 omega
+
+  same_as_quotient : nat (a / c) ≡ a // c → a % c ≡ 0
+  same_as_quotient same =
+      let above : a * 1 ≤ a / c * c = (//_le_iff a c (a / c) 1 positive omega).0 (subst (λ q. a // c ≤ℚ q) (sym same) (Ord.≤_refl ℚ_algebra _)) in
+      let whole = Nat.div-add-mod' a c in
+      omega
+
+  quotient_same : a % c ≡ 0 → nat (a / c) ≡ a // c
+  quotient_same none_left =
+      let whole = Nat.div-add-mod' a c in
+      //_same (a / c) 1 a c omega positive omega
+
+-- The cast cuts off what is behind the point. Nothing was cut if the result compares as equal.
+pub cast_tells : (x wide back : Float) (n : ℕ)
+    → T (fits binary32 x)
+    → is_sign_negative x ≡ false
+    → F.lt x too_big ≡ true
+    → n ≡ float_as_unsigned 32 x
+    → back ≡ of_int binary64 (pos n)
+    → canonicalize wide ≡ rounded binary64 x
+    → (F.eq back wide ≡ true → whole_number x ≡ some n) × (F.eq back wide ≡ false → whole_number x ≡ none)
+unfolding val
+cast_tells (fin true _ _) _ _ _ _ is _ _ _ _ = absurd (grind only (is))
+cast_tells (inf false) _ _ _ _ _ is _ _ _ = absurd (grind only (is))
+cast_tells (inf true) _ _ _ _ is _ _ _ _ = absurd (grind only (is))
+cast_tells (nan _ _ _) _ _ _ _ _ is _ _ _ = absurd (grind only (is))
+cast_tells (fin false m e) wide back n it _ less cast is_back is_wide =
+    let a = m * up e in
+    let c = down e in
+    let positive = down_pos e in
+    let small : a / c < 4294967296 = quotient_small a c positive λ reaches.
+      (lt_iff (fin false m e) too_big tt too_big_val.0).0 (T_of_true _ less) (subst (λ q. q ≤ℚ a // c) (sym too_big_val.1) reaches) in
+    let is_n : n ≡ a / c = grind only (cast, small) in
+    let back_val : HasVal back (nat n) = subst (λ r. HasVal r (nat n)) (sym is_back) (count_wide n omega) in
+    let wide_val : HasVal wide (a // c) =
+      plain wide (fin false m e) (is_wide ∙ rounded_same binary64 (fin false m e) (widens (fin false m e) it tt)) (tt, refl) in
+    let same = eq_iff back wide back_val.0 wide_val.0 in
+    ( (λ equal.
+        let exact : nat (a / c) ≡ a // c = ap nat (sym is_n) ∙ sym back_val.1 ∙ same.0 (T_of_true _ equal) ∙ wide_val.1 in
+        grind only (same_as_quotient a c positive exact, small, is_n))
+    , (λ differs.
+        let not_whole : ¬ (a % c ≡ 0) = λ none_left.
+          let equal = true_of_T _ (same.1 (back_val.1 ∙ ap nat is_n ∙ quotient_same a c positive none_left ∙ sym wide_val.1)) in
+          grind only (differs, equal) in
+        grind only (not_whole)))
+
+-- ---- A NaN's bits change no result here
+
+pub cast_same : (bits : ℕ) (x y : Float) → canonicalize x ≡ y → float_as_unsigned bits x ≡ float_as_unsigned bits y
+cast_same bits (fin _ _ _) y same = ap (float_as_unsigned bits) same
+cast_same bits (inf _) y same = ap (float_as_unsigned bits) same
+cast_same bits (nan _ _ _) y same = ap (float_as_unsigned bits) same
+
+whole_same : (x : Float) → to_whole ties_away binary32 (canonicalize x) ≡ to_whole ties_away binary32 x
+whole_same (fin _ _ _) = refl
+whole_same (inf _) = refl
+whole_same (nan _ _ _) = refl
+
+times_same : (x y : Float) → mul binary32 (canonicalize x) y ≡ mul binary32 x y
+times_same (fin _ _ _) _ = refl
+times_same (inf _) _ = refl
+times_same (nan _ _ _) _ = refl
+
+-- A product, rounded and cast. The code rounds each operand once more, which changes nothing.
+pub cast_product : (bits : ℕ) (x by product result : Float)
+    → T (fits binary32 x)
+    → rounded binary32 by ≡ by
+    → canonicalize product ≡ mul binary32 (rounded binary32 x) (rounded binary32 by)
+    → canonicalize result ≡ to_whole ties_away binary32 product
+    → float_as_unsigned bits result ≡ float_as_unsigned bits (to_whole ties_away binary32 (mul binary32 x by))
+cast_product bits x by product result it same is_product is_result =
+    let factors : mul binary32 (rounded binary32 x) (rounded binary32 by) ≡ mul binary32 x by =
+      ap (λ b. mul binary32 (rounded binary32 x) b) same ∙ ap (λ a. mul binary32 a by) (rounded_same binary32 x it) ∙ times_same x by in
+    cast_same bits result _ (is_result ∙ sym (whole_same product) ∙ ap (to_whole ties_away binary32) (is_product ∙ factors))
+
+-- A float up to 2 ^ 24 that was made from a whole number is read as that number.
+pub whole_back : (n : ℕ) → n ≤ 16777216 → whole_number (of_int binary32 (pos n)) ≡ some n
+unfolding val
+whole_back n small = go (of_int binary32 (pos n)) (with_sign-round false binary32 false n 1) (count_is false n small)
+  where
+    go : (x : Float) → F.with_sign false x ≡ x → HasVal x (nat n) → whole_number x ≡ some n
+    go (fin true _ _) same _ = absurd (grind only (same))
+    go (inf _) _ (never, _) = absurd never
+    go (nan _ _ _) _ (never, _) = absurd never
+    go (fin false m e) _ (_, value) =
+      let a = m * up e in
+      let positive = down_pos e in
+      let crossed : a * 1 ≡ n * down e =
+        Nat.le_antisymm ((//_le_iff a (down e) n 1 positive omega).0 (subst (λ q. a // down e ≤ℚ q) value (Ord.≤_refl ℚ_algebra _)))
+          ((//_le_iff n 1 a (down e) omega positive).0 (subst (λ q. nat n ≤ℚ q) (sym value) (Ord.≤_refl ℚ_algebra _))) in
+      let quotient : a / down e ≡ n = Nat.div-eq_of_eq-mul_left positive omega in
+      let whole = Nat.div-add-mod' a (down e) in
+      let remainder : a % down e ≡ 0 = grind (whole, quotient, crossed) in
+      grind only (quotient, remainder, small)

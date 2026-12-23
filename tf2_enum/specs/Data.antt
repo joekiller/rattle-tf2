@@ -1,0 +1,218 @@
+-- What the levels, the paints and the strange parts of the source hold, and what has to fit together in them.
+
+from Prim.Native.Nat use suc, ℕ
+from Rattle.tf2_enum.types use item_level-ItemLevel as ItemLevel
+from Rattle.tf2_enum.types use item_level-Level as Level
+from Rattle.tf2_enum.types use kill_eater_score_type-KillEaterScoreType as KillEaterScoreType
+from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from RattleIntegers.Integer use ltb_ℤ, pos, ℤ
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+-- ---- Levels
+
+abbrev pub each_score : List Level → List ℤ
+each_score [] = []
+each_score (it ∷ rest) = it.required_score ∷ each_score rest
+
+-- Each level's number is its place.
+abbrev pub AreNumbered : (first : ℕ) → List Level → Type 0
+AreNumbered first [] = Unit
+AreNumbered first (it ∷ rest) = (it.level ≡ first) × AreNumbered (suc first) rest
+
+-- How many of these scores were reached before the first that wasn't. The last score is never counted, as no level
+-- comes after it.
+abbrev pub level_of : List ℤ → (score : ℤ) → ℕ
+level_of [] score = 0
+level_of (_ ∷ []) score = 0
+level_of (needed ∷ second ∷ rest) score = cond (ltb_ℤ score needed) 0 (suc (level_of (second ∷ rest) score))
+
+abbrev pub level_scores : ItemLevel → List ℤ
+level_scores ItemLevel.KillEaterRank = [ pos 10, pos 25, pos 45, pos 70, pos 100, pos 135, pos 175, pos 225, pos 275, pos 350, pos 500, pos 750, pos 999, pos 1000, pos 1500, pos 2500, pos 5000, pos 7500, pos 7616, pos 8500, pos 10000 ]
+level_scores ItemLevel.SpiritOfGivingRank = [ pos 1, pos 3, pos 7, pos 12, pos 20, pos 28, pos 37, pos 47, pos 57, pos 68, pos 79, pos 91, pos 104, pos 120, pos 138, pos 158, pos 179, pos 210, pos 250, pos 500 ]
+level_scores ItemLevel.KillEaterHolidayPunchRank = [ pos 10, pos 25, pos 45, pos 70, pos 100, pos 135, pos 175, pos 225, pos 275, pos 350, pos 500, pos 749, pos 750, pos 1000, pos 1500, pos 2500, pos 5000, pos 7500, pos 7923, pos 8500, pos 10000 ]
+level_scores ItemLevel.KillEaterManTreadsRank = [ pos 1, pos 3, pos 5, pos 7, pos 10, pos 14, pos 18, pos 23, pos 28, pos 35, pos 50, pos 75, pos 99, pos 100, pos 150, pos 250, pos 500, pos 750, pos 784, pos 850, pos 1000 ]
+level_scores ItemLevel.KillEaterSapperRank = [ pos 3, pos 9, pos 15, pos 21, pos 30, pos 42, pos 54, pos 69, pos 84, pos 105, pos 150, pos 225, pos 299, pos 300, pos 450, pos 750, pos 1500, pos 2250, pos 2345, pos 2550, pos 3000 ]
+level_scores ItemLevel.KillEaterRobotsKilledRank = [ pos 100, pos 250, pos 450, pos 700, pos 1000, pos 1350, pos 1750, pos 2250, pos 2750, pos 3500, pos 5000, pos 7500, pos 9990, pos 10000, pos 15000, pos 25000, pos 50000, pos 75000, pos 76160, pos 85000, pos 100000 ]
+level_scores ItemLevel.KillEaterTimeCloakedRank = [ pos 200, pos 500, pos 900, pos 1337, pos 2000, pos 2700, pos 3500, pos 4500, pos 5500, pos 7000, pos 9000, pos 12000, pos 16000, pos 21337, pos 35000, pos 58007, pos 90000, pos 120000, pos 140000, pos 160000, pos 200000 ]
+level_scores ItemLevel.KillEaterHealthGivenRank = [ pos 2000, pos 5000, pos 9000, pos 13370, pos 20000, pos 27000, pos 35000, pos 45000, pos 55000, pos 70000, pos 90000, pos 120000, pos 160000, pos 213370, pos 350000, pos 518008, pos 900000, pos 1200000, pos 1400000, pos 1600000, pos 2000000 ]
+level_scores ItemLevel.KillEaterPointsScored = [ pos 15, pos 30, pos 50, pos 75, pos 100, pos 135, pos 175, pos 250, pos 375, pos 500, pos 725, pos 1000, pos 1500, pos 2000, pos 2750, pos 4000, pos 5500, pos 7500, pos 10000, pos 15000, pos 25000 ]
+level_scores ItemLevel.JournalDuckBadge = [ pos 1, pos 2, pos 3, pos 4, pos 5, pos 6, pos 7, pos 8, pos 9, pos 10, pos 11, pos 12, pos 13, pos 14, pos 15, pos 16, pos 17, pos 18, pos 19, pos 20, pos 21 ]
+level_scores ItemLevel.KillEaterOperationContractRank = [ pos 2500, pos 5000, pos 6840, pos 6840 ]
+level_scores ItemLevel.KillEaterHalloweenSoulsRank = [ pos 666, pos 1337, pos 2000, pos 4000, pos 6000, pos 8000, pos 10000, pos 12000, pos 14000, pos 16000, pos 18000, pos 20000, pos 22000, pos 24000, pos 26000, pos 28000, pos 30000, pos 32000, pos 34000, pos 36000, pos 38000 ]
+level_scores ItemLevel.KillEaterContractPointsEarnedRank = [ pos 2500, pos 5000, pos 6840, pos 6840 ]
+level_scores ItemLevel.KillEaterBackstabsAbsorbed = [ pos 1, pos 3, pos 5, pos 7, pos 10, pos 14, pos 18, pos 23, pos 28, pos 35, pos 50, pos 75, pos 99, pos 100, pos 150, pos 250, pos 500, pos 750, pos 784, pos 850, pos 1000 ]
+
+-- The ranks that each kind of score counts for.
+abbrev pub score_type_level : KillEaterScoreType → ItemLevel
+score_type_level KillEaterScoreType.SpiesShocked = ItemLevel.KillEaterBackstabsAbsorbed
+score_type_level KillEaterScoreType.GiftsGiven = ItemLevel.SpiritOfGivingRank
+score_type_level KillEaterScoreType.BuildingsSapped = ItemLevel.KillEaterSapperRank
+score_type_level KillEaterScoreType.TickleFightsWon = ItemLevel.KillEaterHolidayPunchRank
+score_type_level KillEaterScoreType.OpponentsFlattened = ItemLevel.KillEaterManTreadsRank
+score_type_level KillEaterScoreType.RobotsDestroyed = ItemLevel.KillEaterRobotsKilledRank
+score_type_level KillEaterScoreType.GiantRobotsDestroyed = ItemLevel.KillEaterRobotsKilledRank
+score_type_level KillEaterScoreType.RobotScoutsDestroyed = ItemLevel.KillEaterRobotsKilledRank
+score_type_level KillEaterScoreType.RobotSpiesDestroyed = ItemLevel.KillEaterRobotsKilledRank
+score_type_level KillEaterScoreType.SecondsCloaked = ItemLevel.KillEaterTimeCloakedRank
+score_type_level KillEaterScoreType.HealthDispensedToTeammates = ItemLevel.KillEaterHealthGivenRank
+score_type_level KillEaterScoreType.PointsScored = ItemLevel.KillEaterPointsScored
+score_type_level KillEaterScoreType.ContractPoints = ItemLevel.KillEaterOperationContractRank
+score_type_level KillEaterScoreType.SoulsCollected = ItemLevel.KillEaterHalloweenSoulsRank
+score_type_level KillEaterScoreType.ContractPointsEarned = ItemLevel.KillEaterContractPointsEarnedRank
+score_type_level _ = ItemLevel.KillEaterRank
+
+-- ---- Paints
+
+-- The color that a paint has on the second team. It differs from the first only for the team paints.
+abbrev pub paint_second : Paint → ℕ
+paint_second Paint.AColorSimilarToSlate = 3100495
+paint_second Paint.ADeepCommitmentToPurple = 8208497
+paint_second Paint.ADistinctiveLackOfHue = 1315860
+paint_second Paint.AMannsMint = 12377523
+paint_second Paint.AfterEight = 2960676
+paint_second Paint.AgedMoustacheGrey = 8289918
+paint_second Paint.AnExtraordinaryAbundanceOfTinge = 15132390
+paint_second Paint.AustraliumGold = 15185211
+paint_second Paint.ColorNo216190216 = 14204632
+paint_second Paint.DarkSalmonInjustice = 15308410
+paint_second Paint.DrablyOlive = 8421376
+paint_second Paint.IndubitablyGreen = 7511618
+paint_second Paint.MannCoOrange = 13595446
+paint_second Paint.Muskelmannbraun = 10843461
+paint_second Paint.NobleHattersViolet = 5322826
+paint_second Paint.PeculiarlyDrabTincture = 12955537
+paint_second Paint.PinkAsHell = 16738740
+paint_second Paint.RadiganConagherBrown = 6901050
+paint_second Paint.TheBitterTasteOfDefeatAndLime = 3329330
+paint_second Paint.TheColorOfAGentlemannsBusinessPants = 15787660
+paint_second Paint.YeOldeRusticColour = 8154199
+paint_second Paint.ZepheniahsGreed = 4345659
+paint_second Paint.AnAirOfDebonair = 2636109
+paint_second Paint.BalaclavasAreForever = 1581885
+paint_second Paint.CreamSpirit = 12091445
+paint_second Paint.OperatorsOveralls = 3686984
+paint_second Paint.TeamSpirit = 5801378
+paint_second Paint.TheValueOfTeamwork = 2452877
+paint_second Paint.WaterloggedLabCoat = 8626083
+
+-- ---- Strange parts
+
+abbrev pub begins : (front text : List ℕ) → Bool
+begins [] text = true
+begins (_ ∷ _) [] = false
+begins (a ∷ front) (b ∷ text) = eqb a b && begins front text
+
+-- Whether an item's name is that of a part for cosmetics: "Strange Cosmetic Part: ".
+abbrev pub is_cosmetic : (name : List ℕ) → Bool
+is_cosmetic name = begins [ 83, 116, 114, 97, 110, 103, 101, 32, 67, 111, 115, 109, 101, 116, 105, 99, 32, 80, 97, 114, 116, 58, 32 ] name
+
+-- The name of the item that each strange part is.
+abbrev pub strange_part_item_name : StrangePart → List ℕ
+-- Strange Part: Scouts Killed
+strange_part_item_name StrangePart.ScoutsKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 83, 99, 111, 117, 116, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Snipers Killed
+strange_part_item_name StrangePart.SnipersKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 83, 110, 105, 112, 101, 114, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Soldiers Killed
+strange_part_item_name StrangePart.SoldiersKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 83, 111, 108, 100, 105, 101, 114, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Demomen Killed
+strange_part_item_name StrangePart.DemomenKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 68, 101, 109, 111, 109, 101, 110, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Heavies Killed
+strange_part_item_name StrangePart.HeaviesKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 72, 101, 97, 118, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Pyros Killed
+strange_part_item_name StrangePart.PyrosKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 80, 121, 114, 111, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Spies Killed
+strange_part_item_name StrangePart.SpiesKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 83, 112, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Engineers Killed
+strange_part_item_name StrangePart.EngineersKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 69, 110, 103, 105, 110, 101, 101, 114, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Medics Killed
+strange_part_item_name StrangePart.MedicsKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 77, 101, 100, 105, 99, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Buildings Destroyed
+strange_part_item_name StrangePart.BuildingsDestroyed = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 66, 117, 105, 108, 100, 105, 110, 103, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Strange Part: Projectiles Reflected
+strange_part_item_name StrangePart.ProjectilesReflected = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 80, 114, 111, 106, 101, 99, 116, 105, 108, 101, 115, 32, 82, 101, 102, 108, 101, 99, 116, 101, 100 ]
+-- Strange Part: Headshot Kills
+strange_part_item_name StrangePart.HeadshotKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 72, 101, 97, 100, 115, 104, 111, 116, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Airborne Enemies Killed
+strange_part_item_name StrangePart.AirborneEnemyKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 65, 105, 114, 98, 111, 114, 110, 101, 32, 69, 110, 101, 109, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Gib Kills
+strange_part_item_name StrangePart.GibKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 71, 105, 98, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Full Moon Kills
+strange_part_item_name StrangePart.KillsUnderAFullMoon = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 70, 117, 108, 108, 32, 77, 111, 111, 110, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Domination Kills
+strange_part_item_name StrangePart.Dominations = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 68, 111, 109, 105, 110, 97, 116, 105, 111, 110, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Revenge Kills
+strange_part_item_name StrangePart.Revenges = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 82, 101, 118, 101, 110, 103, 101, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Posthumous Kills
+strange_part_item_name StrangePart.PosthumousKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 80, 111, 115, 116, 104, 117, 109, 111, 117, 115, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Teammates Extinguished
+strange_part_item_name StrangePart.TeammatesExtinguished = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 84, 101, 97, 109, 109, 97, 116, 101, 115, 32, 69, 120, 116, 105, 110, 103, 117, 105, 115, 104, 101, 100 ]
+-- Strange Part: Critical Kills
+strange_part_item_name StrangePart.CriticalKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 67, 114, 105, 116, 105, 99, 97, 108, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Kills While Explosive Jumping
+strange_part_item_name StrangePart.KillsWhileExplosiveJumping = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 75, 105, 108, 108, 115, 32, 87, 104, 105, 108, 101, 32, 69, 120, 112, 108, 111, 115, 105, 118, 101, 32, 74, 117, 109, 112, 105, 110, 103 ]
+-- Strange Part: Sappers Destroyed
+strange_part_item_name StrangePart.SappersRemoved = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 83, 97, 112, 112, 101, 114, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Strange Part: Cloaked Spies Killed
+strange_part_item_name StrangePart.CloakedSpiesKilled = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 67, 108, 111, 97, 107, 101, 100, 32, 83, 112, 105, 101, 115, 32, 75, 105, 108, 108, 101, 100 ]
+-- Strange Part: Medics Killed That Have Full ÜberCharge
+strange_part_item_name StrangePart.MedicsKilledThatHaveFullUberCharge = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 77, 101, 100, 105, 99, 115, 32, 75, 105, 108, 108, 101, 100, 32, 84, 104, 97, 116, 32, 72, 97, 118, 101, 32, 70, 117, 108, 108, 32, 195, 156, 98, 101, 114, 67, 104, 97, 114, 103, 101 ]
+-- Strange Part: Robots Destroyed
+strange_part_item_name StrangePart.RobotsDestroyed = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 82, 111, 98, 111, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Strange Part: Giant Robots Destroyed
+strange_part_item_name StrangePart.GiantRobotsDestroyed = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 71, 105, 97, 110, 116, 32, 82, 111, 98, 111, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Strange Part: Low-Health Kills
+strange_part_item_name StrangePart.KillsWhileLowHealth = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 76, 111, 119, 45, 72, 101, 97, 108, 116, 104, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Halloween Kills
+strange_part_item_name StrangePart.KillsDuringHalloween = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 72, 97, 108, 108, 111, 119, 101, 101, 110, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Robots Destroyed During Halloween
+strange_part_item_name StrangePart.RobotsKilledDuringHalloween = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 82, 111, 98, 111, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100, 32, 68, 117, 114, 105, 110, 103, 32, 72, 97, 108, 108, 111, 119, 101, 101, 110 ]
+-- Strange Part: Defender Kills
+strange_part_item_name StrangePart.DefenderKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 68, 101, 102, 101, 110, 100, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Underwater Kills
+strange_part_item_name StrangePart.SubmergedEnemyKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 85, 110, 100, 101, 114, 119, 97, 116, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Kills While Übercharged
+strange_part_item_name StrangePart.KillsWhileInvulnUberCharged = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 75, 105, 108, 108, 115, 32, 87, 104, 105, 108, 101, 32, 195, 156, 98, 101, 114, 99, 104, 97, 114, 103, 101, 100 ]
+-- Strange Part: Tanks Destroyed
+strange_part_item_name StrangePart.TanksDestroyed = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 84, 97, 110, 107, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Strange Part: Long-Distance Kills
+strange_part_item_name StrangePart.LongDistanceKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 76, 111, 110, 103, 45, 68, 105, 115, 116, 97, 110, 99, 101, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Kills During Victory Time
+strange_part_item_name StrangePart.KillsDuringVictoryTime = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 75, 105, 108, 108, 115, 32, 68, 117, 114, 105, 110, 103, 32, 86, 105, 99, 116, 111, 114, 121, 32, 84, 105, 109, 101 ]
+-- Strange Part: Robot Scouts Destroyed
+strange_part_item_name StrangePart.RobotScoutsDestroyed = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 82, 111, 98, 111, 116, 32, 83, 99, 111, 117, 116, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Strange Part: Robot Spies Destroyed
+strange_part_item_name StrangePart.RobotSpiesDestroyed = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 82, 111, 98, 111, 116, 32, 83, 112, 105, 101, 115, 32, 68, 101, 115, 116, 114, 111, 121, 101, 100 ]
+-- Strange Part: Kills with a Taunt Attack
+strange_part_item_name StrangePart.TauntKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 75, 105, 108, 108, 115, 32, 119, 105, 116, 104, 32, 97, 32, 84, 97, 117, 110, 116, 32, 65, 116, 116, 97, 99, 107 ]
+-- Strange Part: Unusual-Wearing Player Kills
+strange_part_item_name StrangePart.UnusualWearingPlayerKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 85, 110, 117, 115, 117, 97, 108, 45, 87, 101, 97, 114, 105, 110, 103, 32, 80, 108, 97, 121, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Burning Enemy Kills
+strange_part_item_name StrangePart.BurningPlayerKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 66, 117, 114, 110, 105, 110, 103, 32, 69, 110, 101, 109, 121, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Killstreaks Ended
+strange_part_item_name StrangePart.KillstreaksEnded = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 75, 105, 108, 108, 115, 116, 114, 101, 97, 107, 115, 32, 69, 110, 100, 101, 100 ]
+-- Strange Cosmetic Part: Freezecam Taunt Appearances
+strange_part_item_name StrangePart.FreezecamTauntAppearances = [ 83, 116, 114, 97, 110, 103, 101, 32, 67, 111, 115, 109, 101, 116, 105, 99, 32, 80, 97, 114, 116, 58, 32, 70, 114, 101, 101, 122, 101, 99, 97, 109, 32, 84, 97, 117, 110, 116, 32, 65, 112, 112, 101, 97, 114, 97, 110, 99, 101, 115 ]
+-- Strange Part: Damage Dealt
+strange_part_item_name StrangePart.DamageDealt = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 68, 97, 109, 97, 103, 101, 32, 68, 101, 97, 108, 116 ]
+-- Strange Cosmetic Part: Fires Survived
+strange_part_item_name StrangePart.FiresSurvived = [ 83, 116, 114, 97, 110, 103, 101, 32, 67, 111, 115, 109, 101, 116, 105, 99, 32, 80, 97, 114, 116, 58, 32, 70, 105, 114, 101, 115, 32, 83, 117, 114, 118, 105, 118, 101, 100 ]
+-- Strange Part: Allied Healing Done
+strange_part_item_name StrangePart.AlliedHealingDone = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 65, 108, 108, 105, 101, 100, 32, 72, 101, 97, 108, 105, 110, 103, 32, 68, 111, 110, 101 ]
+-- Strange Part: Point-Blank Kills
+strange_part_item_name StrangePart.PointBlankKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 80, 111, 105, 110, 116, 45, 66, 108, 97, 110, 107, 32, 75, 105, 108, 108, 115 ]
+-- Strange Cosmetic Part: Kills
+strange_part_item_name StrangePart.Kills = [ 83, 116, 114, 97, 110, 103, 101, 32, 67, 111, 115, 109, 101, 116, 105, 99, 32, 80, 97, 114, 116, 58, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Full Health Kills
+strange_part_item_name StrangePart.FullHealthKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 70, 117, 108, 108, 32, 72, 101, 97, 108, 116, 104, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Taunting Player Kills
+strange_part_item_name StrangePart.TauntingPlayerKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 84, 97, 117, 110, 116, 105, 110, 103, 32, 80, 108, 97, 121, 101, 114, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Not Crit nor MiniCrit Kills
+strange_part_item_name StrangePart.NotCritNorMiniCritKills = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 78, 111, 116, 32, 67, 114, 105, 116, 32, 110, 111, 114, 32, 77, 105, 110, 105, 67, 114, 105, 116, 32, 75, 105, 108, 108, 115 ]
+-- Strange Part: Player Hits
+strange_part_item_name StrangePart.PlayerHits = [ 83, 116, 114, 97, 110, 103, 101, 32, 80, 97, 114, 116, 58, 32, 80, 108, 97, 121, 101, 114, 32, 72, 105, 116, 115 ]
+-- Strange Cosmetic Part: Assists
+strange_part_item_name StrangePart.Assists = [ 83, 116, 114, 97, 110, 103, 101, 32, 67, 111, 115, 109, 101, 116, 105, 99, 32, 80, 97, 114, 116, 58, 32, 65, 115, 115, 105, 115, 116, 115 ]

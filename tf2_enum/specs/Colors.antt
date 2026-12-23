@@ -1,0 +1,49 @@
+-- Colors as text: "#RRGGBB".
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+-- The character for a number below 16: "0" is 48, and 55 brings 10 to "A".
+abbrev pub hex_digit : ℕ → ℕ
+hex_digit n = cond (ltb n 10) (48 + n) (55 + n)
+
+abbrev pub hex_pair : ℕ → List ℕ
+hex_pair value = [ hex_digit (value / 16), hex_digit (value % 16) ]
+
+abbrev pub hash : ℕ
+hash = 35
+
+abbrev pub color_text : ℕ → List ℕ
+color_text n = [ hash ] ++ hex_pair (n / 65536) ++ hex_pair (n / 256 % 256) ++ hex_pair (n % 256)
+
+-- The number that a character stands for, in either case.
+abbrev pub read_digit : ℕ → Option ℕ
+read_digit c =
+    cond (leb 48 c && leb c 57) (some (c - 48))
+      (cond (leb 65 c && leb c 70) (some (c - 55)) (cond (leb 97 c && leb c 102) (some (c - 87)) none))
+
+abbrev pub joined : (high low : Option ℕ) → Option ℕ
+joined (some high) (some low) = some (high * 16 + low)
+joined _ _ = none
+
+abbrev pub read_pair : (high low : ℕ) → Option ℕ
+read_pair high low = joined (read_digit high) (read_digit low)
+
+abbrev pub color_of : (red green blue : Option ℕ) → Option ℕ
+color_of (some red) (some green) (some blue) = some (red * 65536 + green * 256 + blue)
+color_of _ _ _ = none
+
+abbrev pub read_digits : List ℕ → Option ℕ
+read_digits (r ∷ r' ∷ g ∷ g' ∷ b ∷ b' ∷ []) = color_of (read_pair r r') (read_pair g g') (read_pair b b')
+read_digits _ = none
+
+abbrev pub without_hash : List ℕ → List ℕ
+without_hash [] = []
+without_hash (c ∷ rest) = cond (eqb c hash) rest (c ∷ rest)
+
+-- Six digits, with a "#" before them or not.
+abbrev pub read_color : List ℕ → Option ℕ
+read_color text = read_digits (without_hash text)

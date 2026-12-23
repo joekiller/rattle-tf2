@@ -1,0 +1,24 @@
+-- A color's text is read as that color.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+from Rattle.tf2_enum.specs.Colors use color_text, hex_digit, read_color, read_digit, read_pair
+from std.Option use some
+from std.Path use ◌≡◌
+
+digit_back : (n : ℕ) → n < 16 → read_digit (hex_digit n) ≡ some n
+digit_back n small = grind (small)
+
+pair_back : (n : ℕ) → n < 256 → read_pair (hex_digit (n / 16)) (hex_digit (n % 16)) ≡ some n
+pair_back n small =
+    let high = digit_back (n / 16) omega in
+    let low = digit_back (n % 16) omega in
+    let whole : n / 16 * 16 + n % 16 ≡ n = omega in
+    grind (high, low, whole)
+
+pub color_back : (n : ℕ) → n < 16777216 → read_color (color_text n) ≡ some n
+color_back n small =
+    let red = pair_back (n / 65536) omega in
+    let green = pair_back (n / 256 % 256) omega in
+    let blue = pair_back (n % 256) omega in
+    let whole : n / 65536 * 65536 + n / 256 % 256 * 256 + n % 256 ≡ n = omega in
+    grind (red, green, blue, whole)

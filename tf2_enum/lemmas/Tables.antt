@@ -1,0 +1,168 @@
+-- Each color and each item stands for what has it.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_enum.specs.Names use stock_weapon_all
+from Rattle.tf2_enum.specs.Numbers use numbered
+from Rattle.tf2_enum.specs.Tables use quality_color, grade_color, paint_defindex, strange_part_defindex, quality_by_color, grade_by_color, paint_by_defindex, strange_part_by_defindex, stock_weapon_defindexes, with_item
+from Rattle.tf2_enum.types use quality-Quality as Quality
+from Rattle.tf2_enum.types use grade-Grade as Grade
+from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_enum.types use strange_part-StrangePart as StrangePart
+from Rattle.tf2_enum.types use stock_weapon-StockWeapon as StockWeapon
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+
+abbrev pub EachGives : StockWeapon → List ℕ → Type 0
+EachGives it [] = Unit
+EachGives it (n ∷ rest) = (with_item stock_weapon_all n ≡ some it) × EachGives it rest
+
+-- What the color of each stands for.
+abbrev pub quality_with_color : Quality → Option Quality
+quality_with_color Quality.Rarity2 = none
+quality_with_color Quality.Rarity3 = none
+quality_with_color Quality.Community = some Quality.SelfMade
+quality_with_color Quality.Customized = none
+quality_with_color Quality.Completed = none
+quality_with_color it = some it
+
+pub quality_color_read : (it : Quality) → numbered quality_color quality_by_color (quality_color it) ≡ quality_with_color it
+quality_color_read Quality.Normal = refl
+quality_color_read Quality.Genuine = refl
+quality_color_read Quality.Rarity2 = refl
+quality_color_read Quality.Vintage = refl
+quality_color_read Quality.Rarity3 = refl
+quality_color_read Quality.Unusual = refl
+quality_color_read Quality.Unique = refl
+quality_color_read Quality.Community = refl
+quality_color_read Quality.Valve = refl
+quality_color_read Quality.SelfMade = refl
+quality_color_read Quality.Customized = refl
+quality_color_read Quality.Strange = refl
+quality_color_read Quality.Completed = refl
+quality_color_read Quality.Haunted = refl
+quality_color_read Quality.Collectors = refl
+quality_color_read Quality.DecoratedWeapon = refl
+
+pub grade_color_read : (it : Grade) → numbered grade_color grade_by_color (grade_color it) ≡ some it
+grade_color_read Grade.Civilian = refl
+grade_color_read Grade.Freelance = refl
+grade_color_read Grade.Mercenary = refl
+grade_color_read Grade.Commando = refl
+grade_color_read Grade.Assassin = refl
+grade_color_read Grade.Elite = refl
+
+pub paint_defindex_read : (it : Paint) → numbered paint_defindex paint_by_defindex (paint_defindex it) ≡ some it
+paint_defindex_read Paint.AColorSimilarToSlate = refl
+paint_defindex_read Paint.ADeepCommitmentToPurple = refl
+paint_defindex_read Paint.ADistinctiveLackOfHue = refl
+paint_defindex_read Paint.AMannsMint = refl
+paint_defindex_read Paint.AfterEight = refl
+paint_defindex_read Paint.AgedMoustacheGrey = refl
+paint_defindex_read Paint.AnExtraordinaryAbundanceOfTinge = refl
+paint_defindex_read Paint.AustraliumGold = refl
+paint_defindex_read Paint.ColorNo216190216 = refl
+paint_defindex_read Paint.DarkSalmonInjustice = refl
+paint_defindex_read Paint.DrablyOlive = refl
+paint_defindex_read Paint.IndubitablyGreen = refl
+paint_defindex_read Paint.MannCoOrange = refl
+paint_defindex_read Paint.Muskelmannbraun = refl
+paint_defindex_read Paint.NobleHattersViolet = refl
+paint_defindex_read Paint.PeculiarlyDrabTincture = refl
+paint_defindex_read Paint.PinkAsHell = refl
+paint_defindex_read Paint.RadiganConagherBrown = refl
+paint_defindex_read Paint.TheBitterTasteOfDefeatAndLime = refl
+paint_defindex_read Paint.TheColorOfAGentlemannsBusinessPants = refl
+paint_defindex_read Paint.YeOldeRusticColour = refl
+paint_defindex_read Paint.ZepheniahsGreed = refl
+paint_defindex_read Paint.AnAirOfDebonair = refl
+paint_defindex_read Paint.BalaclavasAreForever = refl
+paint_defindex_read Paint.CreamSpirit = refl
+paint_defindex_read Paint.OperatorsOveralls = refl
+paint_defindex_read Paint.TeamSpirit = refl
+paint_defindex_read Paint.TheValueOfTeamwork = refl
+paint_defindex_read Paint.WaterloggedLabCoat = refl
+
+pub strange_part_defindex_read : (it : StrangePart) → numbered strange_part_defindex strange_part_by_defindex (strange_part_defindex it) ≡ some it
+strange_part_defindex_read StrangePart.ScoutsKilled = refl
+strange_part_defindex_read StrangePart.SnipersKilled = refl
+strange_part_defindex_read StrangePart.SoldiersKilled = refl
+strange_part_defindex_read StrangePart.DemomenKilled = refl
+strange_part_defindex_read StrangePart.HeaviesKilled = refl
+strange_part_defindex_read StrangePart.PyrosKilled = refl
+strange_part_defindex_read StrangePart.SpiesKilled = refl
+strange_part_defindex_read StrangePart.EngineersKilled = refl
+strange_part_defindex_read StrangePart.MedicsKilled = refl
+strange_part_defindex_read StrangePart.BuildingsDestroyed = refl
+strange_part_defindex_read StrangePart.ProjectilesReflected = refl
+strange_part_defindex_read StrangePart.HeadshotKills = refl
+strange_part_defindex_read StrangePart.AirborneEnemyKills = refl
+strange_part_defindex_read StrangePart.GibKills = refl
+strange_part_defindex_read StrangePart.KillsUnderAFullMoon = refl
+strange_part_defindex_read StrangePart.Dominations = refl
+strange_part_defindex_read StrangePart.Revenges = refl
+strange_part_defindex_read StrangePart.PosthumousKills = refl
+strange_part_defindex_read StrangePart.TeammatesExtinguished = refl
+strange_part_defindex_read StrangePart.CriticalKills = refl
+strange_part_defindex_read StrangePart.KillsWhileExplosiveJumping = refl
+strange_part_defindex_read StrangePart.SappersRemoved = refl
+strange_part_defindex_read StrangePart.CloakedSpiesKilled = refl
+strange_part_defindex_read StrangePart.MedicsKilledThatHaveFullUberCharge = refl
+strange_part_defindex_read StrangePart.RobotsDestroyed = refl
+strange_part_defindex_read StrangePart.GiantRobotsDestroyed = refl
+strange_part_defindex_read StrangePart.KillsWhileLowHealth = refl
+strange_part_defindex_read StrangePart.KillsDuringHalloween = refl
+strange_part_defindex_read StrangePart.RobotsKilledDuringHalloween = refl
+strange_part_defindex_read StrangePart.DefenderKills = refl
+strange_part_defindex_read StrangePart.SubmergedEnemyKills = refl
+strange_part_defindex_read StrangePart.KillsWhileInvulnUberCharged = refl
+strange_part_defindex_read StrangePart.TanksDestroyed = refl
+strange_part_defindex_read StrangePart.LongDistanceKills = refl
+strange_part_defindex_read StrangePart.KillsDuringVictoryTime = refl
+strange_part_defindex_read StrangePart.RobotScoutsDestroyed = refl
+strange_part_defindex_read StrangePart.RobotSpiesDestroyed = refl
+strange_part_defindex_read StrangePart.TauntKills = refl
+strange_part_defindex_read StrangePart.UnusualWearingPlayerKills = refl
+strange_part_defindex_read StrangePart.BurningPlayerKills = refl
+strange_part_defindex_read StrangePart.KillstreaksEnded = refl
+strange_part_defindex_read StrangePart.FreezecamTauntAppearances = refl
+strange_part_defindex_read StrangePart.DamageDealt = refl
+strange_part_defindex_read StrangePart.FiresSurvived = refl
+strange_part_defindex_read StrangePart.AlliedHealingDone = refl
+strange_part_defindex_read StrangePart.PointBlankKills = refl
+strange_part_defindex_read StrangePart.Kills = refl
+strange_part_defindex_read StrangePart.FullHealthKills = refl
+strange_part_defindex_read StrangePart.TauntingPlayerKills = refl
+strange_part_defindex_read StrangePart.NotCritNorMiniCritKills = refl
+strange_part_defindex_read StrangePart.PlayerHits = refl
+strange_part_defindex_read StrangePart.Assists = refl
+
+-- Each of its items stands for the weapon.
+pub stock_weapon_defindex_read : (it : StockWeapon) → EachGives it (stock_weapon_defindexes it)
+stock_weapon_defindex_read StockWeapon.Bat = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Bottle = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.FireAxe = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Kukri = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Knife = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Fists = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Shovel = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Wrench = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Bonesaw = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Shotgun = (refl, (refl, (refl, (refl, (refl, tt)))))
+stock_weapon_defindex_read StockWeapon.Scattergun = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.SniperRifle = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Minigun = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.SMG = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.SyringeGun = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.RocketLauncher = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.GrenadeLauncher = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.StickybombLauncher = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.FlameThrower = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.Pistol = (refl, (refl, (refl, tt)))
+stock_weapon_defindex_read StockWeapon.Revolver = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.ConstructionPDA = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.DestructionPDA = (refl, tt)
+stock_weapon_defindex_read StockWeapon.DisguiseKit = (refl, tt)
+stock_weapon_defindex_read StockWeapon.PDA = (refl, tt)
+stock_weapon_defindex_read StockWeapon.MediGun = (refl, (refl, tt))
+stock_weapon_defindex_read StockWeapon.InvisWatch = (refl, (refl, tt))
