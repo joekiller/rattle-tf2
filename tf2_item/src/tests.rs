@@ -167,7 +167,15 @@ fn folds_the_quality() {
     assert_eq!(look_of("205;11;w3;pk7"), painted);
     // Those of the 15000s are painted, whatever else is said of them.
     assert_eq!(look_of("15010;6").quality, Quality::DecoratedWeapon);
-    assert_eq!(look_of("18;6;strange"), look_of("18;11"));
+    assert_eq!(look_of("18;11;strange"), look_of("18;11"));
+    // A glitched Strange Unique or Strange Normal is an item of its own.
+    assert_eq!((look_of("18;6;strange").quality, look_of("18;6;strange").strange), (Quality::Unique, true));
+    assert_eq!((look_of("18;0;strange").quality, look_of("18;0;strange").strange), (Quality::Normal, true));
+    for glitched in ["18;6;strange", "18;0;strange"] {
+        for other in ["18;11", "18;6", "18;0"] {
+            assert_ne!(look_of(glitched), look_of(other));
+        }
+    }
     assert_eq!((look_of("1;5;strange").quality, look_of("1;5;strange").strange), (Quality::Unusual, true));
     // Only a painted weapon has a wear.
     assert_eq!(look_of("18;6;w3").wear, None);
@@ -185,5 +193,31 @@ fn finds_problems() {
         assert_eq!(problems("18;5;u16;p7511618;pk1;td-2;od-3"), [
             Problem::NotPaintable, Problem::NoSuchEffect, Problem::NoSuchWarPaint, Problem::NoSuchTarget, Problem::NoSuchOutput,
         ]);
+    });
+}
+
+#[test]
+fn finds_spells_that_cannot_meet() {
+    let paint = Spell::DieJob;
+    let steps = Spell::HeadlessHorseshoes;
+    let (voices, bombs, fire, exorcism) = (Spell::VoicesFromBelow, Spell::PumpkinBombs, Spell::HalloweenFire, Spell::Exorcism);
+    let good = [(paint, steps), (paint, voices), (steps, voices), (exorcism, bombs), (exorcism, fire)];
+    let bad = [
+        (bombs, fire), (paint, exorcism), (paint, bombs), (paint, fire), (steps, exorcism), (steps, bombs), (steps, fire), (voices, exorcism),
+        (voices, bombs), (voices, fire), (paint, Spell::SinisterStaining), (steps, Spell::TeamSpiritFootprints), (exorcism, exorcism),
+    ];
+    for (a, b) in good {
+        assert!(can_meet(a, b) && can_meet(b, a), "{a:?} {b:?}");
+    }
+    for (a, b) in bad {
+        assert!(!can_meet(a, b) && !can_meet(b, a), "{a:?} {b:?}");
+    }
+    with_files(|schema, names| {
+        let problems = |spells| problems(&SKU { spells, ..SKU::new(18, Quality::Unique) }, schema, names).ok().unwrap();
+        assert!(problems(SpellSet::new()).is_empty());
+        assert!(problems(SpellSet::single(Spell::PumpkinBombs)).is_empty());
+        assert!(problems(SpellSet::double(Spell::Exorcism, Spell::PumpkinBombs)).is_empty());
+        assert_eq!(problems(SpellSet::double(Spell::HalloweenFire, Spell::PumpkinBombs)), [Problem::SpellsDontMeet]);
+        assert_eq!(problems(SpellSet::double(Spell::DieJob, Spell::Exorcism)), [Problem::SpellsDontMeet]);
     });
 }

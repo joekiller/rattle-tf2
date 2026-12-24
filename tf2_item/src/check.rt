@@ -3,10 +3,11 @@
 #![dialect(Rust)]
 
 use crate::look::Names;
+use tf2_enum::{AttributeSet, Spell, SpellSet};
 use tf2_schema::{Error, Schema};
 use tf2_sku::SKU;
 
-/// Something in a code that the game's files don't have.
+/// Something in a code that the game's files don't have or don't allow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {
     NoSuchItem,
@@ -19,14 +20,29 @@ pub enum Problem {
     NoSuchTarget,
     /// What a recipe makes is no item.
     NoSuchOutput,
+    /// It has two spells that the game's spells can't put on one item. See [`can_meet`].
+    SpellsDontMeet,
 }
 
 /// What is wrong with a code, or nothing.
 ///
-/// This compares numbers with those in the files. It doesn't say that the game ever gave out such an item.
+/// This compares numbers with those in the files, and spells with each other. It doesn't say that the game ever gave out such an item, and it
+/// changes nothing: glitched items exist, so take a problem as a warning.
 #[total]
 pub fn problems(code: &SKU, schema: &Schema<'_>, names: &Names<'_>) -> Result<Vec<Problem>, Error>
     ensures { (root : specs.Keys) → specs.IsSchema root schema.now → specs.GivesOk (specs.problems root (specs.names_of names.now) code.now) result }
+{
+    let mut problems = missing(code, schema, names)?;
+    if !spells_meet(&code.spells) {
+        problems.push(Problem::SpellsDontMeet);
+    }
+    Ok(problems)
+}
+
+/// What the files don't have.
+#[total]
+fn missing(code: &SKU, schema: &Schema<'_>, names: &Names<'_>) -> Result<Vec<Problem>, Error>
+    ensures { (root : specs.Keys) → specs.IsSchema root schema.now → specs.GivesOk (specs.missing root (specs.names_of names.now) code.now) result }
 {
     let mut problems = Vec::new();
     let item = if code.defindex < 0 { None } else { schema.item(code.defindex as u32)? };
@@ -66,4 +82,38 @@ fn is_one_of(numbers: &[u32], number: Option<u32>) -> bool
         }
     }
     false
+}
+
+/// Whether the two spells of a set can be on one item. One spell alone always can.
+#[total]
+fn spells_meet(spells: &SpellSet) -> bool
+    ensures { result ≡ specs.spells_meet spells.now.inner }
+{
+    match spells.as_slice() {
+        &[Some(first), Some(second), ..] => can_meet(first, second),
+        _ => true,
+    }
+}
+
+/// Whether two spells can be on one item.
+///
+/// - A cosmetic has up to two of these: a paint spell, a footprints spell and Voices from Below.
+/// - A weapon has Exorcism, and one of Pumpkin Bombs and Halloween Fire. No weapon takes both of those.
+/// - No item is a weapon and a cosmetic.
+///
+/// Which item the spells are on makes no difference here, so Halloween Fire on a Rocket Launcher is no problem to this.
+#[total]
+pub fn can_meet(first: Spell, second: Spell) -> bool
+    ensures { result ≡ specs.can_meet first second }
+{
+    let (first, second) = (first.attribute_defindex(), second.attribute_defindex());
+    if first == second {
+        return false;
+    }
+    // Paint, footprints and voices are 1004 to 1006, and the weapons' spells are 1007 to 1009.
+    let for_weapons = Spell::DEFINDEX_PUMPKIN_BOMBS;
+    if first < for_weapons || second < for_weapons {
+        return first < for_weapons && second < for_weapons;
+    }
+    first == Spell::DEFINDEX_EXORCISM || second == Spell::DEFINDEX_EXORCISM
 }

@@ -48,7 +48,8 @@
 //!    whole number. A value that no code can hold is an error, since leaving it out would give two different items one code.
 //! 3. [`Names::read`] lists the names of all items, effects and war paints once. [`Names::look`] takes the first number with the same
 //!    name for each of them, and folds the quality.
-//! 4. [`problems`] says what in a code isn't in the game's files, for codes that come from elsewhere.
+//! 4. [`problems`] says what in a code isn't in the game's files, and which spells can't be on one item, for codes that come from elsewhere. It only
+//!    warns, and leaves the code as it is.
 //!
 //! `specs/` says what each function returns. `lemmas/Codes.antt` proves that a code says all that it should and that its text is read
 //! back as the same code, and `lemmas/Looks.antt` that a look doesn't depend on how a source words the item.
@@ -60,7 +61,7 @@ mod look;
 #[cfg(test)]
 mod tests;
 
-pub use check::{problems, Problem};
+pub use check::{can_meet, problems, Problem};
 pub use code::Unreadable;
 pub use item::{Attribute, Component, Item, Value};
 pub use look::{Look, Names};

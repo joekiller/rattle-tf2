@@ -113,12 +113,12 @@ is_painted it = is_there it.skin || (eqb (quality it.quality) 15 || in_the_15000
 abbrev pub counts : SKU → Bool
 counts it = it.strange || is_strange it.quality
 
--- The quality, and whether an item of another quality than Strange counts something.
+-- The quality, and whether an item of another quality than Strange counts something. A Unique or Normal item that counts is a glitched one, and
+-- not the ordinary Strange one.
 abbrev pub folded : SKU → Quality × Bool
 folded it =
     cond (is_painted it) (Quality.DecoratedWeapon, counts it)
-      (cond (counts it && (eqb (quality it.quality) 6 || is_strange it.quality)) (Quality.Strange, false)
-        (it.quality, it.strange))
+      (cond (is_strange it.quality) (Quality.Strange, false) (it.quality, it.strange))
 
 abbrev pub first_item : List ARow → ℤ → ℤ
 first_item all (pos n) = pos (first_with_name all n)

@@ -170,19 +170,25 @@ secondary weapon in the game, and `StockWeapon::item_slot` says primary, as the 
 - **Read back:** the text of an item's code is read as the same code. That needs no conditions here, unlike in `tf2_sku`.
 - **The look:** `Names::look` gives the look that `specs/Look.antt` defines, from the code alone and the names in the files. So two items with
   one code have one look.
-- **However it is worded:** `lemmas/Looks.antt` proves that a Strange item has one look whether a source calls it Strange or a Unique that counts
-  something, that a painted weapon has one whatever quality it is said to be of, and that two numbers with one name are one. The look of a look is
+- **However it is worded:** `lemmas/Looks.antt` proves that a Strange item has one look whether or not a source adds that it counts something,
+  that a painted weapon has one whatever quality it is said to be of, and that two numbers with one name are one. The look of a look is
   itself, as long as no number is in the files twice and no unpainted item shares its name with an earlier painted one. `check_game.rs`
   checks both, and they hold for build 11191711.
+- **Glitched items stay apart:** the same file proves that an unpainted item of any other quality keeps it, with `strange` beside it. So a glitched
+  Strange Unique has neither the look of the ordinary Strange item nor that of the plain Unique one, and a Strange Normal is one of its own too.
 - **Problems:** `problems` gives just what `specs/Checking.antt` calls one: an item, effect, war paint, target or output that isn't in
-  the files, or a paint on an item that can't be painted.
+  the files, a paint on an item that can't be painted, or two spells that can't be on one item. It only warns, and the code stays as it is.
+- **Spells that can't meet:** `can_meet` allows two cosmetic spells of different types, or Exorcism with Pumpkin Bombs or with Halloween Fire.
+  `lemmas/Meeting.antt` spells this out: never two of one type, Pumpkin Bombs with Halloween Fire, or a weapon's spell with a cosmetic's.
 - **No panics:** none of these panics or runs forever, for any item, code or file.
 
 What no contract says:
 
 - That Steam sends items this way, or that buyers tell apart just these things. The attributes' numbers are those of `tf2_enum` and the files.
   The look is one choice of what matters: it leaves out paint, sheens, killstreakers, strange parts, Festivizers and numbers.
-- That the game ever gave out an item with a code. `problems` only compares numbers with the files.
+- That the game ever gave out an item with a code. `problems` only compares numbers with the files, and spells with each other.
+- That these rules for spells are the game's. They are those of tf2-price-assistant, which took them from the spells' tools in `items_game.txt`.
+  `problems` doesn't look at which item the spells are on, so Halloween Fire on a Rocket Launcher passes.
 
 ### What is proved of `steam_totp`
 

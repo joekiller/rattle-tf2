@@ -13,7 +13,8 @@ use tf2_sku::{Numbered, SKU};
 /// - The Rocket Launchers 18 and 205 are one item, and so are two effects or two war paints with one name. The number here is the
 ///   first that has the name.
 /// - A painted weapon is of the quality Decorated Weapon, whatever Steam calls it, and `strange` says whether it counts kills.
-/// - A Unique item that counts something is a Strange one.
+/// - A Strange item is Strange whether or not its code also says that it counts something. An item of another quality that counts keeps its
+///   quality, with `strange` beside it. So a glitched Strange Unique or Strange Normal is not the look of the ordinary Strange item.
 /// - Paint, sheen, killstreaker, strange parts, Festivized, the craft number and a crate's series are left out. So is whether it can be
 ///   traded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,11 +160,10 @@ fn is_painted(code: &SKU) -> bool
 fn folded_quality(code: &SKU) -> (Quality, bool)
     ensures { result ≡ specs.folded code.now }
 {
-    let number = code.quality.number();
-    let counts = code.strange || number == 11;
+    let is_strange = code.quality.number() == 11;
     if is_painted(code) {
-        (Quality::DecoratedWeapon, counts)
-    } else if counts && (number == 6 || number == 11) {
+        (Quality::DecoratedWeapon, code.strange || is_strange)
+    } else if is_strange {
         (Quality::Strange, false)
     } else {
         (code.quality, code.strange)

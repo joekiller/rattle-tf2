@@ -103,10 +103,21 @@ pub one_strange : (names : SomeNames) (it : SKU) (strange : Bool)
 one_strange names it true = refl
 one_strange names it false = refl
 
--- So is a Unique one that counts something.
-pub counting_is_strange : (names : SomeNames) (it : SKU)
-    → look names (record it { quality = Quality.Unique; strange = true }) ≡ look names (record it { quality = Quality.Strange; strange = true })
-counting_is_strange names it = refl
+-- An item of another quality keeps it, painted weapons aside, and the look says beside it whether the item counts.
+pub quality_stays : (names : SomeNames) (it : SKU) → is_painted it ≡ false → is_strange it.quality ≡ false
+    → ((look names it).quality ≡ it.quality) × ((look names it).strange ≡ it.strange)
+quality_stays names it not_painted not_strange = rw not_painted (rw not_strange (refl, refl))
+
+-- So a glitched Strange Unique has neither the look of the ordinary Strange item nor that of the plain Unique one.
+pub glitched_is_apart : (names : SomeNames) (it : SKU) → is_painted (record it { quality = Quality.Unique }) ≡ false
+    → (look names (record it { quality = Quality.Unique; strange = true }) ≡ look names (record it { quality = Quality.Strange; strange = true }) → ⊥)
+      × (look names (record it { quality = Quality.Unique; strange = true }) ≡ look names (record it { quality = Quality.Unique; strange = false }) → ⊥)
+glitched_is_apart names it not_painted =
+    let glitched = quality_stays names (record it { quality = Quality.Unique; strange = true }) not_painted refl in
+    let plain = quality_stays names (record it { quality = Quality.Unique; strange = false }) not_painted refl in
+    let ordinary : (look names (record it { quality = Quality.Strange; strange = true })).quality ≡ Quality.Strange = rw not_painted refl in
+    ( (λ same. absurd (grind only (glitched.0, ordinary, ap (λ of. of.quality) same)))
+    , (λ same. absurd (grind only (glitched.1, plain.1, ap (λ of. of.strange) same))))
 
 pub painted_is_decorated : (names : SomeNames) (it : SKU) → is_painted it ≡ true → (look names it).quality ≡ Quality.DecoratedWeapon
 painted_is_decorated names it is = rw is refl
@@ -165,8 +176,7 @@ painted_by there its_quality in_range = there || (eqb (quality its_quality) 15 |
 abbrev fold_by : (there : Bool) → Quality → (in_range strange : Bool) → Quality × Bool
 fold_by there its_quality in_range strange =
     cond (painted_by there its_quality in_range) (Quality.DecoratedWeapon, strange || is_strange its_quality)
-      (cond ((strange || is_strange its_quality) && (eqb (quality its_quality) 6 || is_strange its_quality)) (Quality.Strange, false)
-        (its_quality, strange))
+      (cond (is_strange its_quality) (Quality.Strange, false) (its_quality, strange))
 
 fold_twice : (there : Bool) (its_quality : Quality) (in_range in_range' strange : Bool)
     → (painted_by there its_quality in_range ≡ false → in_range' ≡ false)
@@ -175,7 +185,7 @@ fold_twice : (there : Bool) (its_quality : Quality) (in_range in_range' strange 
       × (fold_by there once.0 in_range' once.1 ≡ once)
 fold_twice there its_quality in_range in_range' strange stays = elim (bool_cases (painted_by there its_quality in_range)) [
       inl is ↦ grind only (is, bool_cases there, bool_cases strange, bool_cases (is_strange its_quality))
-    | inr is ↦ grind only (is, stays is, bool_cases strange, bool_cases (is_strange its_quality), bool_cases (eqb (quality its_quality) 6))
+    | inr is ↦ grind only (is, stays is, bool_cases strange, bool_cases (is_strange its_quality))
   ]
 
 -- Folding a look once more changes nothing. No number may stand for two names, and an item that isn't painted may not share its name

@@ -2,18 +2,20 @@
 
 from Prim.Native.Nat use ℕ
 from Rattle.tf2_schema.specs use Keys
+from Rattle.tf2_enum.specs use same_type, spell_defindex
 from Rattle.tf2_enum.types use paint-Paint as Paint
+from Rattle.tf2_enum.types use spell-Spell as Spell
 from Rattle.tf2_item.specs.Code use and_then
 from Rattle.tf2_item.specs.Look use SomeNames, is_there, name_of
 from Rattle.tf2_item.types use check-Problem as Problem
-from Rattle.tf2_item.types.check-Problem use NoSuchEffect, NoSuchItem, NoSuchOutput, NoSuchTarget, NoSuchWarPaint, NotPaintable
+from Rattle.tf2_item.types.check-Problem use NoSuchEffect, NoSuchItem, NoSuchOutput, NoSuchTarget, NoSuchWarPaint, NotPaintable, SpellsDontMeet
 from Rattle.tf2_schema.specs use ARow, Tree, can, defindexes, item
 from Rattle.tf2_schema.types use schema-Error as Error
 from Rattle.tf2_schema.types.schema-Error use CircularPrefabs
 from Rattle.tf2_sku.types use sku-SKU as SKU
 from RattleGenerated.Prelude use Err, Ok, Result
 from RattleIntegers.Integer use negsuc, pos, ℤ
-from native.Bool use eqb
+from native.Bool use eqb, leb
 from package.text.TextBytes use bytes
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
 from std.List use List, [], ◌++◌, ◌∷◌
@@ -44,15 +46,36 @@ of_paint _ none = some [ NoSuchItem ]
 of_paint _ (some none) = none
 of_paint paint (some (some tree)) = some (unless (not (is_there paint && not (can (bytes "paintable") tree))) NotPaintable)
 
+-- The others are for cosmetics.
+abbrev pub is_for_weapons : Spell → Bool
+is_for_weapons spell = leb 1007 (spell_defindex spell)
+
+abbrev pub is_exorcism : Spell → Bool
+is_exorcism spell = eqb (spell_defindex spell) 1009
+
+-- Whether two spells can be on one item: never two of one type, or one for weapons with one for cosmetics. Of two for weapons, one is Exorcism.
+abbrev pub can_meet : Spell → Spell → Bool
+can_meet a b =
+    not (same_type a b)
+    && cond (is_for_weapons a) (is_for_weapons b && (is_exorcism a || is_exorcism b)) (not (is_for_weapons b))
+
+abbrev pub spells_meet : List (Option Spell) → Bool
+spells_meet (some a ∷ (some b ∷ _)) = can_meet a b
+spells_meet _ = true
+
 -- `none` if the prefabs of the item go in a circle.
-abbrev pub problems : (root : Keys) → SomeNames → SKU → Option (List Problem)
-problems root names it =
+abbrev pub missing : (root : Keys) → SomeNames → SKU → Option (List Problem)
+missing root names it =
     and_then (of_paint it.paint (found_item root it.defindex)) λ of_item.
     some (of_item
       ++ (unless (has_number names.effects it.particle) NoSuchEffect
       ++ (unless (has_number names.war_paints it.skin) NoSuchWarPaint
       ++ (unless (is_one_of (defindexes root) it.target_defindex) NoSuchTarget
       ++ unless (is_one_of (defindexes root) it.output_defindex) NoSuchOutput))))
+
+abbrev pub problems : (root : Keys) → SomeNames → SKU → Option (List Problem)
+problems root names it =
+    and_then (missing root names it) λ others. some (others ++ unless (spells_meet it.spells.inner) SpellsDontMeet)
 
 abbrev pub GivesOk : Option (List Problem) → Result (List Problem) Error → Type 0
 GivesOk (some said) (Ok found) = found ≡ said

@@ -1,0 +1,29 @@
+-- Which spells can be on one item, spelled out.
+
+from Prim.Native.Nat use ℕ
+from Rattle.tf2_enum.specs use same_type, spell_defindex
+from Rattle.tf2_enum.types use spell-Spell as Spell
+from Rattle.tf2_item.specs.Checking use can_meet, is_for_weapons
+from native.Bool use eqb
+from std.Bool use false, true
+from std.Path use refl, ◌≡◌
+
+-- The order makes no difference.
+pub either_way : (a b : Spell) → can_meet a b ≡ can_meet b a
+either_way a b = grind only (can_meet, same_type, is_for_weapons)
+
+pub never_twice : (a b : Spell) → same_type a b ≡ true → can_meet a b ≡ false
+never_twice a b same = rw same refl
+
+pub bombs_with_exorcism : can_meet Spell.PumpkinBombs Spell.Exorcism ≡ true
+bombs_with_exorcism = refl
+
+pub fire_with_exorcism : can_meet Spell.HalloweenFire Spell.Exorcism ≡ true
+fire_with_exorcism = refl
+
+pub bombs_without_fire : can_meet Spell.PumpkinBombs Spell.HalloweenFire ≡ false
+bombs_without_fire = refl
+
+-- No item is a weapon and a cosmetic.
+pub apart : (a b : Spell) → is_for_weapons a ≡ true → is_for_weapons b ≡ false → can_meet a b ≡ false
+apart a b weapon cosmetic = grind only (can_meet, weapon, cosmetic)
