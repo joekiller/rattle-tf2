@@ -8,12 +8,25 @@ use tf2_sku::SKU;
 const FILE: &[u8] = br##"
 "items_game"
 {
-    "prefabs" { "painted" { "item_name" "#Launcher"  "static_attrs" { "paintkit_proto_def_index" "7" } } }
+    "prefabs"
+    {
+        "launcher"
+        {
+            "item_name" "#Launcher"  "item_slot" "primary"  "used_by_classes" { "soldier" "1" }
+            "tags" { "can_deal_damage" "1"  "can_deal_gib_damage" "1" }
+        }
+        "painted" { "prefab" "launcher"  "static_attrs" { "paintkit_proto_def_index" "7" } }
+    }
     "items"
     {
-        "1"     { "item_name" "#Hat"  "capabilities" { "paintable" "1" } }
-        "18"    { "item_name" "#Launcher" }
-        "205"   { "item_name" "#Launcher" }
+        "1"     { "item_name" "#Hat"  "item_slot" "head"  "capabilities" { "paintable" "1" } }
+        "21"    { "item_slot" "primary"  "used_by_classes" { "pyro" "1" }  "tags" { "can_deal_damage" "1"  "is_flamethrower" "1" } }
+        "24"    { "item_slot" "secondary"  "used_by_classes" { "spy" "1" }  "tags" { "can_deal_damage" "1" } }
+        "29"    { "item_slot" "secondary"  "used_by_classes" { "medic" "1" } }
+        "39"    { "item_slot" "secondary"  "used_by_classes" { "pyro" "1" }  "tags" { "can_deal_damage" "1" } }
+        "1071"  { "item_slot" "melee"  "used_by_classes" { "scout" "1"  "engineer" "1" }  "tags" { "can_deal_damage" "1" } }
+        "18"    { "prefab" "launcher" }
+        "205"   { "prefab" "launcher" }
         "300"   { "item_name" "Plain name" }
         "301"   { "name" "nameless" }
         "400"   { "item_name" "#Crate"  "static_attrs" { "set supply crate series" "30" } }
@@ -217,7 +230,30 @@ fn finds_spells_that_cannot_meet() {
         assert!(problems(SpellSet::new()).is_empty());
         assert!(problems(SpellSet::single(Spell::PumpkinBombs)).is_empty());
         assert!(problems(SpellSet::double(Spell::Exorcism, Spell::PumpkinBombs)).is_empty());
-        assert_eq!(problems(SpellSet::double(Spell::HalloweenFire, Spell::PumpkinBombs)), [Problem::SpellsDontMeet]);
-        assert_eq!(problems(SpellSet::double(Spell::DieJob, Spell::Exorcism)), [Problem::SpellsDontMeet]);
+        assert_eq!(problems(SpellSet::double(Spell::HalloweenFire, Spell::PumpkinBombs)), [Problem::SpellsDontMeet, Problem::SpellDoesntFit]);
+        assert_eq!(problems(SpellSet::double(Spell::DieJob, Spell::Exorcism)), [Problem::SpellsDontMeet, Problem::SpellDoesntFit]);
+    });
+}
+
+#[test]
+fn finds_spells_that_do_not_fit() {
+    let (cosmetic, bombs, fire, exorcism) =
+        ([Spell::DieJob, Spell::HeadlessHorseshoes, Spell::VoicesFromBelow], Spell::PumpkinBombs, Spell::HalloweenFire, Spell::Exorcism);
+    // Hat, Rocket Launcher, Flame Thrower, Revolver, Medi Gun, Flare Gun and Golden Frying Pan, with the weapons' spells that go on each
+    let items: [(i32, &[Spell]); 7] =
+        [(1, &[]), (18, &[exorcism, bombs]), (21, &[exorcism, fire]), (24, &[exorcism]), (29, &[]), (39, &[exorcism]), (1071, &[exorcism, bombs])];
+    with_files(|schema, names| {
+        for (defindex, fitting) in items {
+            let problems = |spell| problems(&SKU { spells: SpellSet::single(spell), ..SKU::new(defindex, Quality::Unique) }, schema, names).ok().unwrap();
+            for spell in cosmetic {
+                assert_eq!(problems(spell).is_empty(), defindex == 1, "{defindex} {spell:?}");
+            }
+            for spell in [bombs, fire, exorcism] {
+                assert_eq!(problems(spell).is_empty(), fitting.contains(&spell), "{defindex} {spell:?}");
+            }
+        }
+        // What is no item gets just one warning.
+        let missing = SKU { spells: SpellSet::single(bombs), ..SKU::new(2, Quality::Unique) };
+        assert_eq!(problems(&missing, schema, names).ok().unwrap(), [Problem::NoSuchItem]);
     });
 }

@@ -8,8 +8,8 @@ from Rattle.tf2_enum.types use spell-Spell as Spell
 from Rattle.tf2_item.specs.Code use and_then
 from Rattle.tf2_item.specs.Look use SomeNames, is_there, name_of
 from Rattle.tf2_item.types use check-Problem as Problem
-from Rattle.tf2_item.types.check-Problem use NoSuchEffect, NoSuchItem, NoSuchOutput, NoSuchTarget, NoSuchWarPaint, NotPaintable, SpellsDontMeet
-from Rattle.tf2_schema.specs use ARow, Tree, can, defindexes, item
+from Rattle.tf2_item.types.check-Problem use NoSuchEffect, NoSuchItem, NoSuchOutput, NoSuchTarget, NoSuchWarPaint, NotPaintable, SpellDoesntFit, SpellsDontMeet
+from Rattle.tf2_schema.specs use ARow, Tree, behind, can, defindexes, item, same_bytes, text_behind
 from Rattle.tf2_schema.types use schema-Error as Error
 from Rattle.tf2_schema.types.schema-Error use CircularPrefabs
 from Rattle.tf2_sku.types use sku-SKU as SKU
@@ -63,6 +63,43 @@ abbrev pub spells_meet : List (Option Spell) → Bool
 spells_meet (some a ∷ (some b ∷ _)) = can_meet a b
 spells_meet _ = true
 
+abbrev pub has_tag : (tag : List ℕ) → Tree → Bool
+has_tag tag tree = is_there (text_behind tag (behind (bytes "tags") tree))
+
+abbrev pub is_for : (class : List ℕ) → Tree → Bool
+is_for class tree = is_there (text_behind class (behind (bytes "used_by_classes") tree))
+
+abbrev pub is_text : (text : List ℕ) → Option (List ℕ) → Bool
+is_text _ none = false
+is_text text (some other) = same_bytes other text
+
+abbrev pub is_in_slot : (slot : List ℕ) → Tree → Bool
+is_in_slot slot tree = is_text slot (text_behind (bytes "item_slot") tree)
+
+abbrev pub explodes : Tree → Bool
+explodes tree = has_tag (bytes "can_deal_gib_damage") tree && (is_for (bytes "soldier") tree || is_for (bytes "demoman") tree)
+
+-- What each spell asks of an item.
+abbrev pub can_have : Spell → Tree → Bool
+can_have Spell.Exorcism tree = has_tag (bytes "can_deal_damage") tree
+can_have Spell.PumpkinBombs tree = explodes tree || (is_for (bytes "engineer") tree && is_in_slot (bytes "melee") tree)
+can_have Spell.HalloweenFire tree =
+    is_for (bytes "pyro") tree && (is_in_slot (bytes "primary") tree && has_tag (bytes "is_flamethrower") tree)
+can_have _ tree = is_in_slot (bytes "misc") tree || is_in_slot (bytes "head") tree
+
+abbrev pub all_fit : List (Option Spell) → Tree → Bool
+all_fit [] _ = true
+all_fit (none ∷ rest) tree = all_fit rest tree
+all_fit (some spell ∷ rest) tree = can_have spell tree && all_fit rest tree
+
+abbrev pub fit_on : List (Option Spell) → Option (Option Tree) → Option Bool
+fit_on _ none = some true
+fit_on _ (some none) = none
+fit_on spells (some (some tree)) = some (all_fit spells tree)
+
+abbrev pub spells_fit : (root : Keys) → SKU → Option Bool
+spells_fit root it = fit_on it.spells.inner (found_item root it.defindex)
+
 -- `none` if the prefabs of the item go in a circle.
 abbrev pub missing : (root : Keys) → SomeNames → SKU → Option (List Problem)
 missing root names it =
@@ -75,10 +112,18 @@ missing root names it =
 
 abbrev pub problems : (root : Keys) → SomeNames → SKU → Option (List Problem)
 problems root names it =
-    and_then (missing root names it) λ others. some (others ++ unless (spells_meet it.spells.inner) SpellsDontMeet)
+    and_then (missing root names it) λ others.
+    and_then (spells_fit root it) λ fit.
+    some (others ++ (unless (spells_meet it.spells.inner) SpellsDontMeet ++ unless fit SpellDoesntFit))
 
 abbrev pub GivesOk : Option (List Problem) → Result (List Problem) Error → Type 0
 GivesOk (some said) (Ok found) = found ≡ said
 GivesOk none (Err error) = error ≡ CircularPrefabs
 GivesOk none (Ok _) = ⊥
 GivesOk (some _) (Err _) = ⊥
+
+abbrev pub GivesFit : Option Bool → Result Bool Error → Type 0
+GivesFit (some said) (Ok fit) = fit ≡ said
+GivesFit none (Err error) = error ≡ CircularPrefabs
+GivesFit none (Ok _) = ⊥
+GivesFit (some _) (Err _) = ⊥

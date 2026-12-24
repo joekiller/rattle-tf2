@@ -3,17 +3,17 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.tf2_item.crate.given use
-    check-is_one_of-given, code-impl-Item-spells-given, code-impl-Item-strange_parts-given, item-impl-Component-bits-given,
+    check-all_fit-given, check-is_one_of-given, code-impl-Item-spells-given, code-impl-Item-strange_parts-given, item-impl-Component-bits-given,
     item-impl-Item-bits-given, item-impl-Item-has-given, item-impl-Item-output-given, look-first_with_name-given,
     look-effect_names-given, look-item_names-given, look-name_of-given
 from Rattle.tf2_item.crate.proofs.Naming use names_after
 from Rattle.tf2_item.specs use
-    added, bits, bits_in, effect_names, has, is_among, item_names, name_of, number_of_name, output, parts_added,
+    added, all_fit, bits, bits_in, effect_names, has, is_among, item_names, name_of, number_of_name, output, parts_added,
     rows, spells_of, strange_parts_of
 from Rattle.tf2_enum.specs use same_type
 from std.Option use some
 from std.Path use ◌≡◌
-from Rattle.tf2_schema.specs use AnEffect, AreEffects, AreTexts, IsSchema, Keys, defindexes, effects
+from Rattle.tf2_schema.specs use AnEffect, AreEffects, AreTexts, IsSchema, Keys, Shows, Tree, defindexes, effects
 from std.List use List, ◌++◌
 
 
@@ -40,6 +40,12 @@ item-impl-Component-bits = record {
 abbrev pub check-is_one_of {𝓁} : check-is_one_of-given {𝓁, _}
 check-is_one_of = record {
   loop-other = λ now. is_among now.other-iterator now.number ≡ is_among now.numbers.now now.number;
+}
+
+abbrev pub check-all_fit {𝓁} : check-all_fit-given {𝓁, _}
+check-all_fit = record {
+  loop-spell = λ now.
+      (tree : Tree) → Shows now.item.now.keys.layers tree → all_fit now.spell-iterator tree ≡ all_fit now.spells.now.inner tree;
 }
 
 abbrev pub look-name_of {𝓁} : look-name_of-given {𝓁, _}

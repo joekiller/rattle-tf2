@@ -61,7 +61,7 @@ mod look;
 #[cfg(test)]
 mod tests;
 
-pub use check::{can_meet, problems, Problem};
+pub use check::{can_have, can_meet, problems, Problem};
 pub use code::Unreadable;
 pub use item::{Attribute, Component, Item, Value};
 pub use look::{Look, Names};

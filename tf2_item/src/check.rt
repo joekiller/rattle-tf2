@@ -4,7 +4,7 @@
 
 use crate::look::Names;
 use tf2_enum::{AttributeSet, Spell, SpellSet};
-use tf2_schema::{Error, Schema};
+use tf2_schema::{same_bytes, Error, Item, Schema};
 use tf2_sku::SKU;
 
 /// Something in a code that the game's files don't have or don't allow.
@@ -22,11 +22,13 @@ pub enum Problem {
     NoSuchOutput,
     /// It has two spells that the game's spells can't put on one item. See [`can_meet`].
     SpellsDontMeet,
+    /// It has a spell that the game's spells can't put on this item. See [`can_have`].
+    SpellDoesntFit,
 }
 
 /// What is wrong with a code, or nothing.
 ///
-/// This compares numbers with those in the files, and spells with each other. It doesn't say that the game ever gave out such an item, and it
+/// This compares numbers with those in the files, and spells with the item and with each other. It doesn't say that the game ever gave out such an item, and it
 /// changes nothing: glitched items exist, so take a problem as a warning.
 #[total]
 pub fn problems(code: &SKU, schema: &Schema<'_>, names: &Names<'_>) -> Result<Vec<Problem>, Error>
@@ -35,6 +37,9 @@ pub fn problems(code: &SKU, schema: &Schema<'_>, names: &Names<'_>) -> Result<Ve
     let mut problems = missing(code, schema, names)?;
     if !spells_meet(&code.spells) {
         problems.push(Problem::SpellsDontMeet);
+    }
+    if !spells_fit(code, schema)? {
+        problems.push(Problem::SpellDoesntFit);
     }
     Ok(problems)
 }
@@ -101,7 +106,7 @@ fn spells_meet(spells: &SpellSet) -> bool
 /// - A weapon has Exorcism, and one of Pumpkin Bombs and Halloween Fire. No weapon takes both of those.
 /// - No item is a weapon and a cosmetic.
 ///
-/// Which item the spells are on makes no difference here, so Halloween Fire on a Rocket Launcher is no problem to this.
+/// Which item they are on makes no difference here. [`can_have`] says whether one can be on an item.
 #[total]
 pub fn can_meet(first: Spell, second: Spell) -> bool
     ensures { result ≡ specs.can_meet first second }
@@ -116,4 +121,85 @@ pub fn can_meet(first: Spell, second: Spell) -> bool
         return first < for_weapons && second < for_weapons;
     }
     first == Spell::DEFINDEX_EXORCISM || second == Spell::DEFINDEX_EXORCISM
+}
+
+/// Whether each of the spells can be on the item that has them. An item that isn't in the file is no problem to this.
+#[total]
+fn spells_fit(code: &SKU, schema: &Schema<'_>) -> Result<bool, Error>
+    ensures { (root : specs.Keys) → specs.IsSchema root schema.now → specs.GivesFit (specs.spells_fit root code.now) result }
+{
+    let item = if code.defindex < 0 { None } else { schema.item(code.defindex as u32)? };
+    Ok(match item {
+        Some(item) => all_fit(&code.spells, &item),
+        None => true,
+    })
+}
+
+#[total]
+fn all_fit(spells: &SpellSet, item: &Item<'_>) -> bool
+    ensures { (tree : specs.Tree) → specs.Shows item.now.keys.layers tree → result ≡ specs.all_fit spells.now.inner tree }
+{
+    for &spell in spells.as_slice() {
+        if let Some(spell) = spell {
+            if !can_have(item, spell) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Whether the game's spell for this could be put on an item.
+///
+/// Each spell was a tool, and `items_game.txt` still has them, with the tags that an item needs. In words:
+///
+/// - Paint spells, footprints and Voices from Below go on cosmetics.
+/// - Exorcism goes on every weapon that deals damage.
+/// - Pumpkin Bombs go on what explodes, for the Soldier and the Demoman, and on every melee weapon that the Engineer can use, for the sentry's rockets.
+/// - Halloween Fire goes on flame throwers, not on flare guns or the Dragon's Fury.
+///
+/// The file asks more of a cosmetic: that it can be painted, for a paint spell, and that its slot is `misc` and not `head`. This doesn't, since
+/// the game counts both slots as one, and some cosmetics of 2014 have paint spells but can't be painted today.
+#[total]
+pub fn can_have(item: &Item<'_>, spell: Spell) -> bool
+    ensures { (tree : specs.Tree) → specs.Shows item.now.keys.layers tree → result ≡ specs.can_have spell tree }
+{
+    match spell {
+        Spell::Exorcism => has_tag(item, b"can_deal_damage"),
+        Spell::PumpkinBombs => explodes(item) || is_for(item, b"engineer") && is_in_slot(item, b"melee"),
+        Spell::HalloweenFire => is_for(item, b"pyro") && is_in_slot(item, b"primary") && has_tag(item, b"is_flamethrower"),
+        _ => is_in_slot(item, b"misc") || is_in_slot(item, b"head"),
+    }
+}
+
+#[total]
+fn explodes(item: &Item<'_>) -> bool
+    ensures { (tree : specs.Tree) → specs.Shows item.now.keys.layers tree → result ≡ specs.explodes tree }
+{
+    has_tag(item, b"can_deal_gib_damage") && (is_for(item, b"soldier") || is_for(item, b"demoman"))
+}
+
+#[total]
+fn has_tag(item: &Item<'_>, tag: &[u8]) -> bool
+    ensures { (tree : specs.Tree) → specs.Shows item.now.keys.layers tree → result ≡ specs.has_tag tag.now tree }
+{
+    item.keys.inside(b"tags").text(tag).is_some()
+}
+
+/// Whether a class can use the item.
+#[total]
+fn is_for(item: &Item<'_>, class: &[u8]) -> bool
+    ensures { (tree : specs.Tree) → specs.Shows item.now.keys.layers tree → result ≡ specs.is_for class.now tree }
+{
+    item.keys.inside(b"used_by_classes").text(class).is_some()
+}
+
+#[total]
+fn is_in_slot(item: &Item<'_>, slot: &[u8]) -> bool
+    ensures { (tree : specs.Tree) → specs.Shows item.now.keys.layers tree → result ≡ specs.is_in_slot slot.now tree }
+{
+    match item.text(b"item_slot") {
+        Some(other) => same_bytes(other, slot),
+        None => false,
+    }
 }

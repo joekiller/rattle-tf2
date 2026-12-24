@@ -177,7 +177,9 @@ secondary weapon in the game, and `StockWeapon::item_slot` says primary, as the 
 - **Glitched items stay apart:** the same file proves that an unpainted item of any other quality keeps it, with `strange` beside it. So a glitched
   Strange Unique has neither the look of the ordinary Strange item nor that of the plain Unique one, and a Strange Normal is one of its own too.
 - **Problems:** `problems` gives just what `specs/Checking.antt` calls one: an item, effect, war paint, target or output that isn't in
-  the files, a paint on an item that can't be painted, or two spells that can't be on one item. It only warns, and the code stays as it is.
+  the files, a paint on an item that can't be painted, two spells that can't be on one item, or a spell that doesn't fit the item. It only warns, and the code stays as it is.
+- **Spells that fit an item:** `can_have` allows cosmetic spells on cosmetics, Exorcism on weapons that deal damage, Pumpkin Bombs on the explosive
+  weapons of the Soldier and the Demoman and on every melee weapon of the Engineer, and Halloween Fire on flame throwers.
 - **Spells that can't meet:** `can_meet` allows two cosmetic spells of different types, or Exorcism with Pumpkin Bombs or with Halloween Fire.
   `lemmas/Meeting.antt` spells this out: never two of one type, Pumpkin Bombs with Halloween Fire, or a weapon's spell with a cosmetic's.
 - **No panics:** none of these panics or runs forever, for any item, code or file.
@@ -186,9 +188,10 @@ What no contract says:
 
 - That Steam sends items this way, or that buyers tell apart just these things. The attributes' numbers are those of `tf2_enum` and the files.
   The look is one choice of what matters: it leaves out paint, sheens, killstreakers, strange parts, Festivizers and numbers.
-- That the game ever gave out an item with a code. `problems` only compares numbers with the files, and spells with each other.
-- That these rules for spells are the game's. They come from the spells' tools in `items_game.txt`, but `check_game.rs` doesn't compare them.
-  `problems` doesn't look at which item the spells are on, so Halloween Fire on a Rocket Launcher passes.
+- That the game ever gave out an item with a code. `problems` only compares numbers with the files, and spells with the item and with each other.
+- That these rules for spells are the game's. `check_game.rs` compares `can_have` with the spells' tools in `items_game.txt`, for every item of a class, and
+  they agree for build 11191711, but for two points where the file is stricter than the items that exist: paint spells on cosmetics that can't be
+  painted today, and hats, whose slot has another name there.
 
 ### What is proved of `steam_totp`
 

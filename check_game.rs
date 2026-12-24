@@ -11,7 +11,7 @@ use std::fmt::Display;
 use std::process::ExitCode;
 use tf2_enum::prelude::*;
 use tf2_enum::{Rarity, StockWeapon};
-use tf2_item::Names;
+use tf2_item::{can_have, Names};
 use tf2_schema::{differences, utf8, whole_number, Difference, Item, Row, Schema, Texts};
 
 type Rows = Vec<(u32, String)>;
@@ -158,6 +158,39 @@ fn main() -> ExitCode {
     game.sort();
     game.dedup();
     checks.compare("StockWeapon by class", ours, game);
+
+    // Which items each spell goes on. Every spell was a tool whose `required_tags` an item had to have, all of them. A tag that starts with
+    // `auto__` is made from the item's slot, classes or capabilities. One row for each item, with the
+    // attributes of its spells.
+    let tagged = |item: &Item, tag: &str| {
+        let is_on = |block: &[u8], name: &str| item.keys.inside(block).text(name.as_bytes()).is_some();
+        if let Some(class) = tag.strip_prefix("auto__class_") { return is_on(b"used_by_classes", class) }
+        if let Some(name) = tag.strip_prefix("auto__cap_") { return item.can(name.as_bytes()) }
+        // Hats are in the slot `head` in the file, and the game counts it as `misc`.
+        let Some(slot) = tag.strip_prefix("auto__slot_") else { return is_on(b"tags", tag) };
+        item.text(b"item_slot").is_some_and(|other| other == slot.as_bytes() || slot == "misc" && other == b"head")
+    };
+    // Three marks for cheaters are for no class, so no voice goes on them. `can_have` doesn't look for that.
+    let is_used = |item: &&Item| !item.keys.inside(b"used_by_classes").names().is_empty();
+    let mut allowed = Vec::new();
+    for tool in &items {
+        let usage = tool.keys.inside(b"tool").inside(b"usage");
+        let attributes: Vec<String> = usage.inside(b"attributes").names().into_iter().map(show).collect();
+        let Some(attribute) = schema.attributes().iter().find(|attribute| attribute.name.is_some_and(|name| attributes.contains(&show(name)))).map(|it| it.defindex) else { continue };
+        if !show(tool.text(b"name").unwrap_or(b"")).starts_with("Halloween Spell") { continue }
+        // Paint spells asked for a cosmetic that can be painted, and some that have one can't be painted today. So the slot stands for it here.
+        let tags: Vec<String> = usage.inside(b"required_tags").names().into_iter().map(show)
+            .map(|tag| if tag == "auto__cap_paintable" { "auto__slot_misc".to_string() } else { tag }).collect();
+        allowed.extend(items.iter().filter(is_used).filter(|item| tags.iter().all(|tag| tagged(item, tag))).map(|item| (item.defindex, attribute)));
+    }
+    let ours: Vec<(u32, u32)> = items.iter().filter(is_used)
+        .flat_map(|item| Spell::iter().filter(|&spell| can_have(item, spell)).map(|spell| (item.defindex, spell.attribute_defindex()))).collect();
+    let by_item = |mut pairs: Vec<(u32, u32)>| -> Rows {
+        pairs.sort();
+        pairs.dedup();
+        pairs.chunk_by(|a, b| a.0 == b.0).map(|same| (same[0].0, same.iter().map(|pair| pair.1.to_string()).collect::<Vec<_>>().join(" "))).collect()
+    };
+    checks.compare("can_have, spells by item", by_item(ours), by_item(allowed));
 
     // A number that the library can't take would be left out above without a word, so count those.
     let is_odd = |item: &Item| item.attribute(b"set item tint RGB").is_some_and(|value| whole_number(value).is_none());
