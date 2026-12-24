@@ -7,7 +7,7 @@ The ports are written in Rattle's Rust dialect, so stable Rust builds them too, 
 | Crate | Port of | At commit | Unit tests from the original | New tests |
 |---|---|---|---|---|
 | `tf2_price` | [tf2-price](https://github.com/juliarose/tf2-price) 0.14.0 | 7693be4 | 90 of 102 | 20 |
-| `tf2_enum` | [tf2-enum](https://github.com/juliarose/tf2-enum) 0.14.0 | cb02a71 | 58 of 76 | 13 |
+| `tf2_enum` | [tf2-enum](https://github.com/juliarose/tf2-enum) 0.14.0 | cb02a71 | 58 of 76 | 14 |
 | `tf2_sku` | [tf2-sku](https://github.com/juliarose/tf2-sku) 0.7.0 | fdf3c22 | 14 of 17 | 4 |
 | `nice_colors` | [nice-colors](https://github.com/juliarose/nice-colors) 0.1.0 | 5b104d4 | 23 of 26 | 13 |
 | `steam_totp` | [another-steam-totp](https://github.com/juliarose/another-steam-totp) 0.4.2 | a50b3ef | 6 of 6 | 2 |
@@ -187,7 +187,7 @@ What no contract says:
 - That Steam sends items this way, or that buyers tell apart just these things. The attributes' numbers are those of `tf2_enum` and the files.
   The look is one choice of what matters: it leaves out paint, sheens, killstreakers, strange parts, Festivizers and numbers.
 - That the game ever gave out an item with a code. `problems` only compares numbers with the files, and spells with each other.
-- That these rules for spells are the game's. They are those of tf2-price-assistant, which took them from the spells' tools in `items_game.txt`.
+- That these rules for spells are the game's. They come from the spells' tools in `items_game.txt`, but `check_game.rs` doesn't compare them.
   `problems` doesn't look at which item the spells are on, so Halloween Fire on a Rocket Launcher passes.
 
 ### What is proved of `steam_totp`
@@ -322,6 +322,9 @@ In this one, run:
     ./check.sh          # tests the ports and tf2_item with stable Rust, without contracts, and proves nothing
     ./check.sh GAME     # also compares the tables of tf2_enum with the game's files, where GAME is its folder `tf`
 
+These aren't Cargo packages. A project in plain Rust is better served by [Julia Rose's own crates](https://github.com/juliarose), or can do what
+`check.sh` does, which takes out the contracts and builds the rest with `rustc`.
+
 ## Licenses
 
-Each port keeps Julia Rose's MIT license, in its `LICENSE`. `tf2_metal` and `tf2_item` are under the MIT license in their own.
+Each port keeps Julia Rose's MIT license, in its `LICENSE`. Everything else is under the MIT license in [LICENSE](LICENSE).

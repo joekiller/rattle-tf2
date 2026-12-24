@@ -1,5 +1,5 @@
--- A look is one and the same however a source words the item. These are the theorems that the `Look.lean` of tf2-price-assistant proves of
--- its model, here of the function itself.
+-- A look is one and the same however a source words the item. These theorems are about the
+-- function itself.
 
 from Prim.Native.Nat use ℕ
 from Rattle.tf2_enum.specs use quality
