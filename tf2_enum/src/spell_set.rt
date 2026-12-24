@@ -709,19 +709,19 @@ mod tests {
     
     #[test]
     fn regression_never_holds_two_spells_of_a_type() {
-        let mut spells = SpellSet::double(Spell::HeadlessHorseshoes, Spell::Exorcism);
+        let mut spells = SpellSet::double(Spell::HeadlessHorseshoes, Spell::VoicesFromBelow);
         
-        // Takes the place of the other footprints, and leaves Exorcism.
+        // Takes the place of the other footprints, and leaves Voices from Below.
         assert!(spells.insert_or_replace_last(Spell::TeamSpiritFootprints));
-        assert_eq!(spells, SpellSet::double(Spell::TeamSpiritFootprints, Spell::Exorcism));
+        assert_eq!(spells, SpellSet::double(Spell::TeamSpiritFootprints, Spell::VoicesFromBelow));
         
         // Would hold two footprints, so nothing changes.
-        assert!(!spells.replace(&Spell::Exorcism, Spell::HeadlessHorseshoes));
-        assert_eq!(spells, SpellSet::double(Spell::TeamSpiritFootprints, Spell::Exorcism));
+        assert!(!spells.replace(&Spell::VoicesFromBelow, Spell::HeadlessHorseshoes));
+        assert_eq!(spells, SpellSet::double(Spell::TeamSpiritFootprints, Spell::VoicesFromBelow));
         
         // Footprints for footprints is fine.
         assert!(spells.replace(&Spell::TeamSpiritFootprints, Spell::HeadlessHorseshoes));
-        assert_eq!(spells, SpellSet::double(Spell::HeadlessHorseshoes, Spell::Exorcism));
+        assert_eq!(spells, SpellSet::double(Spell::HeadlessHorseshoes, Spell::VoicesFromBelow));
     }
     
     #[test]

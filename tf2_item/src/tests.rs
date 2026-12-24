@@ -80,7 +80,7 @@ fn code_has_everything() {
     let mut full = item(205, 5, vec![
         float(134, 13.0), float(142, 7511618.0), whole(214, 77), float(725, 0.6), float(2013, 2008.0), float(2014, 7.0),
         float(2025, 3.0), float(2027, 1.0), float(2053, 1.0), whole(229, 100), float(380, 10.0), float(384, 87.0),
-        float(1004, 0.0), whole(1009, 1),
+        whole(1007, 1), whole(1009, 1),
     ]);
     full.cannot_craft = true;
     let code = code_of(&full).unwrap();
@@ -90,9 +90,9 @@ fn code_has_everything() {
     assert_eq!((code.particle, code.craft_number, code.skin), (Some(13), Some(100), None));
     assert_eq!((code.paint, code.wear), (Some(Paint::IndubitablyGreen), Some(Wear::FieldTested)));
     assert_eq!((code.killstreak_tier, code.sheen, code.killstreaker), (Some(KillstreakTier::Professional), Some(Sheen::HotRod), Some(Killstreaker::HypnoBeam)));
-    assert_eq!(code.spells, SpellSet::double(Spell::DieJob, Spell::Exorcism));
+    assert_eq!(code.spells, SpellSet::double(Spell::PumpkinBombs, Spell::Exorcism));
     assert_eq!(code.strange_parts, StrangePartSet::double(StrangePart::ScoutsKilled, StrangePart::Kills));
-    assert_eq!(text_of(&full), "205;5;u13;uncraftable;australium;strange;w3;kt-3;festive;n100;p7511618;ks-7;ke-2008;sp-10;sp-87;paintspell-0;exorcism");
+    assert_eq!(text_of(&full), "205;5;u13;uncraftable;australium;strange;w3;kt-3;festive;n100;p7511618;ks-7;ke-2008;sp-10;sp-87;pumpkinbombs;exorcism");
 }
 
 #[test]
