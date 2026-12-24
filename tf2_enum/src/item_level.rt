@@ -476,7 +476,7 @@ mod tests {
         assert_eq!(ItemLevel::KillEaterRank.score_level(11000).name, "Hale's Own");
     }
     
-    // New in the port. Fails on tf2-enum 0.14.0, which gives both ranks the scores of the second.
+    // New in the port, for where it differs from tf2-enum 0.14.0, which gives both ranks the scores of the second.
     #[test]
     fn regression_contract_ranks_have_their_own_scores() {
         assert_eq!(ItemLevel::KillEaterOperationContractRank.score_level(999).name, "Gravel");
@@ -486,7 +486,7 @@ mod tests {
         assert_eq!(ItemLevel::KillEaterContractPointsEarnedRank.score_level(3000).name, "Bronze");
     }
     
-    // New in the port. Fails on tf2-enum 0.14.0, whose Duck Badge goes from level 10 to 12, and on to level 6 of the
+    // New in the port, for where it differs from tf2-enum 0.14.0, whose Duck Badge goes from level 10 to 12, and on to level 6 of the
     // Halloween ranks.
     #[test]
     fn regression_levels_count_up_from_zero() {

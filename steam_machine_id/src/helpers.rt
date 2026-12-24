@@ -53,8 +53,7 @@ pub fn bytes_to_hex_string(input: &[u8]) -> String
 
 /// Gets a random SHA1 hash value.
 /// 
-/// The original hashes a random `f32`, of which there are only 2^24, so two machines soon share
-/// one. This hashes 20 random bytes, as many as the hash has.
+/// This hashes 20 random bytes, as many as the hash has, so that two machines don't share one.
 #[never_panics]
 pub fn get_random_hash_value() -> io::Result<Sha1HashValue> {
     let mut bytes = [0; 20];

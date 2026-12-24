@@ -141,7 +141,7 @@ mod tests {
         assert_eq!(color.hue, 190.0);
     }
     
-    // New in the port. Fails on nice-colors 0.1.0, which takes off one turn at most.
+    // New in the port, for where it differs from nice-colors 0.1.0, which takes off one turn at most.
     #[test]
     fn regression_rotates_by_more_than_a_turn() {
         let color = HSLColor { hue: 10.0, saturation: 0.5, lightness: 0.5 };

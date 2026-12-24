@@ -771,7 +771,7 @@ mod tests {
     }
 
     
-    // New in the port. Fails on tf2-sku 0.7.0, which reads "uncraftable7" as "uncraftable".
+    // New in the port, for where it differs from tf2-sku 0.7.0, which reads "uncraftable7" as "uncraftable".
     #[test]
     fn regression_a_flag_with_a_number_is_unknown() {
         for element in ["uncraftable7", "untradable1", "australium1", "strange2", "festive0", "voices3", "exorcism1"] {

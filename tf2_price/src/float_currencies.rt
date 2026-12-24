@@ -744,7 +744,7 @@ mod tests {
         );
     }
     
-    // The tests below are new in the port. Each fails on tf2-price 0.14.0.
+    // The tests below are new in the port, for where it differs from tf2-price 0.14.0.
     
     #[test]
     fn regression_formats_negative_and_carried_metal() {

@@ -278,9 +278,9 @@ mod tests {
         assert_eq!(device_id, "android:6d3f10d9-6369-a1ae-97a0-94df28b95192");
     }
     
-    // The tests below are new in the port. Each fails on another-steam-totp 0.4.2.
+    // The tests below are new in the port, for where it differs from another-steam-totp 0.4.2.
     
-    // The original subtracts the offset, which doubles the clock's error.
+    // The offset is server time minus local time, so it is added.
     #[test]
     fn regression_the_offset_leads_to_the_servers_time() {
         for ahead in [-86_400, 86_400] {
@@ -292,7 +292,7 @@ mod tests {
             assert!((timestamp - server_time).abs() <= 1);
         }
         
-        // This one overflowed.
+        // The least offset there is stays in range.
         assert_eq!(offset_timestamp(SystemTime::now(), Some(i64::MIN)).unwrap(), 0);
     }
     

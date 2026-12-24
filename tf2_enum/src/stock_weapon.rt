@@ -312,7 +312,7 @@ mod tests {
         assert_eq!(weapon, StockWeapon::Bat);
     }
     
-    // The tests below are new in the port. Each fails on tf2-enum 0.14.0.
+    // The tests below are new in the port, for where it differs from tf2-enum 0.14.0.
     
     #[test]
     fn regression_each_weapon_with_an_inventory_item_has_an_economy_defindex() {

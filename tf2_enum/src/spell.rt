@@ -548,7 +548,7 @@ mod tests {
         assert_eq!(Spell::DEFINDEX.len(), Spell::ATTRIBUTES.len());
     }
     
-    // New in the port. Fails on tf2-enum 0.14.0, which gives the paint spells' 1004.
+    // New in the port, for where it differs from tf2-enum 0.14.0, which gives the paint spells' 1004.
     #[test]
     fn regression_footprints_have_their_own_defindex() {
         assert_eq!(ItemAttribute::from(FootprintsSpell::HeadlessHorseshoes).defindex, 1005);

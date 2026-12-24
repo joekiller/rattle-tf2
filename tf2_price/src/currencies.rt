@@ -1653,13 +1653,13 @@ mod tests {
         );
     }
     
-    // The tests below are new in the port. Each fails on tf2-price 0.14.0.
+    // The tests below are new in the port, for where it differs from tf2-price 0.14.0.
     
     #[test]
     fn regression_formats_negative_metal_below_one_refined() {
         assert_eq!(Currencies { keys: 0, weapons: -6 }.to_string(), "-0.33 ref");
         assert_eq!(Currencies { keys: 1, weapons: -24 }.to_string(), "1 key, -1.33 ref");
-        // The original panics on this one, since `MIN.abs()` overflows.
+        // `MIN` has no positive counterpart.
         assert!(Currencies { keys: 0, weapons: Currency::MIN }.to_string().starts_with('-'));
     }
     

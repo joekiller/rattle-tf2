@@ -89,7 +89,7 @@ mod tests {
         assert!(primary_weapons.contains(&StockWeapon::RocketLauncher));
     }
     
-    // New in the port. Fails on tf2-enum 0.14.0, which lists the Bottle twice.
+    // New in the port, for where it differs from tf2-enum 0.14.0, which lists the Bottle twice.
     #[test]
     fn regression_lists_each_stock_weapon_once() {
         for slot in <ItemSlot as repr_enum::Enumerated>::iter() {

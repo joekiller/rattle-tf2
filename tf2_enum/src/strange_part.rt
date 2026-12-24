@@ -514,7 +514,7 @@ mod tests {
         assert_eq!(StrangePart::DEFINDEX.len(), StrangePart::ATTRIBUTES.len());
     }
     
-    // New in the port. Fails on tf2-enum 0.14.0, which takes Full Health Kills for a part for cosmetics, and Fires Survived
+    // New in the port, for where it differs from tf2-enum 0.14.0, which takes Full Health Kills for a part for cosmetics, and Fires Survived
     // for one that isn't.
     #[test]
     fn regression_the_name_says_which_parts_are_for_cosmetics() {

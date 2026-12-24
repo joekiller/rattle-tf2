@@ -21,7 +21,7 @@ pub fn from_weapons(weapons: i64, key_price: i64) -> (i64, i64)
     ensures credit { pos 0 ≤ℤ weapons → pos 0 ≤ℤ result.1 }
     ensures debt { weapons ≤ℤ pos 0 → result.1 ≤ℤ pos 0 }
 {
-    // The original divided here, which panics.
+    // A key that is worth nothing takes up nothing.
     if key_price == 0 {
         return (0, weapons);
     }

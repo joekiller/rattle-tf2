@@ -1,7 +1,7 @@
 # rattle-tf2
 
 Ports of [Julia Rose's](https://github.com/juliarose) Rust crates for Team Fortress 2 to
-[Rattle](https://github.com/anthropics/rattle), with some bugs fixed. The designs, the APIs and most of the code are Julia Rose's.
+[Rattle](https://github.com/anthropics/rattle), with some differences in what they give. The designs, the APIs and most of the code are Julia Rose's.
 The ports are written in Rattle's Rust dialect, so stable Rust builds them too, once the contracts are taken out.
 
 | Crate | Port of | At commit | Unit tests from the original | New tests |
@@ -40,7 +40,7 @@ which is what buyers tell apart.
 `float_facts` and `text_facts` have no code. They hold facts about `f32` and about reading numbers from text, for the proofs of the
 others.
 
-"Tested" means the tests above. The ports also gave the same results as the originals on random input, apart from the bugs fixed.
+"Tested" means the tests above. The ports also gave the same results as the originals on random input, apart from the [differences](DIFFERENCES.md) listed.
 `bazel test //...` checks everything else here, with Rattle's compiler at commit 3237c14.
 
 ### What is proved of `tf2_price`
@@ -125,7 +125,7 @@ What no contract covers, so that only tests back it:
 ### What is proved of `tf2_enum`
 
 The tables are data: a proof can't show that a number or a name is the one that the game uses. What it can show is that the tables fit
-together, and four of the bugs in [BUGS.md](BUGS.md) turned up that way.
+together, and four of the differences in [DIFFERENCES.md](DIFFERENCES.md) were found that way.
 
 - **Names:** `to_string` and a plain `{}` write the name of each variant of the 27 enums, and `from_str` reads just these names, each as
   the variant that has it, and nothing else.
@@ -287,7 +287,7 @@ Others could have a contract, but it would only repeat the code, or Rattle's lib
 
 ## What was changed
 
-- **Bugs:** [BUGS.md](BUGS.md) lists the ones fixed. Some of the fixes change results.
+- **Results:** [DIFFERENCES.md](DIFFERENCES.md) lists where a port gives another result than its original.
 - **No JSON:** Rattle has no `serde`.
 - **`tf2_price`:** Reading and writing text, and turning keys into weapons, are split into more functions, so that each has its contract.
   `Price` is new.

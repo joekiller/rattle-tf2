@@ -821,9 +821,9 @@ mod tests {
         }
     }
     
-    // The tests below are new in the port. Each fails on nice-colors 0.1.0.
+    // The tests below are new in the port, for where it differs from nice-colors 0.1.0.
     
-    // The original's tests use only greys, which read the same in either order.
+    // Three different values show the order, which a grey can't.
     #[test]
     fn regression_decimal_keeps_red_and_blue_apart() {
         let color = Color { red: 0x11, green: 0x22, blue: 0x33 };
@@ -843,7 +843,7 @@ mod tests {
         }
         
         assert_eq!(Color::from_rgba_str("rgba(255 0 0 50%)"), Some((red, 0.5)));
-        // The original reads whole numbers as 0 to 255. That is kept for those above 1.
+        // Whole numbers above 1 are out of 255.
         assert_eq!(Color::from_rgba_str("rgba(255 0 0 255)"), Some((red, 1.0)));
         assert_eq!(Color::from_rgba_str("rgba(255 0 0 nan)"), None);
     }
